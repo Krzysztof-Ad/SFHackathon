@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from paper_hybrid_gate import STATE, THRESHOLD, V3
+from paper_hybrid_gate import STATE, THERMAL_SHA, THRESHOLD, V3
 
 
 def score(receipt, inputs, db, clear_book, remove_team):
@@ -20,6 +20,10 @@ def score(receipt, inputs, db, clear_book, remove_team):
     thermal_receipt = json.loads(thermal_path.with_suffix(".json").read_text())
     if (
         receipt["v3_release"] != V3
+        or receipt["thermal_model"] != THERMAL_SHA
+        or thermal_receipt["model_sha256"] != THERMAL_SHA
+        or pd.Timestamp(thermal_receipt["server_after_book"])
+        > pd.Timestamp(receipt["server_observed"])
         or receipt["threshold"] != THRESHOLD
         or receipt["use_thermal"]
         != (abs(receipt["released_24h_mean_spread"]) > THRESHOLD)
@@ -44,6 +48,18 @@ def score(receipt, inputs, db, clear_book, remove_team):
         or official.get("voided_by")
     ):
         raise ValueError("Official results belong to a different or voided auction")
+    if (
+        "accepted_revision" in receipt
+        and official["revision"] != receipt["accepted_revision"]
+    ):
+        raise ValueError("A replacement book superseded the observed accepted revision")
+    if receipt.get("v3_provenance", "").startswith("official accepted book"):
+        from paper_hybrid_gate import order_key
+
+        if sorted(map(order_key, receipt["v3"])) != sorted(
+            map(order_key, official["orders"])
+        ):
+            raise ValueError("Official final orders differ from recorded baseline")
     curves = pd.read_parquet(cf).groupby("delivery_utc")
     team = pd.DataFrame(official["orders"])
     team["hour"] = pd.to_datetime(team.delivery_utc, utc=True)
@@ -65,6 +81,12 @@ def score(receipt, inputs, db, clear_book, remove_team):
     ):
         raise ValueError("Frozen challenger or delivery grid changed")
     cash = {"v3": 0.0, "thermal": 0.0, "midpoint": 0.0}
+    weight = receipt.get("thermal_weight")
+    if weight is not None:
+        level = abs(receipt["released_24h_mean_spread"])
+        if abs(weight - level / (level + THRESHOLD)) > 1e-12:
+            raise ValueError("Incorrect predeadline blend weight")
+        cash["soft"] = 0.0
     for hour, row in base.iterrows():
         actual = team.loc[hour]
         buy, sell = actual.loc["buy"], actual.loc["sell"]
@@ -79,14 +101,25 @@ def score(receipt, inputs, db, clear_book, remove_team):
             buy.day_ahead_price_eur_mwh,
         )
         bid, ask = thermal.loc[hour, ["bid", "ask"]]
-        for name, b, a in [
+        books = [
             ("v3", row.buy, row.sell),
             ("thermal", bid, ask),
             ("midpoint", (bid + row.buy) / 2, (ask + row.sell) / 2),
-        ]:
+        ]
+        if weight is not None:
+            books.append(
+                (
+                    "soft",
+                    row.buy + weight * (bid - row.buy),
+                    row.sell + weight * (ask - row.sell),
+                )
+            )
+        for name, b, a in books:
             price, bf, sf = clear_book(*grid, round(b, 4), 20, round(a, 4), 20)
             cash[name] += (bf - sf) * (buy.realised_price_eur_mwh - price)
     cash["switch"] = cash["thermal" if receipt["use_thermal"] else "v3"]
+    if weight is not None:
+        cash["soft_edge_vs_v3"] = cash["soft"] - cash["v3"]
     if "use_confirmed_thermal" in receipt:
         direct = float(original.sp4.mean())
         expected = (
@@ -109,6 +142,7 @@ if __name__ == "__main__":
     p.add_argument(
         "thermal_source", type=Path, help="Checkout of research/thermal-gate-physical"
     )
+    p.add_argument("--through", help="Last simulated date inclusive (YYYY-MM-DD)")
     args = p.parse_args()
     sys.path.insert(0, str(args.thermal_source / "research/methods/thermal_gate"))
     from auction import clear_book, remove_team
@@ -118,6 +152,8 @@ if __name__ == "__main__":
         (STATE / "ledger.sqlite3").as_uri() + "?mode=ro", uri=True
     ) as db:
         for path in sorted(args.receipts.glob("*.json")):
+            if args.through and path.stem > args.through:
+                continue
             receipt = json.loads(path.read_text())
             cash = score(receipt, args.inputs, db, clear_book, remove_team)
             if cash is not None:
@@ -130,5 +166,7 @@ if __name__ == "__main__":
     if rows:
         frame = pd.DataFrame(rows)
         print("total", len(rows), frame.sum().round(2).to_dict())
+        if "soft" in frame:
+            print("soft blend days", int(frame.soft.count()))
         if "confirmed" in frame:
             print("sign-confirmation days", int(frame.confirmed.count()))
