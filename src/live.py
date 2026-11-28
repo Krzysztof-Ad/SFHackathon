@@ -565,15 +565,27 @@ class Trial:
 
     def check_previous_loss(self, db, client, current_round):
         """Recheck released trial P&L before reserving another round; fail closed on missing results."""
-        prior = db.execute("SELECT round_id FROM trial_rounds WHERE trial_id=? AND round_id != ?",
-                           (self.key, current_round)).fetchall()
-        cash = 0.0
-        for (round_id,) in prior:
-            result = client.get_team_results(round_id)
-            if result.get("voided_by"):
-                continue
+        # Historic scores come from the local results collector. Refresh only the newest
+        # previous receipt at the next gate, keeping market API work constant per decision.
+        previous = db.execute("""
+            SELECT t.round_id, r.evidence FROM trial_rounds t JOIN rounds r USING(round_id)
+            WHERE t.trial_id=? AND t.round_id != ? AND r.state='accepted'
+            ORDER BY t.rowid DESC LIMIT 1
+        """, (self.key, current_round)).fetchone()
+        if previous is None:
+            return True
+        prior_id, evidence = previous
+        cash, = db.execute("""
+            SELECT COALESCE(SUM(json_extract(s.data,'$.score.released_pnl_eur')),0.0)
+            FROM trial_rounds t JOIN rounds r USING(round_id) JOIN results s USING(round_id)
+            WHERE t.trial_id=? AND t.round_id NOT IN (?, ?) AND r.state='accepted'
+              AND json_extract(s.data,'$.voided_by') IS NULL
+              AND json_extract(s.data,'$.revision')=json_extract(r.evidence,'$.revision')
+        """, (self.key, current_round, prior_id)).fetchone()
+        result = client.get_team_results(prior_id)
+        if not result.get("voided_by"):
             score = result.get("score") or {}
-            if score.get("released_pnl_eur") is None:
+            if score.get("released_pnl_eur") is None or result.get("revision") != json.loads(evidence)["revision"]:
                 return False
             cash += float(score["released_pnl_eur"])
         threshold = float(os.environ.get("SF_HACKATHON_TRIAL_LOSS_EUR", "250"))

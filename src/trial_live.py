@@ -2,7 +2,6 @@
 
 import argparse
 import fcntl
-import json
 import math
 from contextlib import closing
 from datetime import datetime, timezone
@@ -28,35 +27,35 @@ def log(message):
     print(f"{datetime.now(timezone.utc).isoformat(timespec='seconds')} {message}", flush=True)
 
 
-def trial_rounds(trial_id):
-    """Read reserved candidate rounds, receipts, and cached official team results without API calls."""
+def trial_summary(trial_id):
+    """Return reserved and terminal counts, released EUR, and the latest round and state."""
     ledger = (STATE / "ledger.sqlite3").as_uri()
     with closing(sqlite3.connect(f"{ledger}?mode=ro", uri=True, timeout=0.2)) as db:
         return db.execute("""
-            SELECT t.round_id, r.state, r.evidence, s.data
-            FROM trial_rounds t LEFT JOIN rounds r USING (round_id)
-            LEFT JOIN results s USING (round_id)
-            WHERE t.trial_id=? ORDER BY t.rowid
-        """, (trial_id,)).fetchall()
+            WITH summary AS (
+                SELECT count(*) AS reserved,
+                       count(CASE WHEN r.state != 'pending' THEN 1 END) AS terminal,
+                       sum(CASE WHEN r.state = 'accepted'
+                                 AND json_extract(s.data, '$.voided_by') IS NULL
+                                 AND json_extract(s.data, '$.revision') = json_extract(r.evidence, '$.revision')
+                                 AND json_type(s.data, '$.score.released_pnl_eur') IN ('integer', 'real')
+                                THEN json_extract(s.data, '$.score.released_pnl_eur') END) AS pnl,
+                       max(t.rowid) AS latest
+                FROM trial_rounds t LEFT JOIN rounds r USING (round_id)
+                LEFT JOIN results s USING (round_id)
+                WHERE t.trial_id=?
+            )
+            SELECT reserved, terminal, coalesce(pnl, 0), t.round_id, r.state
+            FROM summary LEFT JOIN trial_rounds t ON t.rowid=latest
+            LEFT JOIN rounds r ON r.round_id=t.round_id
+        """, (trial_id,)).fetchone()
 
 
-def stop_reason(rows, max_rounds, loss_limit):
+def stop_reason(reserved, terminal, released_pnl, max_rounds, loss_limit):
     """Return the fallback reason when released losses or the round budget reach their limit."""
-    released = []
-    for _, state, receipt_json, result_json in rows:
-        if state != "accepted" or not receipt_json or not result_json:
-            continue
-        receipt = json.loads(receipt_json)
-        result = json.loads(result_json) or {}
-        if result.get("voided_by") or result.get("revision") != receipt.get("revision"):
-            continue
-        pnl = (result.get("score") or {}).get("released_pnl_eur")
-        if pnl is not None:
-            released.append(float(pnl))
-    total = math.fsum(released)
-    if total <= -loss_limit:
-        return f"Trial released P&L reached EUR {total:,.2f}"
-    if len(rows) >= max_rounds and all(state not in (None, "pending") for _, state, *_ in rows):
+    if released_pnl <= -loss_limit:
+        return f"Trial released P&L reached EUR {released_pnl:,.2f}"
+    if reserved >= max_rounds and terminal == reserved:
         return "Trial round budget reached"
     return None
 
@@ -87,7 +86,7 @@ def watch(trial):
     heartbeat = trial / "heartbeat"
     stop = trial / "stop"
     last_probe = float("-inf")
-    seen = set()
+    latest = None
     (trial / "watchdog.ready").touch()
 
     with (STATE / "deploy.lock").open("a") as lock:
@@ -109,18 +108,16 @@ def watch(trial):
                     if time.time() - last_heartbeat > HEARTBEAT_TIMEOUT or not writer_pid(python):
                         reason = "Candidate writer became unhealthy"
                 try:
-                    rows = trial_rounds(trial.name)
-                    reason = reason or stop_reason(rows, max_rounds, loss_limit)
+                    reserved, terminal, released_pnl, round_id, state = trial_summary(trial.name)
+                    reason = reason or stop_reason(reserved, terminal, released_pnl, max_rounds, loss_limit)
+                    if round_id and (round_id, state) != latest:
+                        log(f"Trial round {round_id} {state or 'reserved'}")
+                        latest = (round_id, state)
                 except (sqlite3.Error, ValueError, TypeError) as error:
                     if "locked" not in str(error) and (
                         "no such table" not in str(error) or heartbeat.exists()
                     ):
                         reason = reason or "Candidate trial ledger could not be read"
-                    rows = []
-                for round_id, state, *_ in rows:
-                    if (round_id, state) not in seen:
-                        log(f"Trial round {round_id} {state or 'reserved'}")
-                        seen.add((round_id, state))
                 if reason:
                     stop.write_text(reason + "\n")
                     log(reason)
