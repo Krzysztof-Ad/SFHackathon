@@ -44,7 +44,8 @@
     "v5_score.py": "79c0e4d4b52779060e80552d0b4070e210adddef331ea2c2f642474f4522b038",
     "v5_verify.py": "a0a239e99ce2a9f9c892d0115ff2e0ac8251c54136a006f3cc46ca95bae0d225",
     "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c",
-    "dose.py": "b3e56e2ce1b031c26ffb5f79ee9713824b39a1004e8ea35258e064c24359b0a0"
+    "dose.py": "b3e56e2ce1b031c26ffb5f79ee9713824b39a1004e8ea35258e064c24359b0a0",
+    "dose_asymmetric.py": "96114daaacd24da579a219c928b9d147c19cc6048d59e142455ef5acfe1b1230"
   },
   "private_artifact_sha256": {
     "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
