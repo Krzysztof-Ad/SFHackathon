@@ -78,6 +78,37 @@ def eligible(status, game_id, round_id, started):
     return remaining - (time.monotonic() - started) > WRITE_MARGIN
 
 
+def collect_result(db, client, game, open_id):
+    """Refresh one accepted round's released fills and P&L after the current bidding decision."""
+    revision = game["history_revision"]
+    now = time.time()
+    row = db.execute("""
+        SELECT r.round_id FROM rounds r LEFT JOIN results s USING(round_id)
+        WHERE r.state='accepted' AND r.round_id != ? AND json_extract(r.evidence, '$.game_id')=?
+          AND (s.round_id IS NULL OR s.history_revision != ? OR (s.complete=0 AND s.retry_at <= ?))
+        ORDER BY COALESCE(s.retry_at, 0), r.rowid LIMIT 1
+    """, (open_id, str(game["id"]), revision, now)).fetchone()
+    if not row:
+        return
+    round_id = row[0]
+    try:
+        result = client.get_team_results(round_id)
+    except APIError as error:
+        if error.code != "results_not_ready" and error.status_code != 404:
+            raise
+        result = None
+    score = (result or {}).get("score") or {}
+    complete = bool(score.get("pnl_complete") or (result or {}).get("voided_by"))
+    db.execute("""
+        INSERT INTO results VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(round_id) DO UPDATE SET history_revision=excluded.history_revision,
+            complete=excluded.complete, retry_at=excluded.retry_at, data=excluded.data
+    """, (round_id, revision, complete, now + 30, json.dumps(result, default=str)))
+    db.commit()
+    if complete:
+        log(f"Round {round_id} result: filled {score.get('traded_mwh')} MWh, P&L {score.get('pnl_eur')} EUR")
+
+
 def play(client, db, game_id, round_id, history, models):
     """Prepare at most one complete book for this round and retry only its persisted request."""
     row = db.execute("SELECT state, payload FROM rounds WHERE round_id=?", (round_id,)).fetchone()
@@ -169,6 +200,8 @@ def run(client, db):
             if game and str(game["id"]) != game_id:
                 log("The active game changed. Exiting.")
                 return
+            if game:
+                collect_result(db, client, game, open_id)
             scheduled_end = game.get("scheduled_end_at") if game else None
             if game and (game["state"] == "finished" or
                          (game["state"] == "stopped" and scheduled_end and status["server_time"] >= scheduled_end)):
@@ -203,6 +236,8 @@ def main():
         with sqlite3.connect(STATE / "ledger.sqlite3") as db, connect(timeout=2.0, max_retries=0) as client:
             db.execute("""CREATE TABLE IF NOT EXISTS rounds (
                 round_id TEXT PRIMARY KEY, state TEXT NOT NULL, payload TEXT, evidence TEXT)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS results (
+                round_id TEXT PRIMARY KEY, history_revision INTEGER, complete INTEGER, retry_at REAL, data TEXT)""")
             run(client, db)
 
 
