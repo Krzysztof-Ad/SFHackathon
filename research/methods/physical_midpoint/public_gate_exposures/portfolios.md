@@ -28,3 +28,5 @@ The hybrid lost €1,094 versus native and €4,574 versus actual team cash. It 
 ## Later evidence
 
 The signed exposure estimates themselves were saved against open-round server timestamps starting October 29. The deterministic marketable translation and hybrid rule were defined afterward, on November 4 and November 6 respectively. Genuine full-order comparisons for both run from November 6 noon through November 18 noon, comprising the twelve release endpoints November 7–18. Both halves of each window have original book fingerprints and server receipts. [Marketable portfolio registration](portfolio-registration.json) · [Exact marketable design](portfolio-design.json) · [Hybrid registration in its first gate receipt](first-hybrid-receipt.json) · [Hybrid design](hybrid-design.json)
+
+The completed twelve fresh windows favored the hybrid over native V3 by €4,639, while Els Quantre Fantàstics earned €62,736 more than the hybrid. The hourly median finished €95,653 below Els. Every candidate missed the all-three qualification. [All registered results, turnover stress and original order receipts](registered-portfolios/README.md)

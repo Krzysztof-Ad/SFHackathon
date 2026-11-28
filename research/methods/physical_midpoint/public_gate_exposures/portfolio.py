@@ -35,13 +35,20 @@ def orders(q,limits):
 def one(ds,auction,archive,require_order_proof=False,hybrid=False):
     day=pd.Timestamp(ds,tz='UTC');q,receipt=forecasts(ds,archive)
     curve=DATA/f'curves-{ds}-{(day+pd.Timedelta(days=1)).date()}.parquet'
+    if not curve.exists():curve=PUBLIC/'curves'/curve.name
     if not curve.exists():return None
     with sqlite3.connect(STATE.as_uri()+'?mode=ro',uri=True) as db:
         rec=db.execute('select r.payload,s.data,s.complete from rounds r join results s using(round_id) where r.round_id=?',(receipt['round_id'],)).fetchone()
-    if not rec or not rec[2]:return None
-    req,r=json.loads(rec[0]),json.loads(rec[1])
-    if r.get('voided_by') or not r['score']['pnl_complete']:return None
+    if not rec:return None
+    official_file=PUBLIC/'curves'/f'outcome-{ds}.json'
+    if rec[2]:r=json.loads(rec[1])
+    elif official_file.exists():r=json.loads(official_file.read_bytes())
+    else:return None
+    req=json.loads(rec[0]);assert r['round_id']==receipt['round_id']
+    if r.get('voided_by'):return None
     actual=auction.order_frame(r['orders']);assert auction.keys(actual)==auction.keys(auction.order_frame(req['orders']))
+    ok=actual.groupby('delivery_utc').pnl_available.transform('all')
+    actual=actual[ok];assert actual.pnl_eur.notna().all()
     curves=pd.read_parquet(curve).groupby('delivery_utc')
     bounds=receipt['order_constraints'];policies={k:orders(q[k],bounds) for k in MODELS}
     if require_order_proof:
@@ -75,7 +82,7 @@ def one(ds,auction,archive,require_order_proof=False,hybrid=False):
             rp,(bl,bu),(sl,su)=auction.fill_bounds(stripped,book);spread=settle-rp
             low,high=sorted(((bl-su)*spread,(bu-sl)*spread))
             rows.append(dict(t=t,model=name,expected=v,net=bl-sl,gross=bl+sl,pnl=(bl-sl)*spread,lo=low,hi=high,mark=settle,own_actual=g.pnl_eur.sum(),official_price=px,reclear=rp))
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows) if rows else None
 
 
 def captured_marks():

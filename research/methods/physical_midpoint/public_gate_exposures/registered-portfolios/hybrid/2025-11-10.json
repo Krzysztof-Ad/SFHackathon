@@ -1,0 +1,13 @@
+{
+  "day": "2025-11-10",
+  "round_id": "ed04481e-bb09-435f-bd53-68a80cbcb9a6",
+  "before": "2026-11-28 23:51:13.940220+00:00",
+  "after": "2026-11-28 23:51:14.004929+00:00",
+  "deadline": "2026-11-28 23:51:30+00:00",
+  "orders_sha256": "b4648ac0bce7c4cfbde3a099b20a5a08e2bd207e83674d290f610e816d14b01e",
+  "native_sha256": "b4f352f825658f486431246eef90202275ec6e217bcdd0ee352f58e6a368bfd2",
+  "design_sha256": "53dfdd82d7f9b0db3f7bafc61278f4d6b7b5f79c05c6c772993f52e86c4e2b8e",
+  "exposure_receipt_sha256": "0df8f3c84d35b9691b96b25c93e785394c3285ca8a7e421d5cb81db874e062ec",
+  "up": 15,
+  "down": 0
+}
