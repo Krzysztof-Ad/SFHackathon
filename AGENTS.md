@@ -2,7 +2,9 @@
 
 ## What we're building
 
-Whatever the task will be on the hackathon. This is Second Foundation Hackathon in Prague (28-29 Nov 2026).
+Second Foundation Hackathon, Prague, 28–29 November 2026. Per the team's 28 November update, all teams trade energy in one shared simulation. One simulated day lasts one real minute. Buy and sell equal amounts of energy within that day and carry no position into the next.
+
+The organizer briefing is at 20:00 Prague time on 28 November. Order entry opens at 20:30. Pre-bid trade visibility and scoring on sale proceeds minus purchase costs are the team's working assumptions. Confirm both against the briefing, including how partial fills and a day-end imbalance are handled. Update the [live simulation note](research/hackathon/live-simulation.md) when the team supplies the rules.
 
 ## Project layout
 
