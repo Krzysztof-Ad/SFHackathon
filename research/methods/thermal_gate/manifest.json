@@ -14,6 +14,8 @@
     "auction.py": "ba68f4c347116cc58d86b1be2b055f10b6f40e683d7d48124f4a56172e73d2d4",
     "book.py": "bf31c70ef824d6d6f7f991db255539b93244af7d4623fdbf0f12ff2c7edc48cf",
     "candidate.py": "6e835fd704af8c5216f8a7c89a8bcb98df1202c38a6e2a15af1240148c402cb4",
+    "capped_center.py": "ecc0c210e2fbea4375a06c98962645e8d9bd5974e26125988eb7c290a48dd40c",
+    "capped_score.py": "1f4a78d49bbae6bd6dac71cf07458dc86bad8178742300d1693eab1d8c0d4719",
     "connection.py": "cf9d913eb69413eb4ce04bd610ce0ae2060c3f130b3d818b929964c419232d79",
     "explain.py": "4c37d80c984120a7d8a48147c35b17eb8d3e818d1f22d9fccc57d3f5d743d8a7",
     "feeds.py": "256407b0c9da9d5073f8538c0cafda6413e26e08a28cef9d5c354252d602572f",
@@ -21,19 +23,25 @@
     "forward.py": "160dcc44ddae73d6530097c52fcb452510a422eb956aa5104824f88fd012d49b",
     "frozen.py": "a7e4cd10d8a4ec389cd5b20fa6f6cd92fecdd40e112a676c42f9f8865c0ffef2",
     "grade_mixed.py": "491a19a64ffe948898a605f6aacc68bbbb5b84a7fb0a529adf7d4551cf8a482e",
+    "green_gate.py": "09ee93aebe744f422ef6f996c30e9a892b3fd96d89e048e3927a2444d47ae222",
     "ledger.py": "5093a8da97bc4bc6ca895db227d409858370648c2784730dbda259c873114650",
     "monthly.py": "7fa7afb5f497c001cba193ad358de31b54cafe160e1018d919aaab0bad846d5e",
+    "native_shadow.py": "ae5396c3a36e24b49871c0d943069a2a5e215c2f4774a78c305a065ca8648e46",
+    "notice_feed.py": "75c67e184330fe401b7bd1fbf4f5d6845b395d2d7df0956a61b9592713d1ddbb",
+    "notice_routing.py": "c2ea34e29a19b4051dc43d6e3788a4075b1e97b89db3e47450e49cfc7fcf809d",
+    "notice_score.py": "e329306a137abac29991a5e5f76fd53030d8b5dc98eb06e1fd54f4b3df8e5ac2",
     "physical.py": "3e35e87328d83c94eb2d88c133d9e17589bbf343d31b2cb66bf96386b877fc13",
     "probe_cohort.py": "2b350721138ab5df78acec6128b97538604004d74a846b4c79288a1260df4626",
     "score.py": "e492cc553bf29d297169facdd0e0c566c58254bb3f6da1e57b88d0e64186c263",
     "shortage.py": "f4ac85f510fa422b0cf8de900097ae6bff6eaf9e61e74acb13eaa07815d86513",
     "shortage_grade.py": "1afc238a3846773f527052b9af113931e5ec2c36f29083230f9b3956d353c635",
     "shortage_physical.py": "64549a44afc59d4e3f84539781d57223380bd56f3fd64e84a6a0ee19e94a9b49",
+    "spike_audit.py": "6ddfbaa5b0f110e0f01a296c7d02a32ebf2089c484df3c156137e80e428482eb",
     "switch.py": "53a96740edd7756f5a33e51c5b1c07bfa7a8c68bffd5dca8deb7f36b342efb6f",
     "transmission.py": "015940b4f3af5a5998a6a24be309ab5fe11ae1d6ea2b5f75c28a9c777f919657",
     "transmission_grade.py": "0d52fafd7bee8e3d3163c90c5cb29e61157237cc021ff4167ed7108aed49d2d7",
     "v5.py": "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de",
-    "v5_score.py": "526cd76f7815f293a0b00b28c2bcc5a89d54c9a6de267da1c5baca13db2c795c",
+    "v5_score.py": "79c0e4d4b52779060e80552d0b4070e210adddef331ea2c2f642474f4522b038",
     "v5_verify.py": "a0a239e99ce2a9f9c892d0115ff2e0ac8251c54136a006f3cc46ca95bae0d225",
     "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c"
   },
@@ -77,6 +85,42 @@
       "training_sha256": "8b75997597a1c4a18617e869dd8f0120b2350d51404d8f952276d3d21ce3bc22",
       "prompt_sha256": "a714e699b6b90cbd34cd591c3cbb63e0d7bdc978addc3da8e49a976d86531ba6",
       "model_sha256": "5deb278b19caaa56e4abd1dbdd6ef0dc302c0fc063a32d51e9c3f66dea23affb"
+    },
+    "2025-08-13": {
+      "end_exclusive": "2025-08-11 12:00:00+00:00",
+      "training_rows": 22884,
+      "training_sha256": "5a883d08b59ac426c23b959b450a710ff400201d4540fee7a2a46f6ceb07c3d4",
+      "prompt_sha256": "14e2da356111fc412f5ec4c868f809b54660aea735a4041394790d79568ce6ab",
+      "model_sha256": "8650636fca48fee917c436d168737d8a6cb6320a88a14eb39010b228a2a747ab"
+    },
+    "2025-07-30": {
+      "end_exclusive": "2025-07-28 12:00:00+00:00",
+      "training_rows": 22548,
+      "training_sha256": "50adc83936f40b69735fb527979c3ec89d422d0fa70cf60a51d51e34b0dd2ac2",
+      "prompt_sha256": "b9792182055accc1412799de73ae0852c9c451ed576bd63ae1abd431bd5c9153",
+      "model_sha256": "a56b713e42676c3e5cfd5a47a07f97d70c741ac4add56a4b58b46bc71b5ca3c8"
+    },
+    "2025-09-10": {
+      "end_exclusive": "2025-09-08 12:00:00+00:00",
+      "training_rows": 23556,
+      "training_sha256": "1021af26607c81b3b329901e16608e980ee997ee67abb64cca84219edcb81411",
+      "prompt_sha256": "521bfeb040c6a49d151c903cbecf905b9c31e9804668f10ff1d24f093cbaa5f8",
+      "model_sha256": "b662b2e9f2e5791de00275b10975aecc6d4446855b3f30db5c517e25957d4b90"
+    },
+    "2025-08-27": {
+      "end_exclusive": "2025-08-25 12:00:00+00:00",
+      "training_rows": 23220,
+      "training_sha256": "37b18380b7a7778dc885651358be85de582e2aed44c5e7a86585b7e5067d5801",
+      "prompt_sha256": "62ab2a039b42685eed784f1453257d2dddddbe5f693aab26337b7068bdcc35e8",
+      "model_sha256": "faf0607e9bf44f50441db0d21a33d54bb6e3fe4afffa224078da862e8093b608"
     }
+  },
+  "notice_fit": {
+    "cutoff": "2024-12-31 12:00:00+00:00",
+    "last": "2024-12-31 11:00:00+00:00",
+    "train_rows": 17532,
+    "model_sha256": "faf1871db79b97299c130a95b474c13c026309eec317a3d1ca757f2146d2da63",
+    "train_sha256": "de6e83ce8c4cd121fd6d3d64c00305c85082733bc6b83a49974645a56e7ddd5f",
+    "thermal_law_eur_per_mw": -0.010772875731631023
   }
 }

@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from candidate import db
 from frozen import DATA
+from native_shadow import native_arrays, trial_shadow
 from v5 import OUT, digest, orders
 
 
@@ -121,6 +122,7 @@ def score(start, end, prospective, native_dir):
         registered_untrailed = False
         published_cap = None
         native_paper = None
+        native_levels = None
         if prospective:
             receipt = path.with_name(f"{d}.json")
             if not receipt.exists():
@@ -177,7 +179,16 @@ def score(start, end, prospective, native_dir):
                 native_paper["logged_deadline"]
             ):
                 raise ValueError("V3 native shadow round or time differs")
-            full = pd.DataFrame(native_paper["full_v3"])
+            reference = (
+                trial_shadow(
+                    native_paper["round_id"],
+                    native_paper["incumbent_acceptance"]["accepted_at"],
+                    native_paper["logged_deadline"],
+                )
+                or native_paper["full_v3"]
+            )
+            native_levels = native_arrays(reference, f.index)
+            full = pd.DataFrame(reference)
             full.index = pd.to_datetime(full.delivery_utc, utc=True)
             near_buy = full[full.side == "buy"].groupby(level=0).price_eur_mwh.max()
             near_sell = full[full.side == "sell"].groupby(level=0).price_eur_mwh.min()
@@ -201,14 +212,35 @@ def score(start, end, prospective, native_dir):
                 "v5_native": native_orders(f, cap, nr),
                 "v5": arrays(f, cap, nr),
             }
-            if native_paper is not None and str(cap) in native_paper["books"]:
-                buckets["v3_native"] = np.asarray(
-                    native_paper["books"][str(cap)]["V3_native"]
-                )
+            if native_levels is not None and cap == int(
+                native_paper["order_constraints"]["max_buy_mw_per_product"]
+            ):
+                buckets["v3_native"] = native_levels
             if not prospective or registered_untrailed:
                 # Hold the V5 model/widths fixed to isolate its 25% late-publication carry.
                 raw = f.assign(center=f.da + (f.physical_spread / 0.45).clip(-35, 35))
                 buckets["v5_no_trail"] = arrays(raw, cap, nr)
+                buckets["v5_no_trail_native"] = native_orders(raw, cap, nr)
+                clipped = native.assign(
+                    center=native.center + (raw.center - native.center).clip(-5, 5)
+                )
+                if native_levels is not None and cap == int(
+                    native_paper["order_constraints"]["max_buy_mw_per_product"]
+                ):
+                    buy, sell, volumes = native_levels
+                    change = (
+                        (raw.center - native.center)
+                        .clip(-5, 5)
+                        .round(4)
+                        .to_numpy()[:, None]
+                    )
+                    buckets["v5_no_trail_native_cap5"] = (
+                        np.round(buy + change, 4),
+                        np.round(sell + change, 4),
+                        volumes,
+                    )
+                else:
+                    buckets["v5_no_trail_native_cap5"] = native_orders(clipped, cap, nr)
                 if registered_untrailed and not orders(raw, cap, nr).equals(
                     pd.read_parquet(raw_levels)
                 ):
