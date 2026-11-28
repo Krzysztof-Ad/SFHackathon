@@ -21,3 +21,5 @@ Compute inventory as filled buys minus filled sells in MWh. In an illustrative d
 ## Competitor-flow hypothesis
 
 If the feed identifies trade aggressor side before our decision, test whether more buy-initiated than sell-initiated MWh in a fixed early window predicts a higher price for the same contract later that day. Fix the windows first, use only prints known at each cutoff, and exclude our trades if identifiable. Compare the later price change with days without a buy imbalance. Drop the signal if it fails to predict a larger rise. If prints or aggressor side are unavailable, use the minimum-size fill-and-close procedure as the baseline and keep the entries independent of estimated competitor flow.
+
+The common deadline also gives us a test if the feed shows a two-sided book. Over several days, record how much of one minimum-size offset could execute at the displayed prices early in the day and just before the cutoff. Compare the same contract, size and side across those windows. If late exits repeatedly cost more or have less depth, start closing earlier. The daily balance rule alone gives no direction for the last price.
