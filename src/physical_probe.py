@@ -1,99 +1,131 @@
-"""Convert the frozen predeadline physical paper book into orders for a separate, guarded writer."""
+"""Verify the round's V5 forecast and translate each native V3 ladder by at most five EUR/MWh."""
 
-from pathlib import Path
 from collections import defaultdict
+from dataclasses import replace
+from pathlib import Path
 import hashlib
 import json
 import numpy as np
 import pandas as pd
-from sfhackathon.strategy import build_ladder_orders
 
-
-POLICY = "60mw_daylight_midpoint_three"
-ARTIFACTS = {
-    "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
-    "physical.pkl": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f",
+POLICY = "60mw_v5_no_trail_native_cap5"
+PRICING_SHA = "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de"
+FITS = {
+    "2025-07-30": "a56b713e42676c3e5cfd5a47a07f97d70c741ac4add56a4b58b46bc71b5ca3c8",
+    "2025-08-13": "8650636fca48fee917c436d168737d8a6cb6320a88a14eb39010b228a2a747ab",
+    "2025-08-27": "faf0607e9bf44f50441db0d21a33d54bb6e3fe4afffa224078da862e8093b608",
 }
 
 
-def physical_centers(status, brief, directory):
-    """Read the frozen hourly physical centers for the matching open 60 MW auction."""
+def v5_centers(status, brief, directory):
+    """Return the verified untrailed V5 center for all 24 products and the evidence used for this round."""
     r = status["current_round"]
-    now = pd.Timestamp(status["server_time"])
-    deadline = pd.Timestamp(r["submission_deadline"])
+    now, deadline = pd.Timestamp(status["server_time"]), pd.Timestamp(
+        r["submission_deadline"]
+    )
     day = pd.Timestamp(r["delivery_day"]).date()
-    receipt_path = Path(directory) / f"centers-{day}.json"
-    receipt = json.loads(receipt_path.read_text())
-    game_id = str(status["game"]["id"])
-    if r["state"] != "open" or now >= deadline:
-        raise ValueError("Current auction is closed")
-    if receipt.get("game_id") != game_id or str(r["id"]) != receipt["round_id"]:
-        raise ValueError("Predeadline receipt belongs to a different game or round")
+    path = Path(directory) / f"{day}.json"
+    receipt_bytes = path.read_bytes()
+    receipt = json.loads(receipt_bytes)
+    gate = pd.Timestamp(brief["simulated_gate_at"])
     if (
-        pd.Timestamp(receipt["gate"]) != pd.Timestamp(brief["simulated_gate_at"])
-        or pd.Timestamp(receipt["deadline"]) != deadline
+        r["state"] != "open"
+        or now >= deadline
+        or str(status["game"]["id"]) != receipt["game_id"]
     ):
-        raise ValueError("Predeadline receipt or brief has different auction times")
+        raise ValueError("V5 forecast does not identify this open game")
+    if (
+        str(r["id"]) != receipt["round_id"]
+        or str(day) != receipt["delivery_day"]
+        or gate != pd.Timestamp(receipt["gate"])
+        or deadline != pd.Timestamp(receipt["deadline"])
+    ):
+        raise ValueError("V5 forecast round, day or clock differs")
     saved = pd.Timestamp(receipt["server_after_book"])
-    if saved > now or saved >= deadline:
-        raise ValueError(
-            "Paper book was not registered before this status and auction deadline"
-        )
-    if (receipt.get("model_sha256"), receipt.get("phys_sha256")) != (
-        ARTIFACTS["model.pkl"],
-        ARTIFACTS["physical.pkl"],
-    ):
-        raise ValueError("Paper book has unexpected model digests")
+    if not saved <= now < deadline or saved >= deadline:
+        raise ValueError("V5 forecast was not registered before this open status")
     caps = brief["order_constraints"]
     if (
-        receipt.get("kind") != "price_centers"
-        or receipt.get("order_constraints") != caps
+        receipt["order_constraints"] != caps
         or caps["max_orders_per_side_per_product"] != 10
         or caps["max_buy_mw_per_product"] != 60
         or caps["max_sell_mw_per_product"] != 60
     ):
-        raise ValueError("Expected the frozen ten-row, 60 MW auction")
-    path = receipt_path.with_suffix(".parquet")
-    if hashlib.sha256(path.read_bytes()).hexdigest() != receipt["price_sha256"]:
-        raise ValueError("Physical paper book digest mismatch")
-    book = pd.read_parquet(path)
+        raise ValueError("This trial requires the registered 60 MW ten-row limits")
+    fit = receipt["model"]
+    block = pd.Timestamp(fit["block"], tz="UTC")
+    if (
+        not block.date() <= day < (block + pd.Timedelta(days=14)).date()
+        or fit["block"] not in FITS
+        or FITS[fit["block"]] != fit["model_sha256"]
+        or receipt["pricing_code_sha256"] != PRICING_SHA
+    ):
+        raise ValueError("Unpinned V5 model or pricing source")
+    if (
+        pd.Timestamp(fit["published"]) > saved
+        or pd.Timestamp(fit["end_exclusive"]) >= gate
+    ):
+        raise ValueError("V5 training or publication time exceeds the gate")
+    prices_path = path.with_name(f"forecast-{day}.parquet")
+    raw = prices_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != receipt["forecast_sha256"]:
+        raise ValueError("V5 forecast digest mismatch")
+    from io import BytesIO
+
+    f = pd.read_parquet(BytesIO(raw), columns=["da", "physical_spread"])
     grid = pd.DatetimeIndex(pd.to_datetime(brief["products"], utc=True))
     if (
         len(grid) != 24
-        or not grid.is_unique
-        or not book.index.equals(grid)
-        or grid[0].date() != day
+        or not grid.equals(
+            pd.date_range(pd.Timestamp(day, tz="UTC"), periods=24, freq="h")
+        )
+        or not f.index.equals(grid)
+        or not np.isfinite(f.to_numpy()).all()
     ):
-        raise ValueError("Paper book products differ from the live brief")
-    centers = book.da + (2 * book.sp2).clip(-35, 35)
-    if not np.isfinite(centers).all():
-        raise ValueError("Nonfinite physical price center")
-    return centers
+        raise ValueError("V5 forecast requires the complete finite hourly grid")
+    centers = f.da + (f.physical_spread / 0.45).clip(-35, 35)
+    evidence = dict(
+        fit=fit["block"],
+        model_sha256=fit["model_sha256"],
+        pricing_sha256=PRICING_SHA,
+        forecast_sha256=receipt["forecast_sha256"],
+        forecast_receipt_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
+        forecast_server_after_book=receipt["server_after_book"],
+    )
+    return centers, evidence
 
 
-def mixed_probe(brief, original, physical):
-    """Move the native ladder halfway to the physical center on three rotating UTC hours."""
+def translated_book(brief, original, centers):
+    """Shift both native price ladders by one bounded hourly amount and keep ordering, rung sizes and shape intact."""
     groups = defaultdict(list)
     for order in original:
         groups[order.delivery_utc, order.side].append(order)
-    products = brief["products"]
-    cohort = products[0].date().toordinal() % 4
-    selected = [p for p in products if 6 <= p.hour <= 17 and p.hour % 4 == cohort]
-    if len(selected) != 3 or len(original) != 480:
-        raise ValueError("Trial needs a complete 24-hour native book")
-
-    centers = []
-    for product in selected:
-        bids, asks = groups[product, "buy"], groups[product, "sell"]
-        if len(bids) != 10 or len(asks) != 10 or any(o.volume_mw != 6 for o in bids + asks):
-            raise ValueError("Trial requires native ten-rung, equal-size ladders")
-        best_bid = max(o.price_eur_mwh for o in bids)
-        best_ask = min(o.price_eur_mwh for o in asks)
-        if abs(best_ask - best_bid - 9) > 0.00011:
-            raise ValueError("Cannot recover the native center from the inner limits")
-        native = (best_bid + best_ask) / 2
-        centers.append((native + physical.loc[product]) / 2)
-    replacement = build_ladder_orders({**brief, "products": selected}, np.array(centers))
-    if len(replacement) != 60:
-        raise ValueError("Midpoint reached an auction boundary")
-    return [o for o in original if o.delivery_utc not in selected] + list(replacement)
+    if len(original) != 480 or len(groups) != 48:
+        raise ValueError("Incomplete native V3 book")
+    caps = brief["order_constraints"]
+    changes = {}
+    for t in brief["products"]:
+        b, a = groups[t, "buy"], groups[t, "sell"]
+        if len(b) != 10 or len(a) != 10 or any(o.volume_mw != 6 for o in b + a):
+            raise ValueError("Expected native 6 MW rungs")
+        inside_b = max(o.price_eur_mwh for o in b)
+        inside_s = min(o.price_eur_mwh for o in a)
+        if abs(inside_s - inside_b - 9) > 0.00011:
+            raise ValueError("Cannot recover native center")
+        native = (inside_b + inside_s) / 2
+        shift = float(np.round(np.clip(centers.loc[t] - native, -5, 5), 4))
+        if not np.isfinite(shift):
+            raise ValueError("Invalid native price translation")
+        if (
+            min(o.price_eur_mwh for o in b) + shift < caps["price_floor_eur_mwh"]
+            or max(o.price_eur_mwh for o in a) + shift > caps["price_cap_eur_mwh"]
+        ):
+            raise ValueError("Native translation would violate the product bounds")
+        changes[t] = shift
+    return [
+        replace(
+            o,
+            price_eur_mwh=float(np.round(o.price_eur_mwh + changes[o.delivery_utc], 4)),
+        )
+        for o in original
+    ]
