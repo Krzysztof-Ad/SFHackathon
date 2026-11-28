@@ -97,7 +97,7 @@ def freeze_inputs(day, args):
 
 def exact_cash(day, args):
     """Use only released curves and final official results to compute the four cash labels."""
-    paper, payload, receipt, raw, features, _, native, prices = freeze_inputs(day, args)
+    paper, payload, receipt, raw, features, proof, native, prices = freeze_inputs(day, args)
     result = json.loads(raw) if raw else None
     if not result or not result["score"]["pnl_complete"]:
         raise FileNotFoundError("Official result is still incomplete")
@@ -121,6 +121,7 @@ def exact_cash(day, args):
         rows.append(row)
     measured = features.join(pd.DataFrame(rows, index=features.index))
     measured["target"] = (measured.cash_up - measured.cash_down) / 2
+    measured.attrs.update(proof=proof, prices={name: grid.tolist() for name, grid in prices.items()})
     return measured
 
 
@@ -175,6 +176,16 @@ def scores(labels, papers):
             continue
         df = labels[day]
         keys = list(paper["action"])
+        if "quote_prices" in paper:
+            archived = np.stack([
+                np.asarray(df.attrs["prices"][action])[:, i] for i, action in enumerate(keys)
+            ], axis=1)
+            if (
+                paper["proof"] != df.attrs["proof"]
+                or not np.array_equal(archived, paper["quote_prices"])
+                or pd.Timestamp(paper["capture_time"]) >= pd.Timestamp(paper["deadline"])
+            ):
+                raise ValueError(f"Frozen prospective prices or proof changed on {day}")
         pnl = pd.DataFrame({k: df[f"cash_{k}"] for k in (*MOVES, "cap5")})
         mwh = pd.DataFrame({k: df[f"mwh_{k}"] for k in (*MOVES, "cap5")})
         i = [pnl.columns.get_loc(k) for k in keys]
@@ -208,6 +219,23 @@ def run(args):
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     labels = {}
+    if args.score_frozen:
+        books = {}
+        for path in sorted(out.glob("learned-*.json")):
+            book = json.loads(path.read_text())
+            fit_path = out / f"fit-{fit_date(pd.Timestamp(book['day'])).date()}.json"
+            if digest(fit_path) != book["fit_sha256"]:
+                raise ValueError(f"Frozen model changed on {book['day']}")
+            books[book["day"]] = book
+            try:
+                labels[book["day"]] = exact_cash(book["day"], args)
+            except (FileNotFoundError, StopIteration):
+                print("Awaiting release", book["day"], flush=True)
+        table = scores(labels, books)
+        table.to_parquet(out / "prospective.parquet", index=False)
+        print(table.round(2).to_string(index=False))
+        report(table)
+        return
     if args.seconds == 0:
         end = pd.Timestamp(args.end)
         refresh(args, labels, end)
@@ -285,6 +313,7 @@ def main():
     for name in ("papers", "centers", "forecasts", "curves", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--end", default="2025-10-09")
+    parser.add_argument("--score-frozen", action="store_true")
     parser.add_argument("--seconds", type=int, default=0)
     run(parser.parse_args())
 

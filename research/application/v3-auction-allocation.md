@@ -124,3 +124,5 @@ uv run --locked python research/methods/paper_v3_physical_ladders.py --ledger "$
 The [first 60 MW auction cohort](first-wider-phase-grading.md) registers native, directional, equal-offered, tighter native, and daylight midpoint papers before release and validates their benchmark against official 480-rung results.
 
 The [price-preserving execution replay](price-preserving-execution.md) compares small inward and directional volume changes on both native V3 and capped V5 prices using the September 10–25 chronological holdout.
+
+The [weekly auction-cash model](learned-auction-cash-shifts.md) uses exact ±€5 cash targets to evaluate a gate-time quote translation, with a separate predeadline prospective cohort.

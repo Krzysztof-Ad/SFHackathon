@@ -38,3 +38,23 @@ The first trained evaluation dates are August 28–September 9 after 21 eligible
 | Static +€5 | 60,525.99 | +4,845.80 | −20,058.39 | −3,338.83 | −53,107.33 |
 
 The learner moved up on 477 of 888 products and down on 191 in this 37-date window. Its three-day paired resampling interval was −€61,907 to +€34,474. All four prices on the retrospective runs are recleared at the same observed settlement. The historical hourly output includes exact cash and volume for each move, the raw target before winsorization and all seven gate features.
+
+### Historical holdout through the day before the prospective window
+
+Extending the uninterrupted retrospective holdout through October 24 adds eight dates. The rolling model has the same fit dates, controls and threshold.
+
+| September 10–October 24 | Cash EUR | Edge to native EUR | Edge excluding best two EUR | €5/MWh cash-charge edge EUR | Worst day EUR |
+|---|---:|---:|---:|---:|---:|
+| Native V3 | 38,527.15 | 0.00 | 0.00 | 0.00 | −37,547.18 |
+| Learned €5 | 18,622.38 | −19,904.76 | −42,987.19 | −37,501.86 | −52,209.36 |
+| Capped V5 | 47,739.67 | +9,212.52 | −16,378.31 | +1,371.31 | −43,769.65 |
+| Static −€5 | 21,335.23 | −17,191.92 | −49,494.39 | −28,005.46 | −28,961.64 |
+| Static +€5 | 56,461.39 | +17,934.24 | −8,237.50 | +11,313.15 | −53,107.33 |
+
+The learned rule recommended an upward translation on 536 and downward on 245 out of 1,080 products. Its daily drawdown was €133,132.59 and its three-day paired resampling interval was −€81,184 to +€39,232.
+
+## Genuine forward capture
+
+The October 23 weekly fit was frozen live at 23:42:14.839 UTC, 15.16 seconds before the deadline, from 82 released training days through October 20. Its SHA-256 is `0ee3bbfa4fcc58c6e2bf5560aa12b02e54d1942f7a785431cbeffd1790074142`. The first prospective book, October 25, froze at 23:43:14.381 UTC, 15.62 seconds before deadline. It moved five products up and three down and kept 16 native. Its SHA-256 is `235c9b6f8c3035b9c097d1718e68e55e2e815b5ba8938576af582f53ee7b3b7f`.
+
+The October 30 fit was frozen at 23:45:47.270 UTC, 12.73 seconds before deadline, from 89 released training days through October 27. Its SHA-256 is `aff0dc20ee0ab396114ea925350956d4d0e5e8f93f7ed744ac8f94a138685af6`. Re-run the observer command with `--score-frozen` in place of `--seconds 1500` to verify every stored model hash, per-hour quote and raw input proof before grading.
