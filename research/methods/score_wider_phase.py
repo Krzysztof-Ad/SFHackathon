@@ -158,11 +158,26 @@ def validate_trial_scope(shadow, actual, hours, policy):
         actual[volume_keys].itertuples(index=False, name=None)
     ):
         raise ValueError("Audited mixed book changed native volumes or rung counts")
-    if policy == "60mw_daylight_tight14":
-        expected = hours[(hours.hour >= 6) & (hours.hour <= 17)]
+    if policy in ("60mw_daylight_tight14", "60mw_full_tight14"):
+        daylight = hours[(hours.hour >= 6) & (hours.hour <= 17)]
+        expected = hours if policy == "60mw_full_tight14" else daylight
+        margins = 4.5 + 14 * np.linspace(0.0, 1.0, 10) ** 1.35
+        for hour in expected:
+            ref = shadow[shadow.delivery_utc.eq(hour)]
+            best_buy = ref.loc[ref.side.eq("buy"), "price_eur_mwh"].max()
+            best_sell = ref.loc[ref.side.eq("sell"), "price_eur_mwh"].min()
+            center = (best_buy + best_sell) / 2
+            candidate = actual[actual.delivery_utc.eq(hour)]
+            target = np.r_[(center - margins).round(4), (center + margins).round(4)]
+            ordered = np.r_[
+                np.sort(candidate[candidate.side.eq("buy")].price_eur_mwh)[::-1],
+                np.sort(candidate[candidate.side.eq("sell")].price_eur_mwh),
+            ]
+            if not np.array_equal(ordered, target):
+                raise ValueError("The audited tight-14 book does not match the sealed V3 ladder center")
     elif policy == "60mw_daylight_midpoint_three":
         expected = rotating_daylight_hours(hours)
-    elif "v5" in policy.lower() and "cap5" in policy.lower():
+    elif policy == "60mw_v5_no_trail_native_cap5":
         by_price = ["delivery_utc", "side", "price_eur_mwh"]
         signed = actual.sort_values(by_price).price_eur_mwh.to_numpy()
         native = shadow.sort_values(by_price).price_eur_mwh.to_numpy()
