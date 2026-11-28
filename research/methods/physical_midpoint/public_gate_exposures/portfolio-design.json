@@ -1,0 +1,7 @@
+{
+  "earlier_snapshot_evaluation": "Score frozen signed exposure estimates first captured October 29. Submit one buy at the current product cap for a positive quantity, one sell at the floor for a negative quantity and zero orders for a flat quantity. Round absolute MW to four decimals. Each fixed team model is a separate portfolio. The median portfolio uses each hour's median of the three leading team estimates. No fitted cash intercept enters a portfolio.",
+  "forward_start_cutoff": "2025-11-06T12:00:00Z",
+  "forward_end_cutoff_inclusive": "2025-11-18T12:00:00Z",
+  "forward_windows": 12,
+  "qualification": "On the twelve full noon-to-noon windows after the start cutoff, compare each complete fixed portfolio at published settlement to each of the three fixed public teams holding actual competitor orders unchanged. Report whether it exceeds every team's cumulative actual published gains. No live action. Record all orders, outcomes, losing windows and missing records. Also report roundbook publication and local hashes for all executable-book dates."
+}
