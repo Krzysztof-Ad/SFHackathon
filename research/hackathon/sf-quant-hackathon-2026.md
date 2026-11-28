@@ -24,4 +24,4 @@ The registration form required a CV as a PDF of at most 5 MB, stated that places
 - The intraday evaluation benchmark could take several forms. Public materials leave its data source, visibility, timestamps, execution assumptions, imbalance settlement, fees, limits, evaluation formula, penalties and tie-breakers unspecified.
 - Exact problem statement, dataset/schema, APIs, submission method, language and runtime, AI/internet use, pre-existing code, collaboration rules, and attribution requirements require the participant materials.
 
-Related notes: [[energy-hack-2025]] documents the organizer's first event. [[algo-trade-arena-2026]] covers an independent Prague event with published trading mechanics. [[second-foundation]] explains the organizer's business.
+[[energy-hack-2025]] documents the organizer's first event. [[algo-trade-arena-2026]] covers an independent Prague event with published trading mechanics. [[second-foundation]] explains the organizer's business.

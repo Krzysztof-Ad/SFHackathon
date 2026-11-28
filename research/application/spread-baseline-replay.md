@@ -9,7 +9,7 @@ From **9–27 November 2026**, choosing the auction side from the previous week'
 | Always sell | 1,824 | €15,787.03 | €12,139.03 | −€2,452.97 | 14/19 | −€3,918.94, Nov 9 |
 | No trade | 0 | €0 | €0 | €0 | 0/19 | €0 every day |
 
-The lag rule's median daily gross mark was €886.23. Its best day, 9 November, contributed €4,187.36, or 28.7% of the total, on the same day that the fixed seller suffered its largest loss. Removing that day leaves €10,411.13 gross for the lag rule. Its aggregate break-even round-trip cost was €8.01/MWh. The cost scenarios are hypothetical. Adjacent quarters share weather, demand and plant outages, and days a week apart share observations between predictor and outcome. Nineteen delivery days give limited evidence about persistence across market conditions.
+The lag rule earned €15,175.72 on its auction sales and lost €577.23 on its purchases before costs. Its median daily gross mark was €886.23. Its best day, 9 November, contributed €4,187.36, or 28.7% of the total, on the same day that the fixed seller suffered its largest loss. Removing that day leaves €10,411.13 gross for the lag rule. Its aggregate break-even round-trip cost was €8.01/MWh. The cost scenarios are hypothetical. Adjacent quarters share weather, demand and plant outages, and days a week apart share observations between predictor and outcome. Nineteen delivery days give limited evidence about persistence across market conditions.
 
 ## Reproduce the replay
 
