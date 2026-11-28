@@ -48,6 +48,20 @@ March 22 had positive extension estimates in all 24 hours, peaking at 341 MW. Th
 
 The blend also had three complete days of genuinely prospective paper books. Across March 12–14 V3 earned €1,456.77 gross / €967.93 stressed, V4 earned €1,235.15 / €1,048.97, and the blend earned €1,221.26 / €1,177.08. Books were fixed before clearing. The cash differences use strict fills at the observed market prices.
 
+## Live check through March 27
+
+At 20:56:19 UTC on November 28 the official provisional team score was **€163,456.65, rank 11**. V3's 17 complete official books from simulated March 11–27 earned €87,557.48 at the 20 MW per-product side cap. Eleven days were profitable. Sells contributed €113,026.62 and buys −€25,469.15. March 26 lost €28,715.70 and March 27 recovered €13,614.77.
+
+We froze another paper book for March 27 at 20:54:20 UTC, 39 seconds before clearing. All 24 hours had positive expected outage MW. At 1 MW per side V3's submitted limits would have filled 21 sells and one buy for +€680.74. Plain V4 would have filled 18 buys for −€625.67. The outage model would have filled 20 buys for −€771.85. The captured file has SHA-256 `a163ab220c80dbc8dd07a96fc3db327903e319dc1d0e48dd64e459f053fd2e6c`.
+
+| Four pre-clearing books, March 17, 20, 22 and 27 | Gross EUR | EUR at €5 adverse entry |
+|---|---:|---:|
+| V3 submitted limits repriced at 1 MW | 2,246.44 | 1,947.10 |
+| V4 paper | 2,585.81 | 2,197.20 |
+| Selective outage paper | 2,413.23 | 2,035.02 |
+
+These four comparisons use strict fills and hold the observed market prices fixed, including any impact of the official V3 orders. All four have complete 24-hour settlement. The outage feature trailed plain V4 by €172.58 gross and €162.18 under stress. The live writer continued running V3.
+
 ## Reproduce the comparisons
 
 Run from the checkout with the organizer archive extracted. The V4 replay takes its model from the pinned trial release. Supply the local ledger and exclusive live end date to add the simulated 2025 period. This option makes read-only requests for published outage notices.
