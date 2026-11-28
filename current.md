@@ -1,6 +1,6 @@
 # Current trading strategy
 
-The August 27 one-book test moved three daylight ladders toward the physical estimate. It earned €16,397.63, trailing the saved same-round V3 book by €851.87 at published settlement. The watchdog restored V3 immediately after acceptance. Daylight-only tighter limits are under paper comparison. [Paired results](research/application/midnight-60mw.md#august-27-live-comparison)
+Pinned V3 is live at 60 MW per side. The €5/MWh move toward V5’s untrailed physical forecast gained €2,203.09 versus its frozen V3 book in the September 12 live trial. The August 27 midpoint and September 16 tighter daylight limits trailed their V3 shadows by €851.87 and €748.46. Each trial ended after one submission. The capped V5 adjustment leads the paper challengers. [Live comparisons](research/application/midnight-60mw.md#september-12-capped-price-live-result)
 
 V3 release `f0b3bba` is the live baseline and default fallback. It resumed its normal 20 MW book after the three-book calibration trial. The candidate earned −€541.47 against −€433.52 for the original V3 limits at the same 1 MW size. [Settled live comparison](research/application/auction-challengers.md#three-live-calibration-books-against-pinned-v3)
 
