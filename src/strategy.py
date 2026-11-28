@@ -10,7 +10,7 @@ from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import RobustScaler
 
 from sfhackathon import connect
-from sf_hackathon_client import download_history
+from sf_hackathon_client import Order, download_history
 
 CLEAR = "day_ahead_price_eur_mwh"
 SETTLE = "realised_price_eur_mwh"
@@ -72,6 +72,44 @@ def analog_quotes(x, z, clearing, settlement):
             np.where(use_sell, da[row, sell_at], np.inf))
 
 
+def _regressor():
+    return HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=15, min_samples_leaf=60,
+                                         early_stopping=False, random_state=17)
+
+
+def fit_settlement(train):
+    """Fit the pilot settlement model to hourly outcomes that have been released at the gate."""
+    return _regressor().fit(features(train), train[SETTLE])
+
+
+def settlement_limits(model, outlook):
+    """Return buy and sell EUR/MWh limits in the row order of the indexed gate outlook."""
+    x = features(outlook).reindex(columns=model.feature_names_in_)
+    value = model.predict(x)
+    return value - BUFFER, value + BUFFER
+
+
+def build_orders(brief, buy, sell):
+    """Build a 1 MW pilot book in brief product order, applying current price, MW and row caps."""
+    products = brief["products"]
+    if len(set(products)) != len(products):
+        raise ValueError("Round brief contains duplicate products")
+    caps = brief["order_constraints"]
+    floor, ceiling = caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"]
+    orders = []
+    for delivery, bid, ask in zip(products, buy, sell, strict=True):
+        if bid >= ask:
+            raise ValueError("Overlapping strategy limits")
+        for side, limit in (("buy", bid), ("sell", ask)):
+            volume = min(1., caps[f"max_{side}_mw_per_product"])
+            if not np.isfinite(limit) or volume <= 0 or caps["max_orders_per_side_per_product"] < 1:
+                continue
+            if (side == "buy" and limit < floor) or (side == "sell" and limit > ceiling):
+                continue
+            orders.append(Order(delivery, side, np.clip(limit, floor, ceiling), volume))
+    return tuple(orders)
+
+
 def quotes(train, future, policy):
     """Return buy and sell limit vectors in EUR/MWh. Infinite sentinels mean omit the side."""
     spread = train[SETTLE] - train[CLEAR]
@@ -83,18 +121,15 @@ def quotes(train, future, policy):
         buy = np.broadcast_to(np.where(direction > 0, 1200., -np.inf), len(future))
         sell = np.broadcast_to(np.where(direction < 0, -500., np.inf), len(future))
         return buy, sell
+    if policy == "settlement":
+        return settlement_limits(fit_settlement(train), future)
     x = features(train)
     z = features(future).reindex(columns=x.columns)
     if policy == "analog":
         return analog_quotes(x, z, train[CLEAR].to_numpy(), train[SETTLE].to_numpy())
-    model = HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=15, min_samples_leaf=60,
-                                          early_stopping=False, random_state=17)
     if policy == "spread":
-        predict = model.fit(x, spread).predict(z)
+        predict = _regressor().fit(x, spread).predict(z)
         return np.where(predict > BUFFER, 1200., -np.inf), np.where(predict < -BUFFER, -500., np.inf)
-    if policy == "settlement":
-        value = model.fit(x, train[SETTLE]).predict(z)
-        return value - BUFFER, value + BUFFER
     raise ValueError(f"Unknown policy {policy}")
 
 
@@ -148,17 +183,10 @@ def main():
     outlook = indexed(pd.DataFrame(brief["outlook"])).loc[brief["products"]]
     train = history.loc[history.index + pd.Timedelta(hours=1) <= brief["simulated_gate_at"]]
     buy, sell = quotes(train, outlook, args.policy)
-    caps = brief["order_constraints"]
     print(f"Preview {args.policy}, round {current['id']}, deadline {current['submission_deadline']}")
-    for delivery, bid, ask in zip(outlook.index, buy, sell, strict=True):
-        for side, limit in (("buy", bid), ("sell", ask)):
-            volume = min(1., caps[f"max_{side}_mw_per_product"])
-            if not np.isfinite(limit) or volume <= 0 or caps["max_orders_per_side_per_product"] < 1:
-                continue
-            if side == "buy" and limit < caps["price_floor_eur_mwh"] or side == "sell" and limit > caps["price_cap_eur_mwh"]:
-                continue
-            limit = np.clip(limit, caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"])
-            print(f"{delivery.isoformat()} {side:4} {volume:g} MW limit {limit:.4f} EUR/MWh")
+    for order in build_orders(brief, buy, sell):
+        print(f"{order.delivery_utc.isoformat()} {order.side:4} {order.volume_mw:g} MW "
+              f"limit {order.price_eur_mwh:.4f} EUR/MWh")
 
 
 if __name__ == "__main__":

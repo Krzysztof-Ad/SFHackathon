@@ -9,8 +9,8 @@ from sf_hackathon_client import GameClient
 BASE_URL = "https://hackathon.ana.secfo.dev"
 
 
-def connect() -> GameClient:
-    """Return the official client using the environment or macOS Keychain key. Close it after use."""
+def connect(*, timeout: float = 10.0, max_retries: int = 2) -> GameClient:
+    """Open the team client with a per-operation timeout in seconds and bounded retry count."""
     key = os.environ.get("SF_HACKATHON_API_KEY", "").strip()
     if not key and sys.platform == "darwin":
         entry = subprocess.run(
@@ -22,4 +22,4 @@ def connect() -> GameClient:
             key = entry.stdout.strip()
     if not key:
         raise RuntimeError("Set SF_HACKATHON_API_KEY or unlock the SFHackathon.GameAPI Keychain entry.")
-    return GameClient(BASE_URL, key)
+    return GameClient(BASE_URL, key, timeout=timeout, max_retries=max_retries)
