@@ -87,7 +87,21 @@ def trailed_books(v3, captured, cap):
     }
 
 
-def matched_centers(directory, frame, outlook, trailed_switch=False):
+def daylight_books(v3, physical, slope, hours, cap, rows=10, floor=-500.0, ceiling=1200.0):
+    """Cross midpoint and slope during UTC products 06–17, retaining native V3 overnight."""
+    daylight = (hours.hour >= 6) & (hours.hour <= 17)
+    midpoint = np.where(daylight, (np.asarray(v3) + np.asarray(physical)) / 2, v3)
+    multiplier = np.where(daylight, np.clip(slope / 0.0085, 0.60, 1.45), 1.0)[:, None]
+    offset = 30.5 * np.linspace(0.0, 1.0, rows) ** 1.35
+    volume = split_kw(cap, rows)
+    return {
+        f"{name}_{style}": around_center(center, V3_BUFFER + width * offset, volume, floor, ceiling)
+        for name, center in (("V3", v3), ("midpoint", midpoint))
+        for style, width in (("native", 1.0), ("day_slope", multiplier))
+    }
+
+
+def matched_centers(directory, frame, outlook, trailed_switch=False, daylight_midpoint=False):
     """Match immutable empirical physical centers to accepted and fully released V3 books."""
     plan = {}
     for path in sorted(directory.glob("forward-*.parquet")):
@@ -110,7 +124,12 @@ def matched_centers(directory, frame, outlook, trailed_switch=False):
         else:
             physical = physical_center(captured)
             slope = gate_slope(outlook.reindex(captured.index))
-            books = {cap: cross_books(v3, physical, slope, cap) for cap in (60, 180)}
+            if daylight_midpoint:
+                books = {
+                    cap: daylight_books(v3, physical, slope, captured.index, cap) for cap in (60, 180)
+                }
+            else:
+                books = {cap: cross_books(v3, physical, slope, cap) for cap in (60, 180)}
         for i, hour in enumerate(captured.index):
             plan[hour] = (i, books)
     return plan
@@ -169,15 +188,21 @@ def main():
     )
     parser.add_argument("--curves", type=Path, nargs="+", required=True)
     parser.add_argument("--output", type=Path)
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
         "--trailed-switch",
         action="store_true",
         help="Compare four trailed switch and blend policies using identical native ladders",
     )
+    modes.add_argument(
+        "--daylight-midpoint",
+        action="store_true",
+        help="Cross daylight midpoint pricing and slope widths, with native V3 outside 06–17 UTC",
+    )
     args = parser.parse_args()
     frame, raw = read_live(args.ledger)
     outlook = None if args.trailed_switch else live_outlook(args.ledger)
-    plan = matched_centers(args.centers, frame, outlook, args.trailed_switch)
+    plan = matched_centers(args.centers, frame, outlook, args.trailed_switch, args.daylight_midpoint)
     results = reclear(frame, raw, plan, args.curves, shocks=(0, 5, 15))
     if args.output:
         results.to_parquet(args.output, index=False)

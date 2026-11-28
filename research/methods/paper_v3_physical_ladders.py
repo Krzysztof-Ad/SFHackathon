@@ -1,4 +1,4 @@
-"""Freeze four wider-phase paper books after the SDK confirms an open auction."""
+"""Build and freeze wider-phase paper books after the SDK confirms an open auction."""
 
 import argparse
 import hashlib
@@ -11,21 +11,20 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from replay_v3_allocation import LEDGER
-from replay_v3_physical_ladders import cross_books, physical_center, verified_capture
-from sf_hackathon_client import APIError
+from replay_v3_physical_ladders import (
+    cross_books,
+    daylight_books,
+    physical_center,
+    verified_capture,
+)
+from sf_hackathon_client import APIError, Order
 from sfhackathon import connect
 from v3_allocation_ladders import split_kw, utilization_slope
 
 
-def accepted_native(ledger, round_id, products, caps):
-    """Read the current accepted native ladder and recover each hourly V3 center."""
-    with sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True) as db:
-        accepted = db.execute(
-            "SELECT payload FROM rounds WHERE round_id=? AND state='accepted'", (round_id,)
-        ).fetchone()
-    if accepted is None:
-        return None
-    book = pd.DataFrame(json.loads(accepted[0])["orders"])
+def native_ladder(orders, products, caps):
+    """Validate the full native ladder and recover each V3 center in UTC product order."""
+    book = pd.DataFrame(orders)
     book["delivery_utc"] = pd.to_datetime(book.delivery_utc, utc=True)
     rows = caps["max_orders_per_side_per_product"]
     cap = caps["max_buy_mw_per_product"]
@@ -60,6 +59,102 @@ def accepted_native(ledger, round_id, products, caps):
     return center, native
 
 
+def accepted_native(ledger, round_id):
+    """Return exact original order dictionaries and accepted-book evidence from SQLite."""
+    with sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        accepted = db.execute(
+            "SELECT payload, evidence FROM rounds WHERE round_id=? AND state='accepted'", (round_id,)
+        ).fetchone()
+    if accepted is None or not accepted[1]:
+        return None
+    original = json.loads(accepted[0])["orders"]
+    evidence = json.loads(accepted[1]) or {}
+    evidence["book_sha256"] = hashlib.sha256(accepted[0].encode()).hexdigest()
+    return original, evidence
+
+
+def phase_cap(caps):
+    """Return the supported symmetric 60 or 180 MW cap for ten-rung products."""
+    cap = caps["max_buy_mw_per_product"]
+    if (
+        cap not in (60, 180)
+        or caps["max_sell_mw_per_product"] != cap
+        or caps["max_orders_per_side_per_product"] != 10
+    ):
+        raise ValueError("Wider-phase paper requires ten rows and symmetric 60 or 180 MW caps")
+    return cap
+
+
+def capture_is_open(status, receipt, caps):
+    """Check the receipt against the same still-open round and two seconds of server time."""
+    current = status.get("current_round")
+    if not current or current["state"] != "open":
+        return False
+    actual = current["order_limits"]
+    now = pd.Timestamp(status["server_time"])
+    deadline = pd.Timestamp(current["submission_deadline"])
+    return (
+        str(status["game"]["id"]) == receipt["game_id"]
+        and str(current["id"]) == receipt["round_id"]
+        and deadline == pd.Timestamp(receipt["deadline"])
+        and pd.Timestamp(receipt["server_after_book"]) <= now < deadline - pd.Timedelta(seconds=2)
+        and all(caps[key] == value for key, value in actual.items() if key in caps)
+    )
+
+
+def daylight_ladders(saved, caps, center, native):
+    """Return four daylight books whose night prices exactly match the supplied native book."""
+    products = saved.index
+    cap = phase_cap(caps)
+    physical = physical_center(saved)
+    lam = utilization_slope(saved.util.to_numpy())
+    floor, ceiling = caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"]
+    books = daylight_books(center, physical, lam, products, cap, floor=floor, ceiling=ceiling)
+    night = (products.hour < 6) | (products.hour > 17)
+    for book in books.values():
+        book[:, night] = native[:, night]
+    books["V3_native"] = native
+    return books
+
+
+def plan_daylight_orders(status, brief, original, center_path, *, slope_span=False):
+    """Return SDK candidate orders and an exact full V3 shadow, with no API writes.
+
+    Supply the pinned V3 plan built for this active brief before any changes,
+    a status read newer than the center receipt, and the checksummed center Parquet.
+    """
+    saved, receipt = verified_capture(Path(center_path))
+    caps = brief["order_constraints"]
+    products = pd.DatetimeIndex(pd.to_datetime(brief["products"], utc=True))
+    if (
+        saved is None
+        or receipt.get("kind") != "price_centers"
+        or not capture_is_open(status, receipt, caps)
+        or str(brief.get("round_id", receipt["round_id"])) != receipt["round_id"]
+        or pd.Timestamp(brief["simulated_gate_at"]) != pd.Timestamp(receipt["gate"])
+        or receipt["order_constraints"] != caps
+        or not products.equals(saved.index)
+    ):
+        raise ValueError("Thermal center receipt does not match the active brief and time")
+    shadow = tuple(original)
+    center, native = native_ladder([order.to_json() for order in shadow], products, caps)
+    books = daylight_ladders(saved, caps, center, native)
+    bid, ask, volume = books["midpoint_day_slope" if slope_span else "midpoint_native"]
+    if not np.isfinite([bid, ask, volume]).all() or not (bid < ask).all():
+        raise ValueError("Candidate ladder contains invalid or crossed prices")
+    daylight = (products.hour >= 6) & (products.hour <= 17)
+    candidate = [
+        order for order in shadow if order.delivery_utc.hour < 6 or order.delivery_utc.hour > 17
+    ]
+    for i in np.flatnonzero(daylight):
+        for side, prices in (("buy", bid), ("sell", ask)):
+            candidate.extend(
+                Order(brief["products"][i], side, price, size)
+                for price, size in zip(prices[i], volume[i], strict=True)
+            )
+    return tuple(candidate), shadow
+
+
 def capture(client, ledger, centers, output):
     """Store paper-only cross prices after verifying cap, product grid and server deadline."""
     paths = sorted(centers.glob("centers-*.json"))
@@ -74,37 +169,30 @@ def capture(client, ledger, centers, output):
     if saved is None or receipt.get("kind") != "price_centers":
         return
     caps = receipt["order_constraints"]
-    cap = caps["max_buy_mw_per_product"]
-    rows = caps["max_orders_per_side_per_product"]
-    if cap not in (60, 180) or caps["max_sell_mw_per_product"] != cap or rows != 10:
-        return
-    incumbent = accepted_native(ledger, receipt["round_id"], saved.index, caps)
+    cap = phase_cap(caps)
+    incumbent = accepted_native(ledger, receipt["round_id"])
     if incumbent is None:
         return
-    center, native = incumbent
+    original, acceptance = incumbent
+    center, native = native_ladder(original, saved.index, caps)
+    daylight = daylight_ladders(saved, caps, center, native)
     physical = physical_center(saved)
     lam = utilization_slope(saved.util.to_numpy())
     floor, ceiling = caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"]
-    books = cross_books(center, physical, lam, cap, rows, floor, ceiling)
+    books = cross_books(center, physical, lam, cap, floor=floor, ceiling=ceiling)
+    books.update(daylight)
     books["V3_native"] = native
     if any(not np.isfinite(book).all() or not (book[0] < book[1]).all() for book in books.values()):
         raise ValueError("Candidate books contain invalid or crossed price levels")
     status = client.get_game_status()
-    round_info = status["current_round"]
-    checked = pd.Timestamp(status["server_time"])
-    deadline = pd.Timestamp(round_info["submission_deadline"])
-    limits = round_info["order_limits"]
     if (
-        str(status["game"]["id"]) != receipt["game_id"]
-        or str(round_info["id"]) != receipt["round_id"]
-        or round_info["state"] != "open"
-        or deadline != pd.Timestamp(receipt["deadline"])
-        or not (
-            pd.Timestamp(receipt["server_after_book"]) <= checked < deadline - pd.Timedelta(seconds=2)
-        )
-        or any(limits.get(key) != value for key, value in caps.items() if key in limits)
+        not capture_is_open(status, receipt, caps)
+        or str(acceptance.get("game_id")) != receipt["game_id"]
+        or str(acceptance.get("round_id")) != receipt["round_id"]
     ):
         return
+    checked = pd.Timestamp(status["server_time"])
+    deadline = pd.Timestamp(status["current_round"]["submission_deadline"])
     content = json.dumps(
         {
             "round_id": receipt["round_id"],
@@ -114,6 +202,8 @@ def capture(client, ledger, centers, output):
             "server_verified_at": str(checked),
             "logged_deadline": str(deadline),
             "order_constraints": caps,
+            "incumbent_acceptance": acceptance,
+            "full_v3": original,
             "physical_price_sha256": receipt["price_sha256"],
             "physical_model_sha256": receipt["phys_sha256"],
             "delivery": [product.isoformat() for product in saved.index],
