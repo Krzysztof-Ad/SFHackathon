@@ -2,9 +2,12 @@
 
 ## What we're building
 
-Second Foundation Hackathon, Prague, 28–29 November 2026. Per the team's 28 November update, all teams trade energy in one shared simulation. One simulated day lasts one real minute. Buy and sell equal amounts of energy within that day and carry no position into the next.
+Second Foundation Hackathon, Prague, 28–29 November 2026. Read the [competition task and goals](task/README.md) before changing strategies, data pipelines or the order client. The organizer's v0.4.9 kit supersedes the pre-briefing floor notes. Follow later organizer announcements and the active round's API constraints when settings change.
 
-The organizer briefing is at 20:00 Prague time on 28 November. Order entry opens at 20:30. Pre-bid trade visibility and scoring on sale proceeds minus purchase costs are the team's working assumptions. Confirm both against the briefing, including how partial fills and a day-end imbalance are handled. Update the [live simulation note](research/hackathon/live-simulation.md) when the team supplies the rules.
+- Optimize cumulative EUR P&L across rounds. A round is one delivery day with one day-ahead auction covering 24 hourly products. Compute P&L as `signed filled MWh × (realised hourly price − uniform clearing price)`. Buys are positive and sells negative. The realised hourly price averages four quarter-hour prices. The game settles positions automatically. Independent buys and sells are allowed.
+- Build features only from information available at the simulated gate, 12:00 UTC on D−1. Use released outcomes as labels. Current-round cleared curves become available after settlement. Historical data contain zero team orders. Other teams and our bids can change both clearing and settlement. See [data and timing](task/data-and-timing.md).
+- Use the brief's UTC products, inclusive price bounds, per-side MW sums and per-side row limits. Round lengths change from 30 minutes to 60, 30 and 20 seconds. Check the server deadline before writing. Use one order writer per team. All teammates share the key’s request budget. Each accepted submission replaces the entire round book. Retry uncertain writes with the identical round, UUID, revision and payload. Keep the key and signed data URLs private. See [order operations](task/order-operations.md).
+- Treat the kit's first-session run and toy bot as live writers. For local research or documentation, use read-only commands. The organizer's schedule, phase limits and submission budgets are in the [task guide](task/README.md#competition-clock-and-caps).
 
 ## Project layout
 
