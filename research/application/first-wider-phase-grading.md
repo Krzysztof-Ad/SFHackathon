@@ -93,3 +93,29 @@ The actual three-hour midpoint book earned €16,397.63 on 409.55 MWh. Exact rei
 ## Prospectively registered daylight-only cohort
 
 At 23:14:27.328 UTC on November 28, 2026, register the 12 consecutive delivery dates August 29–September 9, 2025. The first gate opens at 23:14:30 UTC with a 23:15:00 cutoff. The primary comparison replaces every native rung in the inclusive 06–17 UTC hours with the corresponding predeadline tight-14 rung, keeping native V3 rungs in every other hour. Full tight 14 is the second comparison. This deterministic combination uses two books already frozen by the same existing observer. All policies use the same 60 MW per side on all products. `daylight-60-schedule.json` and its grading directory keep this window separate. Mixed live trials use the independently frozen V3 benchmark and the released curve from which all actual rungs were removed. Their market settlement remains the observed settlement for all policies.
+
+### Third cohort results
+
+All 12 August 29–September 9 books passed price and fill validation. The benchmark was the actually accepted V3 book on every date. The last grade completed at 23:21:50.143 UTC. The maximum queue-lower-bound fill discrepancy was 0.000459 MW. The SHA-256 over the 12 graded Parquets concatenated in delivery-date order is `aca649e52a658074b92e12922ad8b1932bb05466d68217d73c5ec0e35dc3fce4`.
+
+| Policy | P&L EUR | Edge EUR | Edge excluding best two EUR | Worst day EUR | Drawdown EUR | Loss days | Filled MWh |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Native V3 | 38,199.86 | 0.00 | 0.00 | −24,424.06 | 30,316.92 | 5 | 5,630.02 |
+| Daylight-only tight 14 | 66,661.77 | +28,461.90 | +5,270.77 | −29,594.59 | 38,015.19 | 5 | 7,031.75 |
+| Full tight 14 | 66,068.48 | +27,868.62 | +3,125.29 | −33,701.43 | 43,549.09 | 5 | 8,321.78 |
+
+Daylight-only led on six dates and full tightening led on seven. Both made their largest loss on August 30. The two largest daylight-only gains were August 29 (€13,207.06) and September 6 (€9,984.08).
+
+| Third-cohort stress | Daylight edge EUR | Daylight edge excluding best two EUR | Full edge EUR | Full edge excluding best two EUR |
+|---|---:|---:|---:|---:|
+| €5/MWh charge on observed fills | +21,453.27 | −235.33 | +14,409.78 | −7,839.68 |
+| €5/MWh outward limits and exact reclearing | +18,879.65 | +3,539.05 | +17,927.45 | +1,284.56 |
+| Outward limits plus €5/MWh charge on recleared fills | +14,129.27 | +236.01 | +9,636.47 | −5,019.29 |
+
+To reproduce the daylight cash and volume series from the generated Parquets, pivot by UTC product and policy. Use `tight14` on UTC hours 06–17 inclusive and `V3_native` elsewhere. Aggregate hourly values by delivery day before computing drawdown and deleting the two largest paired gains. For the quote stress, move bids down and asks up by €5/MWh within the active brief bounds, then reclear both book variants against the same residual curves before applying the cash charge.
+
+### Separately submitted September 16 daylight tight-span trial
+
+The audit froze both 480-row books at 23:23:36.004666 UTC. The candidate was accepted at 23:23:36.316321 before the 23:24:00 deadline, and the watchdog restored pinned V3 at 23:23:37. The accepted book matches all 240 native night rows and all 240 frozen tight-14 daylight rows, including exactly 6 MW per rung. Official P&L was €3,192.14 on 462.585 MWh. Actual-book removal and full V3 reinsertion on the released curves yielded €3,940.60 on 366.585 MWh, a paired loss of €748.46. The largest differences were −€698.08 at 07 UTC and −€692.62 at 11 UTC. The largest gain was €447.96 at 17 UTC. Fixed released settlement and collapsed tie cash bounds apply. The maximum official fill difference from curve rounding was 0.000185 MW. An independent replay matched the same cash and volume. The grade completed at 23:26:31.105 UTC.
+
+The trial audit SHA-256 is `0c3e425bca0e45be87fa0698000e22a11113a8e6f49aa84b711352596dcb1787`. The hourly grade SHA-256 is `f53d95d5562232d9055f217071c3aadd714a74185f2760eb80e83f842a937da8`. [Bounded trial release](https://github.com/Krzysztof-Ad/SFHackathon/commit/40c2a5fd82e881c1131d558a468fded64e748d5a)
