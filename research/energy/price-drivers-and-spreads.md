@@ -1,0 +1,27 @@
+# Which electricity prices can diverge, and what can a trader hedge?
+
+## From weather to the marginal offer
+
+Start with forecast demand less forecast wind and solar production for the same zone and interval, all in MW. That residual must be met by other generation, storage discharge, net imports or flexible demand. More load or a thermal outage can push the clearing point up the supply curve. Wind in Germany can also affect Czech prices when cross-border capacity is available. Sunshine changes both midday supply and the evening ramp. Forecast these relationships separately by hour, season, plant availability and network state. [EPEX SPOT on marginal pricing](https://www.epexspot.com/sites/default/files/download_center_files/20220502_Policy%20note_Safeguarding%20the%20benefits%20of%20European%20power%20market.pdf) · [ENTSO-E Core coupling](https://www.entsoe.eu/bites/ccr-core/day-ahead/)
+
+Illustration with fixed demand and independent divisible offers: 50 MW offered at €0/MWh, 30 MW at €45 and 20 MW at €100. Demand of 75 MW clears at €45. Losing 10 MW of the cheapest supply moves the marginal offer to €100. All accepted sellers receive the clearing price in this simplified auction. Actual SDAC deals with block orders and network constraints. A plant facing restart costs may accept a negative price to keep running. A negative price means an accepted buyer receives money for taking that energy before fees and other charges. [OTE auction algorithm, appendix 3](https://www.ote-cr.cz/en/registration-and-agreements/electricity-agreements/business-terms) · [EPEX SPOT on negative prices](https://www.epexspot.com/sites/default/files/download_center_files/202009_Market%20integration%20of%20renewables.pdf)
+
+## Choose the two legs before calculating a spread
+
+| Exposure | What makes the spread meaningful | What can prevent capture |
+|---|---|---|
+| Day-ahead to intraday, same quarter and zone | Buy 2 MWh DA at €60/MWh and sell 2 MWh ID at €74 for €28 gross cash if both fill. A worsening wind forecast can change the cost of buying back an earlier sale. | Later VWAP is unknown when bidding, available depth may be smaller, and unmatched volume creates an obligation. |
+| Midday to evening | A battery or shiftable load can move physical energy between delivery times. | Efficiency, power, duration and other commitments constrain the quantity. |
+| Czech versus neighbouring zone | A generator selling Czech spot while hedged on German futures retains the difference in zonal prices. | Network congestion and different zone definitions affect the hedge. |
+| Peak versus base | A retailer buying a flat hedge remains exposed if consumption concentrates in expensive hours. | Delivery calendars, holidays, daylight saving and stochastic volume alter the profile. |
+| Power versus fuel and carbon | A thermal plant's clean spark spread approximates power price minus gas cost per electric MWh and carbon allowance cost. | Heat rate, starts, minimum output and ramp limits determine dispatch economics. |
+
+For the last row, assume €35/MWh of gas heat, 50% electric efficiency, 0.20 tCO₂ per thermal MWh, and €70/tCO₂. Fuel costs €70/MWh electric and carbon costs €28/MWh electric. At €110/MWh power the gross spread is €12/MWh before variable operations and startup costs. These are illustrative inputs.
+
+## What does a power future cover?
+
+EEX lists cash-settled EEX-PXE Czech Power Futures with a 1 MW delivery rate. For an ordinary 30-day baseload month with 720 hours, a producer selling one future at €80/MWh earns €7,200 on the hedge if the contract settles at €70/MWh. Selling exactly 720 MWh physically at an average €70 earns €50,400, for €57,600 combined before fees, margin financing and taxes. A supplier buying power uses the opposite hedge direction. For the actual contract, use its specified delivery calendar, index and settlement procedure. [EEX Czech Power Futures specifications](https://www.eex.com/en/markets/power/power-futures)
+
+A solar farm generating 500 MWh and earning €55/MWh on its output has €27,500 physical revenue. Adding the same €7,200 hedge gives €34,700. Its generation-weighted capture price differs from the €70 index, and generation differs from the 720 MWh contract volume. A separate market or currency introduces additional basis or FX risk. The futures position also generates cash requirements through margining before physical revenues arrive.
+
+See [[czech-trading-day]], [[imbalance-and-flexibility]] and [[public-power-data]].
