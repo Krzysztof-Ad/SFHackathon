@@ -4,6 +4,8 @@
 
 ## At the trading desk
 
+- [Physical spread and corrected clearing price, independent April–May curve replay](methods/thermal_gate/README.md)
+
 | Decision | Where to look |
 |---|---|
 | What should we bid in the simulator? | [Strategy comparison and live preview](application/simulator-strategy.md) |

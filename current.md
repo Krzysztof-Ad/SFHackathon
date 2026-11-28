@@ -2,6 +2,9 @@
 
 V3 release `f0b3bba` is the live baseline and default fallback. It resumed its normal 20 MW book after the three-book calibration trial. The candidate earned −€541.47 against −€433.52 for the original V3 limits at the same 1 MW size. [Settled live comparison](research/application/auction-challengers.md#three-live-calibration-books-against-pinned-v3)
 
+
+The two-stage physical paper candidate earned €66,044 against €17,991 for original V3 limits on the 12 April–10 May reconstructed auctions at equal 20 MW size. The 24 April result contributed €44,007 of its €48,053 advantage. Prospective comparison began 16 May. [Model, fit and paired auction evidence](research/methods/thermal_gate/README.md)
+
 ## Live deployment as of 20:38 UTC on 28 November
 
 The single writer restored V3 release `f0b3bba` at its 20 MW per-product, per-side cap. V4's 1 MW trial triggered its €250 cumulative released-loss guard on simulated March 10. Its partial mark was −€490.24 when the watchdog acted, and its completed day earned −€530.62. V4 earned +€500.81 across the preceding two trial days. These releases traded at different sizes. Compare identical hourly books at 1 MW to assess model quality. The outage and blended-limit challengers are paper strategies. [Results and comparisons](research/application/auction-challengers.md)

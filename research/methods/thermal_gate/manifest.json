@@ -1,0 +1,37 @@
+{
+  "study": "physical-one-row-april-freeze",
+  "trained_through_product_utc": "2025-03-31T11:00:00Z",
+  "training_hours": 19687,
+  "git_pins": {
+    "V3": "f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff",
+    "V4": "ebce618b5ac127952044df3acb2fe3ba6618a8c2"
+  },
+  "strategy_py_sha256": {
+    "V3": "8e92a83680d3bc51cdc4798ba8a8adf5a231ba035423aebe1f6ad734c0a45c99",
+    "V4": "79991824c1a9c8ec782fc07168477df2e23e0af5f7b16f63bdd82822a0a6ff21"
+  },
+  "source_sha256": {
+    "auction.py": "4341b5c0bb8add129b7ab7e26398dba32b9156419026643500ee49505ccf99d2",
+    "book.py": "bf31c70ef824d6d6f7f991db255539b93244af7d4623fdbf0f12ff2c7edc48cf",
+    "candidate.py": "1b4b2c46ea4e82524148e7d8604f012762d184b15db59678d6d01a2a5b64bc3e",
+    "connection.py": "cf9d913eb69413eb4ce04bd610ce0ae2060c3f130b3d818b929964c419232d79",
+    "feeds.py": "256407b0c9da9d5073f8538c0cafda6413e26e08a28cef9d5c354252d602572f",
+    "follow.py": "ae8116c7a63e8ad952cc763fd808c59c7314d3741e4557a2de6ac1a05772735a",
+    "forward.py": "67e1e627c7e1e6ab73d018d8e6c92a535fb0bacca1a2f6afbb88a97777396f0a",
+    "frozen.py": "a7e4cd10d8a4ec389cd5b20fa6f6cd92fecdd40e112a676c42f9f8865c0ffef2",
+    "ledger.py": "5093a8da97bc4bc6ca895db227d409858370648c2784730dbda259c873114650",
+    "physical.py": "9b9544353aadfcba5c489017c52a2e883267e3e289b1674511d419100b49f042",
+    "score.py": "2283062fd3a9a383929e1f6618c3ffb3ff9bad123bf2400cee86b60f824be9bc"
+  },
+  "private_artifact_sha256": {
+    "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
+    "physical.pkl": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f",
+    "training-gates.parquet": "4ecf3930adc85c659061e42df8c4daab33ce59ddc1fc88a3297dc7a286133cc4",
+    "training-prompt.parquet": "b3e86267720c217e2850d82080c5c0d6e1f6e068319184f206327d4b6b8b0120"
+  },
+  "dependency_lock_sha256": "297c3382ff2b30674bcbcced895731cd1d0e778ce400c753b3a7f303149bdd7d",
+  "python": "3.12.11",
+  "scikit_learn": "1.6.1",
+  "numpy": "2.0.2",
+  "pandas": "2.3.3"
+}
