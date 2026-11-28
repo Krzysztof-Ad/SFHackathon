@@ -37,3 +37,7 @@ uv run --locked python -m sfhackathon.strategy preview
 ```
 
 The team runs the settlement pilot with the single-writer loop documented in the [current strategy](../../current.md). The preview refits from the historical archive each invocation. The live process reuses its fitted model across rounds. Keep the spread rule as a paper challenger for the same delivery hours. [Order operations and recovery](../../task/order-operations.md)
+
+## First live delivery day
+
+The opening round for January 1, 2025 filled a 1 MW buy in all 24 hours and zero sells. Our mean predicted settlement was €124.86/MWh, mean auction clearing was €87.20/MWh and mean actual settlement was €69.21/MWh. Nine buys earned money. The official completed round P&L was −€431.69. Those means use the same 24 products, with forecast reconstructed from the submitted buy limit plus its €5 buffer. In Round 2, 23 buys and zero sells filled. The first 12 released outcomes earned +€324.13. Inspect both the buy/sell mix and settlement forecast bias as later days release. [Read the official results](../../src/results.py)
