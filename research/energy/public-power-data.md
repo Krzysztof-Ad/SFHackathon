@@ -1,0 +1,19 @@
+# Which public data can reconstruct a Czech trading decision?
+
+| Source | What it provides | What to preserve |
+|---|---|---|
+| [OTE day-ahead results](https://www.ote-cr.cz/en/short-term-markets/electricity/day-ahead-market/) | Czech quarter-hour clearing price (EUR/MWh), MWh volumes, net balance, import/export, hourly price reference. | Distinguish the clearing price from the hourly reference and the daily baseload index. Auction results become features only after publication. |
+| [OTE continuous results and standard-trade workbook, 2 March 2026](https://www.ote-cr.cz/en/short-term-markets/electricity/intra-day-market?date=2026-03-02) | Quarter-hour volume, weighted mean, low, high and last price; separate standard-trade XLSX link below the table. | Keep trade time separate from delivery time. Completed trades reveal transacted prices. Queue priority, quotes, cancellations and executable size need order-book evidence. |
+| [OTE Czech imbalance table](https://www.ote-cr.cz/en/statistics/electricity-imbalances?date=2026-09-13&version=0) | Signed deviations and their absolute sum in MWh, costs in CZK, settlement and component prices in CZK/MWh. | Save version and publication time. Match each price to the correct settlement side; convert currency with an explicit rate. |
+| [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) | Bidding-zone demand, generation by fuel, load and wind/solar forecasts, outages, flows and prices where reported. | Record bidding zone, series definition, forecast vintage, publication time, units and resolution. Physical flows and scheduled commercial exchanges represent different quantities. |
+| [ECMWF Open Data](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Operational weather forecasts with initialization, forecast lead and valid time. | Retain the model cycle and actual release time. The ECMWF portal describes a rolling archive of 12 runs. Historical training may require a separate archive with suitable coverage. |
+
+OTE daily pages offer a starting point without a Transparency Platform API token. ENTSO-E's January 2026 instructions require registration, an emailed access request and confirmation, with a stated turnaround of up to three working days. A weekend project depending on a new token therefore needs a fallback such as OTE downloads. [ENTSO-E API access](https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188-How-to-get-security-token)
+
+## Build one point-in-time row
+
+For a Czech bid submitted at 11:55 Prague time on D−1 for 18:00–18:15 on D, join only inputs published by 11:55. The ENTSO-E reporting deadline for next-day wind and solar generation forecasts is 18:00 Brussels time on D−1. A series labelled “day ahead” can therefore arrive after the Czech noon auction gate. A weather model initialized at 06:00 UTC takes time to run and disseminate. If historical release times cannot be established, disclose the assumption, lag the input conservatively or omit it. Actual generation and final imbalance are outcomes. [ENTSO-E detailed data descriptions](https://eepublicdownloads.entsoe.eu/clean-documents/Transparency/MoP_Ref2_DDD_v3r4.pdf) · [OTE gates](https://www.ote-cr.cz/en/short-term-markets/electricity/parameters-of-short-term-markets)
+
+Use UTC interval starts for joins and Europe/Prague for market gates. A full local day has 92, 96 or 100 quarter hours through daylight-saving changes. An hourly average MW can be split into assumed flat MW; the same hourly MWh must be divided across quarters with weights summing to one. A missing trade implies no observed execution, whereas a trade at €0/MWh is a genuine price. An ID VWAP uses all included trades, including those later than the model decision. A model evaluated against that label estimates an index; estimating trading P&L requires a fill assumption at the time of action.
+
+See [[czech-trading-day]], [[price-drivers-and-spreads]] and [[imbalance-and-flexibility]].
