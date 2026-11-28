@@ -87,16 +87,20 @@ def frozen_training(kind):
     return h, q
 
 
-def train():
-    h, q = frozen_training("da")
-    train = h.loc[h.index < CUT].dropna(subset=[v.CLEAR, v.SETTLE])
+def fit_prices(train, q):
+    """Fit uncorrected clearing prices and V4 spread on the supplied gate-aligned released labels."""
     with threadpool_limits(limits=1):
         v4 = v.fit_settlement(train)
         x = add_merit(v.build_feature_matrices(train, train)[0], q)
         ridge = clone(v4.da_ridge).fit(x, train[v.CLEAR])
         tree = clone(v4.da_hgb).fit(x, train[v.CLEAR] - ridge.predict(x))
-    with (ROOT / "model-refit.pkl").open("wb") as f:
-        pickle.dump((v4, ridge, tree), f)
+    return v4, ridge, tree
+
+
+def train():
+    h, q = frozen_training("da")
+    train = h.loc[h.index < CUT].dropna(subset=[v.CLEAR, v.SETTLE])
+    (ROOT / "model-refit.pkl").write_bytes(pickle.dumps(fit_prices(train, q)))
     print("trained", len(train), train.index.max(), flush=True)
 
 

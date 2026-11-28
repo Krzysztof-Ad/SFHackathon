@@ -7,11 +7,18 @@ from candidate import ROOT, STATE, db
 from auction import clear_book, remove_team
 import argparse
 import hashlib
+from pathlib import Path
 
 
 def score():
     ap = argparse.ArgumentParser()
     ap.add_argument("--forward", action="store_true")
+    ap.add_argument(
+        "--curves-dir",
+        type=Path,
+        default=ROOT,
+        help="Directory containing released daily curve files",
+    )
     ap.add_argument(
         "--cap",
         type=int,
@@ -85,7 +92,10 @@ def score():
         if len(orders) == len(levels) == 48:
             shadows[rid] = levels
     curves = {}
-    for path in ROOT.glob("curves-*.parquet"):
+    days = set(f.index.strftime("%Y-%m-%d"))
+    for path in a.curves_dir.glob("curves-*.parquet"):
+        if path.name[7:17] not in days:
+            continue
         curve = pd.read_parquet(path)
         for t, g in curve.groupby("delivery_utc"):
             curves[t] = g

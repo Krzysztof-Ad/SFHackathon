@@ -1,4 +1,4 @@
-"""Capture consecutive 20 MW candidate books while the server confirms each auction is open."""
+"""Capture one-row paper books and later-phase price centers while each auction is open."""
 
 import time, hashlib, json
 import pandas as pd
@@ -16,14 +16,18 @@ def capture(c, model, physmodel):
     r = status["current_round"]
     day = pd.Timestamp(r["delivery_day"], tz="UTC")
     gate = day - 12 * HOUR
-    dst = ROOT / f"forward-{day.date()}.parquet"
+    rows = r["order_limits"]["max_orders_per_side_per_product"]
+    if rows not in (1, 10):
+        return 2
+    directory = ROOT if rows == 1 else ROOT / "multirow"
+    directory.mkdir(exist_ok=True, mode=0o700)
+    prefix = "forward" if rows == 1 else "centers"
+    dst = directory / f"{prefix}-{day.date()}.parquet"
     wait = (r["submission_deadline"] - status["server_time"]).total_seconds()
     if r["state"] != "open":
         return 2
     if wait < 10 or dst.with_suffix(".json").exists():
         return min(55, max(2, wait + 4.5))
-    if r["order_limits"]["max_orders_per_side_per_product"] != 1:
-        raise SystemExit("The one-row phase has ended")
     h, q = gates()
     time.sleep(0.6)
     brief = c.get_round_brief(r["id"])
@@ -67,10 +71,13 @@ def capture(c, model, physmodel):
         current[k] = q[k].loc[day]
     h = pd.concat([h[h.index < prev.index.min()], prev, current])
     caps = brief["order_constraints"]
-    assert (
-        caps["max_buy_mw_per_product"] == caps["max_sell_mw_per_product"] == 20
-        and caps["max_orders_per_side_per_product"] == 1
-    )
+    mw = caps["max_buy_mw_per_product"]
+    if (
+        caps["max_sell_mw_per_product"] != mw
+        or caps["max_orders_per_side_per_product"] != rows
+        or (rows, mw) not in ((1, 20), (10, 60), (10, 180))
+    ):
+        raise ValueError("Unsupported size/row constraints in active brief")
     out = predict(h, q, current.index, model, caps)
     ctx = h[(h.index >= day - 45 * DAY) & (h.index < day)].copy()
     ctx.loc[
@@ -93,7 +100,27 @@ def capture(c, model, physmodel):
         .round(4)
     )
     assert len(out) == 24 and out.buy_limit.lt(out.sell_limit).all()
-    pending = ROOT / "forward-pending.parquet"
+    if rows == 10:
+        out["center"] = center
+        out["util"] = v.build_feature_matrices(current, ctx)[1]["util"].to_numpy()
+        out = out[["da", "sp2", "sp2physical", "center", "util"]]
+
+    # Sibling paper refits reuse these exact pre-clearing inputs without extra feed requests.
+    comparison = ROOT / "gate-inputs"
+    comparison.mkdir(mode=0o700, exist_ok=True)
+    gate_frame = (
+        h.loc[h.index >= day - 45 * DAY].select_dtypes(include=["number"]).copy()
+    )
+    gate_frame.loc[
+        gate_frame.index >= gate,
+        [v.SETTLE, "demand_mw", "wind_mw", "solar_mw", "thermal_available_mw"],
+    ] = np.nan
+    gate_frame.loc[gate_frame.index >= day, v.CLEAR] = np.nan
+    gate_frame.to_parquet(comparison / f"hourly-{day.date()}.parquet")
+    q.loc[(q.index >= day - 20 * DAY) & (q.index <= day)].to_parquet(
+        comparison / f"prompt-{day.date()}.parquet"
+    )
+    pending = directory / f"{prefix}-pending.parquet"
     out.to_parquet(pending)
     after = c.get_game_status()
     if (
@@ -115,7 +142,9 @@ def capture(c, model, physmodel):
         price_sha256=hashlib.sha256(dst.read_bytes()).hexdigest(),
         model_sha256=hashlib.sha256((MODELS / "model.pkl").read_bytes()).hexdigest(),
         phys_sha256=hashlib.sha256((MODELS / "physical.pkl").read_bytes()).hexdigest(),
-        volume_per_side=20,
+        volume_per_side=mw if rows == 1 else None,
+        kind="one_row_book" if rows == 1 else "price_centers",
+        order_constraints=caps,
         quote_trade_dates={
             str(k): str(val)
             for k, val in pd.DataFrame(quotes["rows"])

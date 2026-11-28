@@ -41,9 +41,8 @@ def feats(ev, ctx):
     return phys
 
 
-def trainphysical():
-    h, _ = frozen_training("physical")
-    h = h[h.index < CUT].dropna(subset=[v.CLEAR, v.SETTLE])
+def fit_physical(h):
+    """Fit projected physical imbalance and the V3 spread component on gate-aligned released rows."""
     yy = error(h)
     y = h[v.SETTLE] - h[v.CLEAR]
     mask = yy.notna().all(axis=1)
@@ -75,7 +74,7 @@ def trainphysical():
             ).fit(xs[mask], yy[target][mask])
             models[target] = (ridge, tree)
         ref = v3.fit_settlement(h)
-    data = (
+    return (
         law,
         models,
         tuple(xs),
@@ -83,7 +82,12 @@ def trainphysical():
         ref.spread_hgb,
         ref.spread_columns,
     )
-    (ROOT / "physical-refit.pkl").write_bytes(pickle.dumps(data))
+
+
+def trainphysical():
+    h, _ = frozen_training("physical")
+    h = h[h.index < CUT].dropna(subset=[v.CLEAR, v.SETTLE])
+    (ROOT / "physical-refit.pkl").write_bytes(pickle.dumps(fit_physical(h)))
 
 
 def phys_forecast(ev, ctx, model):
