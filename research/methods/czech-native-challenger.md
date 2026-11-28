@@ -1,5 +1,42 @@
 # Can a native quarter-hour model beat the existing Czech intraday basket?
 
+**The locked challenger made €700 on the 16 primary dates and €918 on the 16 replication dates. It beat six of eight and five of eight active controls, respectively. Neither cohort reached the predefined large advantage of €2/MWh above its best control.** The best controls earned €777 and €1,544. Over all 32 dates, the challenger ranked first against the eight fixed controls by €54, or €0.07/MWh. This pooled comparison was calculated after the two separate tests. [Frozen rule and dates](https://github.com/Krzysztof-Ad/SFHackathon/commit/8d06fe8) · [Scoring code](replay_native_challenger.py)
+
+## Results on the reserved tapes
+
+The complete native tapes for all 32 dates were downloaded after the freeze at 12:12:45 UTC on 28 November 2026. They are disjoint from the 21 development tapes and the 12 previously examined August–November tapes. Both cohorts sample the same four months. The annual blended-index and DA history for these months had been used in earlier research. The new evidence is the realized cash under the native, time- and volume-constrained exit proxy. [Primary tape example](https://www.ote-cr.cz/pubweb/attachments/27/2026/month08/day04/IM_STANDARD_TRADE_04_08_2026_EN.xlsx) · [Replication tape example](https://www.ote-cr.cz/pubweb/attachments/27/2026/month08/day01/IM_STANDARD_TRADE_01_08_2026_EN.xlsx)
+
+| Frozen rule or control | Primary net € | Replication net € | Primary stress € | Replication stress € |
+|---|---:|---:|---:|---:|
+| **Native-adjusted hourly pairs** | **700.37** | **918.37** | **−2,536.63** | **−2,256.13** |
+| Published spread mean, daily ranks | 132.87 | 967.74 | −3,207.43 | −2,242.66 |
+| Published spread mean, hourly pairs | 442.02 | 806.18 | −2,818.38 | −2,376.02 |
+| Published spread median, daily ranks | −173.53 | **1,544.47** | −3,461.53 | −1,665.83 |
+| Published spread median, hourly pairs | 725.14 | 604.11 | −2,550.26 | −2,538.09 |
+| Historical DA shape, daily ranks | **777.14** | 787.98 | −2,559.26 | −2,382.62 |
+| Historical DA shape, hourly pairs | 636.23 | 737.27 | −2,684.47 | −2,444.93 |
+| One-week lag, daily ranks | 652.88 | −1,783.56 | −2,642.92 | −4,921.16 |
+| One-week lag, hourly pairs | 461.88 | 1,032.73 | −2,863.22 | −2,079.17 |
+| Original published hurdle, variable volume | 293.94 | 967.23 | −2,982.36 | −2,195.17 |
+| No trade | 0 | 0 | 0 | 0 |
+
+All eight ranked controls and the challenger bought 192 MWh and sold 192 MWh per cohort. The variable-volume hurdle traded 376 and 378 MWh. Holding the hourly pairing rule and published mean fixed, adding the native calibration improved primary net by €258.35 and replication net by €112.20. Against the best equal-volume control on each cohort, the challenger’s differences were **−€76.77 and −€626.09**, or **−€0.20 and −€1.63/MWh**. It beat those respective controls on 7 and 8 of 16 dates. The two paired 95% date-resampling intervals were −€2.52 to +€2.03/MWh and −€4.61 to +€1.02/MWh. Each conditions on the observed strongest control and resamples dates within month. [Scoring code](replay_native_challenger.py)
+
+| Challenger risk and activity | Primary | Replication |
+|---|---:|---:|
+| Primary net €/original MWh | 1.82 | 2.39 |
+| Positive dates | 11 / 16 | 11 / 16 |
+| Worst single date | −€264.80 | −€211.15 |
+| Maximum daily-close drawdown | €533.99 | €326.13 |
+| Best date as share of total net | 57% | 45% |
+| Residual MWh priced outside the tape | 4.13 | 2.56 |
+| August / September / October / November net € | 258 / 653 / 33 / −244 | 363 / 105 / 392 / 59 |
+
+For a snapshot check, compute the lowercase SHA-256 hex digest of each XLSX and write one line per cohort date in date order as digest, two spaces, filename, newline. The SHA-256 of those lines is `e5ab227f36cb061e0edd2b2864fd6d01f4b2f0fda41af33ba8b4b4a532e036a4` for primary and `fae8eb1a133579974f93ba7f92e058ed7c4b16c80fef367d87b958144bcdf249` for replication.
+
+## Original development protocol
+
+
 Development is restricted to the 7th, 14th and 21st of January–July 2026. January–March supply nine initial tape days. April–July supply twelve expanding-window validation days. The reserved delivery dates are the 4th, 11th, 18th and 25th of August, September, October and November 2026, except that 27 October replaces 25 October. The Czech clock change on 25 October produces 100 quarters, and 26 October would have an incomplete preceding-day 96-quarter feature. This calendar exclusion was decided before downloading reserved tapes. Their annual day-ahead and combined-index prices appeared in previous work. Their native tapes and native exit outcomes are reserved until a repository freeze. The previously studied 7th, 14th and 21st in those months are excluded.
 
 Before inspecting development comparisons, fix the daily entry size to twelve distinct 1 MWh day-ahead buys and twelve 1 MWh sells, with earlier quarters breaking ties. Train on the *native* timed exit from H−90 to H−5, backfilling the residual at the official standard index. The challenger estimates the across-quarter shape of that spread using a ridge fit of historical price features and a shrunk slot-specific residual. A simpler challenger takes the published spread forecast plus the historical native-minus-official adjustment by slot. Both use only completed development tapes through D−2. Compare six combinations of these two entry models and three execution variants, chosen on total validation net cash. The variants are mandatory chronological 10% participation H−90 to H−5, or an additional earlier standing limit at €8 or €20/MWh of favorable movement from the known clearing price, followed by the same mandatory window. Earlier limits are fixed between H−240 and H−90, participate only in strictly through-price prints and receive the posted limit without price improvement. Both phases share one 1 MWh cap. Close any residual at the official mark plus €10/MWh adverse movement, charge €2/MWh round trip, and report a €10 fee plus €50 residual stress. Comparators include no trade, matched published spread ranks, the published variable-count hurdle rule and simple DA-shape ranks. Apply the winning exit variant to baseline entries as an execution-matched comparison. Gross positions and each residual remain in cash accounting.
