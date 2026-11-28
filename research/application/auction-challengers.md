@@ -2,6 +2,8 @@
 
 The live writer restored V3 on simulated March 10. V4 at 1 MW per side made +€966.75, −€465.94 and −€530.62 on its three completed official books, or −€29.81 overall. The first two belonged to a separate trial from the third. The third book crossed its new €250 loss budget when the released mark was −€490.24. The watchdog restored V3 at its normal 20 MW per side. V3 earned €33,438.29 officially across the eight complete days from March 11–18, including a −€25,005.18 day and a +€30,849.76 day. Three days at 1 MW cannot establish which predictor earns more at 20 MW. The first two days have genuine pre-clearing V3 comparisons. [Official trial comparison](simulator-strategy.md#live-v3-exposures-and-the-bounded-v4-trial)
 
+The [forward model comparisons](forward-model-desk.md) track subsequent predeadline candidates against pinned V3.
+
 ## Testing delayed thermal restarts
 
 A planned unit can remain offline after the end of its first notice. For each delivery hour, estimate the unannounced offline MW using outage durations from 249 matured 2023 announcements. Among those events, 51.4% extended more than 12 hours and 10.0% more than 48 hours. At each gate the feature reads only the latest published version, ignores already-announced offline periods, and aggregates four quarter-hour estimates. The estimate describes notice revisions. Actual restart times by unit are unavailable. [Feature definition](../methods/replay_planned_outages.py)
