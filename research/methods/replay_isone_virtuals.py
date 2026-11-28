@@ -15,7 +15,8 @@ from sklearn.preprocessing import StandardScaler
 from replay_adaptive_strategies import block_interval
 
 ZONES = ("CT", "WCMA")
-DOCUMENTS = {2023: "2023/02", 2024: "100008", 2025: "100020", 2026: "100032"}
+DOCUMENTS = {year: f"{year}/02" for year in range(2019, 2024)}
+DOCUMENTS.update({2024: "100008", 2025: "100020", 2026: "100032"})
 SUBMISSION_COST = 0.03
 BASE_CLEARING_COST = 1
 FROZEN_MODEL = "robust"
@@ -186,16 +187,23 @@ def report(result):
     return table
 
 
-def run(cache, development):
-    """Choose on 2024 with 2023 fit, or run both frozen holdouts with a 2023–24 fit."""
-    periods = (2023, 2024) if development else (2023, 2024, 2025, 2026)
+def run(cache, development, regime_stress):
+    """Score development, the modern holdouts, or the earlier frozen regime checks."""
+    if regime_stress:
+        periods = (2019, 2020, 2021, 2022)
+        train_through = 2020
+        holdouts = [("2021-01-02", "2021-12-31"), ("2022-01-01", "2022-12-31")]
+    else:
+        periods = (2023, 2024) if development else (2023, 2024, 2025, 2026)
+        train_through = 2023 if development else 2024
+        holdouts = [("2025-01-02", "2025-12-31"), ("2026-01-01", "2026-10-31")]
     panels, normal = hourly_prices(cache, periods)
     data = features(*panels)
     present = data.dropna()
     # Apply a common complete two-zone day mask to prices and all pre-gate signals.
     counts = present.day.value_counts()
     present = present[present.day.map(counts).eq(48)]
-    training = present[present.day.dt.year <= (2023 if development else 2024)]
+    training = present[present.day.dt.year <= train_through]
     if development:
         future = present[present.day.between("2024-01-02", "2024-12-31")]
         for kind in ("raw", "robust"):
@@ -203,18 +211,26 @@ def run(cache, development):
                   int(normal.loc["2024"].sum()), future.day.nunique())
             report(evaluate(training, future, kind))
     else:
-        for start, end in [("2025-01-02", "2025-12-31"), ("2026-01-01", "2026-10-31")]:
+        for start, end in holdouts:
             future = present[present.day.between(start, end)]
             print(start, end, "ordinary/scored", int(normal.loc[f"{start[:4]}-01-01":end].sum()), future.day.nunique())
             for buy, sell, tick in [(1, 1, 0), (3, 3, 0), (7, 7, 0), (3, 5, 1), (5, 3, 1)]:
                 print("buy/sell USD/MWh and clearing cushion USD:", buy, sell, tick)
-                report(evaluate(training, future, FROZEN_MODEL, buy, sell, tick))
+                result = evaluate(training, future, FROZEN_MODEL, buy, sell, tick)
+                report(result)
+                if start.startswith("2022") and (buy, sell, tick) == (1, 1, 0):
+                    cash = result.xs("cash", axis=1, level=1)
+                    storm = cash.loc["2022-12-23":"2022-12-27"].sum()
+                    print("Winter Storm Elliott, USD:")
+                    print(pd.DataFrame({"storm": storm, "rest of year": cash.sum() - storm}).round(2))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path)
-    parser.add_argument("--development", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--development", action="store_true")
+    mode.add_argument("--regime-stress", action="store_true")
     args = parser.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
-    run(args.cache, args.development)
+    run(args.cache, args.development, args.regime_stress)

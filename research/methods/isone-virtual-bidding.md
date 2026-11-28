@@ -1,5 +1,48 @@
 # Does a price-conditional virtual bid transfer to ISO New England?
 
+**The frozen virtual-bid model met the material-outperformance bar in 2025. The 2026 replication missed it.** In ISO New England's Connecticut and Western/Central Massachusetts zones, the candidate beat **7 of 7** competitive controls in 2025 at $1 per cleared MWh plus $0.03 per submitted order. It earned **$22,806.30**, ahead of the strongest competitive control by **$5,209.34 (+29.6%)**. In January–October 2026 it beat **5 of 7**, made **$29,877.90**, and trailed the best control by **$4,037.94 (−11.9%)**. It remained net positive at $3 per cleared MWh in both windows. These are simulated clearings using the prices that settle virtual positions, with costs modeled separately. [Reproduction script](replay_isone_virtuals.py)
+
+## Results on the two untouched windows
+
+| Rule | 2025 net $ | 2025 cleared MWh | 2025 net $/MWh | Jan–Oct 2026 net $ | 2026 cleared MWh | 2026 net $/MWh |
+|---|---:|---:|---:|---:|---:|---:|
+| **Price-conditional model** | **22,806.30** | 6,152 | **3.71** | 29,877.90 | 5,204 | **5.74** |
+| Same-slot spread mean, 28 days | −8,808.16 | 7,292 | −1.21 | 20,310.36 | 6,290 | 3.23 |
+| Same-slot spread median, 28 days | 3,608.05 | 7,094 | 0.51 | **33,915.84** | 6,508 | 5.21 |
+| Same-slot spread mean, 84 days | −2,827.32 | 6,617 | −0.43 | 24,115.11 | 6,123 | 3.94 |
+| Same slot last week | −2,413.76 | 8,059 | −0.30 | 7,181.86 | 6,856 | 1.05 |
+| 28-day real-time median limits | 15,470.77 | 7,755 | 1.99 | 33,611.79 | 6,318 | 5.32 |
+| 84-day real-time mean limits | 7,984.36 | 8,097 | 0.99 | 26,569.16 | 6,615 | 4.02 |
+| Prior auction plus median spread limits | 17,596.96 | 7,630 | 2.31 | 14,074.51 | 6,384 | 2.20 |
+| Wide buy | −35,567.79 | 8,544 | −4.16 | −23,406.82 | 7,146 | −3.28 |
+| Wide sell | 17,967.15 | 8,544 | 2.10 | 26,884.89 | 7,200 | 3.73 |
+| Flat | 0.00 | 0 | — | 0.00 | 0 | — |
+
+- **2025, 356 of 363 ordinary days (98.1%).** The model beat the competitive median by **$19,198.25 (+532.1%)**, with a central 95% block interval of **+$11.92 to +$95.38/day** on an observed +$53.93/day. It beat all seven substantive and all three participation controls, with zero ties. The best substantive control was the two-sided prior auction plus median spread policy. The interval against this best control was **−$39.21 to +$75.17/day**. The wide sell control earned $17,967.15 and the model led it by **$4,839.15 (+26.9%)**.
+- **January–October 2026, 300 of 303 ordinary days (99.0%).** The model beat the competitive median by **$5,762.79 (+23.9%)**, below the frozen 25% threshold. The median comparison was +$19.21/day with a 95% block interval of **−$41.61 to +$73.73/day**. It beat five of seven substantive and all three participation controls, with zero ties. Its $5.74/MWh was the highest efficiency, but the leading 28-day spread median cleared 1,304 additional MWh. The daily difference against that highest-total control was −$13.46/day with a 95% block interval of **−$50.96 to +$20.41/day**.
+
+The model submitted 17,084 buy or sell limit orders in 2025 and 14,400 in 2026. The modeled clears were 36.0% and 36.1% of submitted orders, or 72.0% and 72.3% of the available one-MWh zone-hour rights. Showing both counts matters because a conditional policy can submit two mutually exclusive orders on one right. Its daily-close drawdown was $7,478.17 and $5,087.74 across the windows. The worst daily loss was $3,718.97 and $1,869.18. The best competitive controls had drawdowns of $4,284.82 and $2,973.55.
+
+For market context, ISO New England’s 2025 market monitor put actual aggregate virtual supply at **+$2.16/MWh** and virtual demand at **−$3.35/MWh** after net commitment-period compensation (NCPC). Those figures include a different mix of locations and exposures and reflect observed NCPC charges and credits. The candidate’s simulated $3.71/MWh reflects the two studied zones, both sides of the market and modeled costs. They are separate measurements. [2025 Annual Markets Report, p. 160](https://www.iso-ne.com/static-assets/documents/100035/2025-annual-markets-report.pdf)
+
+### Cost and fill sensitivity with the same orders
+
+| Costs and clearing cushion | Candidate 2025 net $ | Signed gap to best substantive $ | Candidate Jan–Oct 2026 net $ | Signed gap to best substantive $ |
+|---|---:|---:|---:|---:|
+| $1 both sides, strict through | 22,806.30 | +5,209.34 | 29,877.90 | −4,037.94 |
+| $3 both sides, strict through | 10,502.30 | +8,165.34 | 19,469.90 | −1,505.89 |
+| $7 both sides, strict through | −14,105.70 | +14,077.34 | −1,346.10 | +2,950.11 |
+| $3 buy / $5 sell, $1/MWh cushion | −175.70 | +4,659.36 | 9,930.12 | −5,679.53 |
+| $5 buy / $3 sell, $1/MWh cushion | 10,870.30 | +12,795.36 | 19,438.12 | +628.28 |
+
+The better results when virtual supply costs less reflect the executed short exposure in these replays. At $7 the candidate leads every active comparator in each period, and flat earns zero. At the base cost, July supplied **$13,941.04** of the 2025 net. In 2026, January and July together supplied **$33,424.76**, with the other months jointly losing $3,546.86. The full monthly comparison, submission counts and fill scenarios are in the replay output.
+
+### Coverage and chronology audit
+
+Both zones had Day-Ahead and Real-Time prices for every ordinary holdout day. The clock-change dates were 9 March and 2 November 2025 and 8 March 2026. Dropping those days from history removed D+1, D+2 and D+7 after each change because the common features require those exact lags. 1 January 2025 was removed separately for the training boundary. Of the two 2024 development fits, the correction changed uncapped cash from $8,475.73 to $8,519.47 and capped cash from $10,731.16 to $10,751.37. The capped version still won selection. In 2025 the correction changed the candidate from $22,816.78 to $22,806.30 and the leading competitive control from $17,632.13 to $17,596.96. It left 2026 untouched. The protocol was frozen in `2464ee4`, then the calendar fix was committed in `1489c8c` before opening the test workbooks.
+
+The test input SHA-256 starts `d9c8d510f4a72904` (2025) and `a0bde63192e03bac` (2026). Development hashes start `db787a1a40c6c39e` (2023) and `977d967792c0d50d` (2024). The archive prices can reflect corrections after the original bids. Historical prices in features stand in for the versions then available, whose timestamps and revisions were absent from the workbooks. [2025 SMD workbook](https://www.iso-ne.com/static-assets/documents/100020/2025_smd_hourly.xlsx) · [2026 SMD workbook](https://www.iso-ne.com/static-assets/documents/100032/2026_smd_hourly.xlsx)
+
 ## Holdout protocol frozen before downloading 2025–26 workbooks
 
 New York ISO's official integrated-price archives timed out from this workspace. Use public ISO New England SMD Hourly Data for the Connecticut (CT) and Western/Central Massachusetts (WCMA) load zones. Both are listed in the 2023 and 2024 training workbooks. Use final archived zonal day-ahead LMP and published zonal hourly real-time LMP (mean of the five-minute prices in the hour). Read only actual test delivery dates from two untouched archive years. Score calendar 2025 and **1 January–31 October 2026** as separate chronological replications. Limit the development period to **2023–24**. [ISO New England zonal information](https://www.iso-ne.com/isoexpress/web/reports/pricing/-/tree/zone-info) · [2023 SMD workbook](https://www.iso-ne.com/static-assets/documents/2023/02/2023_smd_hourly.xlsx) · [2024 SMD workbook](https://www.iso-ne.com/static-assets/documents/100008/2024_smd_hourly.xlsx)
@@ -29,4 +72,12 @@ Each holdout needs at least 90% scored ordinary days. At the base cost, a materi
 ```sh
 python3 research/methods/replay_isone_virtuals.py /tmp/sfh-isone --development
 python3 research/methods/replay_isone_virtuals.py /tmp/sfh-isone
+```
+
+## Earlier market regime locked before downloading 2019–22 workbooks
+
+Use the same model specification selected in 2024 (capped target and alpha 20), zones, feature inputs, limit rules, competition, cost scenarios, success threshold and calendar handling. Fit only on the official 2019–20 SMD workbooks. Score **2021 and 2022** separately. Omit 1 January 2021 from the first score, with the same training calendar boundary rule. No model selection or adjustment based on the older data. These are earlier out-of-sample regime checks chosen after seeing the modern holdout results. Report each year's monthly concentration and show **23–27 December 2022** separately from the rest of that year. Winter Storm Elliott is identified independently in the ISO's market monitoring report. Use the full year, including the storm, for the frozen primary comparison. [ISO New England zonal workbook catalogue](https://www.iso-ne.com/isoexpress/web/reports/pricing/-/tree/zone-info) · [ISO New England 2022 market monitor](https://www.iso-ne.com/static-assets/documents/2023/06/2022-annual-markets-report.pdf) · [External market monitor on Winter Storm Elliott](https://www.iso-ne.com/static-assets/documents/2023/09/iso-ne-2022-emm-report-final.pdf)
+
+```sh
+python3 research/methods/replay_isone_virtuals.py /tmp/sfh-isone --regime-stress
 ```
