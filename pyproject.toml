@@ -4,11 +4,24 @@ version = "0.1.0"
 requires-python = "==3.12.*"
 dependencies = [
     "beautifulsoup4>=4.15.0",
+    "httpx>=0.27,<1",
     "matplotlib",
     "numpy==2.0.2",
     "openpyxl==3.1.5",
     "pandas==2.3.3",
     "requests>=2.34.2",
     "scikit-learn==1.6.1",
+    "tzdata>=2026.6",
     "xlrd>=2.0.2",
 ]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project.scripts]
+sf-health = "sfhackathon.health:main"
+
+[tool.setuptools]
+packages = ["sfhackathon", "sf_hackathon_client"]
+package-dir = { sfhackathon = "src/sfhackathon", sf_hackathon_client = "task/sf-hackathon-competition-0.4.9/sf_hackathon_client" }
