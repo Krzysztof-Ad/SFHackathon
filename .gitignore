@@ -1,4 +1,4 @@
 .DS_Store
 *.swp
 *~
-**/.obsidian/workspace*.json
+.obsidian/
