@@ -6,6 +6,7 @@
 
 | Decision | Where to look |
 |---|---|
+| What should we bid in the simulator? | [Strategy comparison and live preview](application/simulator-strategy.md) |
 | How are fills scored? | [Worked settlement example](hackathon/live-simulation.md#auction-and-settlement) |
 | How do clearing and fills change a bid’s value? | [How to evaluate a bid](application/auction-bidding-and-evaluation.md) · [How call auctions allocate orders](finance/call-auctions.md) |
 | What did the Czech market replays find? | [Historical strategy evidence](application/strategy-evidence.md) |
