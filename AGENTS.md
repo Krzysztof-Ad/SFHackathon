@@ -2,7 +2,7 @@
 
 ## What we're building
 
-Second Foundation Hackathon, Prague, 28–29 November 2026. Read the [competition task and goals](task/README.md) before changing strategies, data pipelines or the order client. The organizer's v0.4.9 kit supersedes the pre-briefing floor notes. Follow later organizer announcements and the active round's API constraints when settings change.
+Second Foundation Hackathon, Prague, 28–29 November 2026. Use the [task-alignment skill](.agents/skills/task-alignment/SKILL.md) before proposing, implementing, reviewing or correcting anything that depends on competition rules. Start with the [competition task and goals](task/README.md). The organizer's v0.4.9 kit supersedes the pre-briefing floor notes. Follow later organizer announcements and the active round's API constraints when settings change.
 
 - Optimize cumulative EUR P&L across rounds. A round is one delivery day with one day-ahead auction covering 24 hourly products. Compute P&L as `signed filled MWh × (realised hourly price − uniform clearing price)`. Buys are positive and sells negative. The realised hourly price averages four quarter-hour prices. The game settles positions automatically. Independent buys and sells are allowed.
 - Build features only from information available at the simulated gate, 12:00 UTC on D−1. Use released outcomes as labels. Current-round cleared curves become available after settlement. Historical data contain zero team orders. Other teams and our bids can change both clearing and settlement. See [data and timing](task/data-and-timing.md).
