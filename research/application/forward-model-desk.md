@@ -39,6 +39,11 @@ Six delivery hours are selected by `UTC hour % 4 == delivery date ordinal % 4`, 
 | Simulated day | Trial size in six hours | Official team P&L | Equal-size V3 | Full-size V3 | Effect of changing the limits at equal size |
 |---|---:|---:|---:|---:|---:|
 | May 28 | 1 MW | €17,660.61 | €17,529.74 | €15,590.16 | +€130.87 |
+| June 1 | 1 MW | €2,516.86 | €2,358.41 | €1,149.78 | +€158.45 |
+| June 4 | 5 MW | −€10,752.22 | −€11,005.42 | −€11,725.22 | +€253.20 |
+| **Three live rounds** | | **€9,425.25** | **€8,882.73** | **€5,014.72** | **+€542.52** |
+
+Amounts in the last column subtract the displayed, rounded book totals. The hourly replay reproduced each official team total within €0.01. The June 4 six-hour allocation earned €13.28 versus −€239.93 at the same 5 MW. The other 18 V3 hours accounted for the day's loss. Two of the three trials happened to use the same six-hour group. The trial ended after the third comparison with the ordinary V3 writer active. The full 20 MW physical paper book's edge over May 16–June 3 fell to €5,110 across 19 days. Removing its strongest day left −€11,825. The rotating six hours still gained €12,942 at 20 MW, including €5,014 after removing their strongest day. Keep testing the rotation and the blended limits on paper. [Second trial release](https://github.com/Krzysztof-Ad/SFHackathon/tree/de880a9d7206b314e9fe1d9a83786e69c8a859cf) · [Independent trial grader](https://github.com/Krzysztof-Ad/SFHackathon/blob/5644d00df68a5251b5b3e04753011fab2ad4eb46/research/methods/thermal_gate/grade_mixed.py)
 
 On May 28 the new limits avoided losing fills at 11:00 and 15:00 UTC. The other four experimental hours earned the same as matched V3. Reducing exposure accounted for €1,939.58 of the full-size comparison. Across 13 predeadline paper days, the six-hour cohort's equal-size gain was €569 at 1 MW, €2,638 at 5 MW and €9,121 at 20 MW. Excluding the strongest day left €310, €1,345 and €3,941 respectively. These paper totals include May 28. [Guarded trial release](https://github.com/Krzysztof-Ad/SFHackathon/tree/10596b07d8947827b266b962c8bea8f43f4048e9)
 
