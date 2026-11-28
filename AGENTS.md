@@ -15,6 +15,8 @@ Put team Python code directly in `src/`. This directory is the `sfhackathon` pac
 
 Open `research/` as an Obsidian vault. Browse the [research index](research/index.md) to find notes by subject.
 
+Read [current.md](current.md) before changing strategy or live execution code. Update it in the same change when the strategy, its evidence, caveats, or next steps change. The shared [Codex hooks](.codex/hooks.json) remind you after a tool changes `src/strategy*.py` or `src/live*.py`. Review and trust the hook definitions in Codex with `/hooks` to activate the reminder in your local sessions. When moving or adding strategy or live execution code outside those patterns, extend the paths in the [hook script](.agents/hooks/strategy-reminder.py).
+
 ## Python setup
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this from the repository root after cloning or pulling dependency changes:
