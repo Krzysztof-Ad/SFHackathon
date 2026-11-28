@@ -8,6 +8,7 @@ Each empirical note links its replay and market data. Start with the [strategy s
 | Generalization and selection bias | [Earlier hourly auctions](czech-hourly-history.md) · [Monthly selection, uncertainty and prospective paper orders](czech-strategy-selection.md) |
 | Other European index settlements | [Slovak external test](external-market-transfer.md) · [Missing-price sensitivity](slovak-missing-marks.md) · [Spain and Portugal](iberian-native-spreads.md) |
 | Pay-as-clear limit orders | [Auction curves and joint scenarios](auction-curves-and-joint-scenarios.md) · [Czech day-ahead limit tests](czech-limit-bid-results.md) · [Four possible exit marks](czech-settlement-sensitivity.md) |
+| Late auction marked at a continuous index | [Czech 09:55 partial-volume VWAP bids](czech-partial-vwap.md) |
 | Successive intraday auctions | [Czech and Slovak entry and exit auctions](sequential-auction-bids.md) · [Iberian replication](iberian-sequential-auctions.md) |
 | US virtual demand or supply with automatic real-time settlement | [ISO New England conditional bids](isone-virtual-bidding.md) |
 | Continuous execution and physical residuals | [Microstructure and execution research](intraday-execution-and-flexibility.md) · [Execution windows](czech-trade-windows.md) · [Unclosed energy at imbalance settlement](czech-residual-imbalance.md) · [Independent Czech tape cohorts](czech-native-challenger.md) |

@@ -1,6 +1,19 @@
 # Which strategy earned its advantage on unseen data?
 
-**Choose the strategy after identifying the settlement rule.** The strongest Slovak result came from ranking quarter-hours by their expected auction-to-intraday spread. Its lead survived missing prices and a change in the sample during January–October. By November a four-week average overtook it. When a trader had to find an actual counterparty in Czechia, the advantage over a strong simple control shrank to cents per MWh. The event announcement confirms a live auction and intraday evaluation. The participant briefing still determines which of these experiments matches the score. [[sf-quant-hackathon-2026]]
+**For Prague, first identify which trades enter the intraday score.** If the game accepts auction limits after continuous trading has begun and marks them at the whole-session average, the Czech 09:55 strategy earned the most of seven entry policies on both held-out tape cohorts. If the game starts before any tape is observable, use the four-week spread mean as the reference. The public announcement confirms a live auction and intraday evaluation. The participant briefing determines the price, order and timing rules. [[sf-quant-hackathon-2026]]
+
+## The closest Czech test to a live auction
+
+Five minutes before the 10:00 intraday auction, calculate each afternoon quarter’s price so far. Estimate its remaining trading volume from earlier days. Estimate the remaining price using the most recent hour of trades, the earlier auction and nearby delivery quarters. Combine the already-traded and forecast portions by MWh. Submit a buy limit €2 below that value and a sell limit €2 above it. Only one can clear. The 0.1 MW cap means a cleared quarter represents 0.025 MWh. The six controls had the same opportunities and each chose its quote width on the same development sample. [Frozen protocol and implementation](../methods/czech-partial-vwap.md)
+
+| Native transaction holdout | Entered | Strategy net | Strongest of six controls | Median control | Same entries, only trades after the gate count |
+|---|---:|---:|---:|---:|---:|
+| First 16 dates | 14.30 MWh | **€93.68** | €65.21 | €14.78 | €73.83 |
+| Second 16 dates | 14.50 MWh | **€117.42** | €115.27 | €102.16 | €73.84 |
+
+The strategy beat all six in both cohorts. Its lead over the strongest dropped from €28.47 to €2.15. Both paired 95% intervals included zero. The predeclared 25%-above-median threshold passed on the first cohort and missed on the second (+14.9%). By 09:55, 17.2% and 19.4% of eventual MWh had already traded. Using only later transactions for settlement put the strategy €1.76 behind the best control in replication. With €10/MWh round-trip costs the original whole-session positions earned −€20.72 and +€1.42. This is a model for a specific auction payoff and fee level. [All control results and costs](../methods/czech-partial-vwap.md)
+
+## Other trading decisions
 
 | Decision at the desk | What we tested | What changes the decision |
 |---|---|---|
@@ -9,6 +22,14 @@
 | Bid into a late auction, then close in another | Place two noncrossing limits around a forecast of IDA3 conditional on the price that would trigger an IDA2 fill. Cap each quarter at 0.1 MW. [Czech and Slovak test](../methods/sequential-auction-bids.md) | In the Slovak January–October replay only 51.775 of 187.975 entered MWh qualified for an IDA3 offset. A €1.84/MWh penalty on the unclosed energy consumed the model’s entire net edge. |
 | Choose a full day-ahead battery schedule | On 223 matched dates a 28-day quarter-price profile optimized on the same 1 MW / 2 MWh battery beat the weather-aware model by €2,088 in Austria and €3,155 in Belgium. [Foreign battery results](../methods/foreign-battery-challenger.md) | Even perfect foresight could exceed the active-comparator medians by only 21.7% and 21.6%. A 25% target was economically infeasible for those constraints. |
 | Decide which of many historical winners deserves attention | Sixteen Czech signal/allocation policies, monthly walk-forward selection, simultaneous intervals and earlier hourly market transfer. [Selection and uncertainty](../methods/czech-strategy-selection.md) · [2022–25 regime transfer](../methods/czech-hourly-history.md) | The median’s incremental Czech cash over the mean at €2 was about €16 per day with a simultaneous 95% interval of −€36 to +€68. The hourly mean’s €82,807 in 2022 was followed by a combined €1,834 loss over the next 986 eligible days. |
+
+## The strongest test with a contractual exit
+
+ISO New England automatically unwinds a cleared virtual purchase or sale at the same zone’s real-time price. A model trained on 2023–24 predicted that real-time price conditional on the price that would clear a day-ahead limit. In the 2023–24 fit, $1 of unexpected day-ahead price carried about $0.81 into the expected real-time price. That left roughly $0.19 of expected spread change. To demand a $2/MWh edge, the model therefore placed its buy ceiling and sell floor about $10.33 either side of estimated break-even before the auction. At $1 per cleared MWh plus $0.03 per submitted side it earned **$22,806** on 356 scored dates in 2025. It beat all seven competing forecasts, the strongest by $5,209 (29.6%). In the separate 300-day 2026 window, it earned **$29,878**, 23.9% above the median and 11.9% below the best. It earned the most per cleared MWh in both periods. Raising the modeled fee to $7 per MWh erased its profit in both. [Model, controls, coverage and risk](../methods/isone-virtual-bidding.md)
+
+Applying the identical method to an earlier regime, with a fit using only 2019–20, produced $4,873 in 2021 and $17,536 in 2022. Both exceeded all seven competing forecasts. Across the four held-out windows, the preregistered test for a large advantage over the median, including a positive paired lower confidence bound, passed in **2022 and 2025**. Removing the five days of Winter Storm Elliott changed the identity of the strongest 2022 control and put the model behind that control. [Earlier-regime tests](../methods/isone-virtual-bidding.md)
+
+For the Connecticut hour ending 10:00 on 2 January 2025, its buy ceiling was $18.11 and sell floor $38.76. The auction cleared at $50.29, triggering only the sale. The real-time price was $37.72. On one cleared MWh this gives $12.57 gross and **$11.51** after the $1 clearing cost and two $0.03 submission charges. For the hour ending 19:00 on the same date the $45.41 sell limit also cleared, at $67.47, but real time rose to $108.07. That hour lost **$41.66** after the same charges. Both orders were calculated with the frozen model before using the settlement prices. If the game instead pays the submitted price for an accepted sale, the first sale would receive $38.76. Holding the same acceptance and exit fixed, its $11.51 profit would turn into a $0.02 loss. [ISO New England historical price workbooks](https://www.iso-ne.com/isoexpress/web/reports/pricing/-/tree/zone-info) · [Calculation](../methods/replay_isone_virtuals.py)
 
 ## Did the Slovak winner survive another exchange?
 
