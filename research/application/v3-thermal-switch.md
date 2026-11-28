@@ -87,3 +87,18 @@ We fitted the weight on the direct untrailed forecast to the latest 28 **complet
 | July 1–12 | €48,019 | €23,511 | €9,682 | −€3,937 |
 
 During the July window the learned blend gave the alternative 95% average weight. The fitted clearing-transmission coefficient dropped from 0.78 in June to 0.32 in July. Settlement error fitted on preceding dates did not reliably capture the value of the newly filled trades. Retain V3 for execution. The weaker July books also argue against increasing the blend weight automatically when a prior month looks profitable.
+
+## Why pinned V3 gained ground in July
+
+The verified [baseline/v3-live tag](https://github.com/Krzysztof-Ad/SFHackathon/tree/baseline/v3-live) points to `f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff`, the release running through this period. On November 28 at 22:53:25 UTC the trading Mac also made a private, integrity-checked SQLite backup of its live ledger and a release manifest under `~/.local/state/sfhackathon/baselines/v3-midnight-20261128/`. The source tag preserves the strategy and runner. The ledger records the books, outcomes and inputs available by the backup time. Model fits continue on the pinned release's existing schedule.
+
+| Six complete delivery days | Filled buys / sells | Buy P&L | Sell P&L | Total P&L |
+|---|---:|---:|---:|---:|
+| July 9–14 | 180 / 2,180 MWh | +€5,968 | +€13,515 | +€19,483 |
+| July 15–20 | 1,021 / 1,040 MWh | +€22,502 | −€1,448 | +€21,054 |
+
+On July 15–20 the six-day mean spread was +€13.90/MWh. Holding the period’s average signed position constant across hours would have lost €268. Differences in average position between days contributed +€10,801 and the alignment of hourly fills with spreads within each day contributed +€10,521. These are an accounting identity on the actual fills. A daily position includes which of V3’s offers the market chose to fill. This decomposition measures alignment and does not establish advance knowledge of the later spread. On July 9–14 the same three contributions were +€8,205, +€8,336 and +€2,942. [Official fill attribution and formula](../methods/attribute_live_rounds.py)
+
+On **July 17**, V3 bought 280 MWh and sold 40. Its quote centers averaged €117.02/MWh, clearing averaged €106.28 and settlement €173.21. The book earned +€23,218. Solar averaged 2,402 MW below the auction forecast and load 876 MW above it. The frozen physical law attributed about +€46/MWh of the realised daily spread to solar and +€19 to load. On **July 18**, V3 bought 340 MWh, solar averaged 776 MW above forecast and the spread reversed to −€29.02/MWh. The book lost €11,686. On **July 19** it sold 380 MWh, solar exceeded forecast by 1,557 MW and the spread was −€22.39/MWh. The book earned €8,716. Realised weather explains the settlement after the auction. [Physical diagnostic](../methods/phase_depth.py) · [Model and empirically fitted physical law](https://github.com/Krzysztof-Ad/SFHackathon/blob/1305f20/research/methods/thermal_gate/physical.py)
+
+V3's hourly quote-center mean absolute error against settlement improved from €42.38 to €36.77/MWh between the two six-day periods, while profitable filled hours fell from 76/118 to 59/104. Removing July 17 turns the second period's gain into a €2,164 loss. Preserve the working release and evaluate new models against those same hours and caps, including the reversals.
