@@ -6,6 +6,18 @@ For normal rounds the recorder reads the accepted V3 book and official acceptanc
 
 Each curve grade removes the team's entire actually submitted book at its actual volumes. Reinserting that book must reproduce the official clearing price and fills within the organizer's rounding tolerance. The grader then inserts each of the three full-size policies separately against the same other orders. Settlement is fixed at its published value. The counterfactual P&L therefore assumes the change of position does not itself change settlement. On a mixed trial date, actual team P&L is separate from the matched full-size V3 counterfactual. [Auction reconstruction](../thermal_gate/auction.py) · [Prospective grader](grade.py) · [Game rules](../../../task/README.md)
 
+## Twelve consecutive prospective rounds
+
+Across June 9–20, the midpoint earned **€10,326**, a gain of **€51,058 over V3** at the same 20 MW per side. Physical earned a further €6,249 and had a larger drawdown. The twelve predeadline books cover all 288 hourly products. Each reference V3 book was an accepted, normal, full-size submission. The server confirmed each saved midpoint 28.5–50.3 seconds before its deadline. Re-clearing the accepted V3 book reproduced official daily P&L within €0.03 on every day. [Open-round receipt index](capture-index.csv) · [Result and curve fingerprints](source-hashes.csv) · [Hourly positions and cash](hourly.parquet)
+
+| Policy | Total P&L | Worst day | Daily-close maximum drawdown | Positive days | Buy / sell MWh |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accepted V3 | −€40,732 | −€21,439 | €48,241 | 4 of 12 | 115 / 4,818 |
+| Frozen physical | +€16,574 | −€18,706 | €31,653 | 6 of 12 | 1,666 / 2,238 |
+| Midpoint | +€10,326 | −€10,032 | €18,258 | 6 of 12 | 778 / 3,109 |
+
+The midpoint improved on V3 on seven dates. June 10 added €34,562 of the paired improvement. Removing that date leaves +€16,496. June 15 cost €17,359 relative to V3. The average paired gain was €4,255/day, with a 95% three-day circular block bootstrap interval from −€2,962 to +€11,895/day. The largest contributions by delivery hour came from 06–11 UTC (+€31,506) and 12–17 UTC (+€16,782). An adverse settlement shift of €5 per filled MWh leaves midpoint P&L at −€9,111, versus −€65,399 for V3 and −€2,947 for physical. These comparisons hold the published settlement fixed before applying the separate stress assumption. [Daily P&L](daily.csv) · [Risk and exposure](summary.csv) · [Paired uncertainty](paired.csv)
+
 ## Can a gate metric select V3 or physical?
 
 The discovery study compared deterministic switches based on four quantities known when the round opens. The measures are the cross-provider standard deviation of forecast net load, the absolute change in the ensemble net-load forecast from the previous hour, the difference between the two quote midpoints, and disagreement between the frozen model's physical-only spread and its V4 spread estimate. Net load is inflexible load less wind and solar. For midnight's ramp the next forecast hour supplies the comparison; all 24 forecasts are published together. [Study design](switch-design.txt) · [Gate panel and paired returns](switch-panel.parquet)
@@ -16,6 +28,8 @@ The selected rule chooses the physical book when the absolute difference between
 
 In the first later window, thermal beat V3 by €107/hour in the high-disagreement half and €23/hour in the low half. The corresponding second-window figures were +€17/hour and −€77/hour. The high-minus-low contrast for the selected gate was positive in the 06–11 and 12–17 UTC blocks in both windows, while its sign reversed between windows in the other two blocks. High provider disagreement and large ramps also marked groups with higher thermal-minus-V3 returns in aggregate, with heterogeneous within-block effects. Quote-center disagreement changed sign across the two later windows. These associations can arise from changing weather, hour mix, which orders fill and other participants' behavior. The experiment has no random variation in the weather features or counterfactual settlement with which to identify causal effects. [Gate groups](switch-regimes.csv) · [UTC-block contrasts](switch-blocks.csv)
 
+The precommitted switch was eligible on June 14–20, when it selected physical in 89 of 168 products. It earned −€3,491, against −€13,553 for the midpoint, −€15,873 for V3 and −€14,833 for physical. Its daily-close drawdown was €12,551 versus €18,258 for the midpoint. The switch improved on the midpoint five of seven days. Its paired gain was €10,062, of which June 18 contributed €9,656. Removing that day leaves +€406. A longer independent sample is needed to distinguish sustained gate selection from a few favourable hours. [Secondary daily results](switch-forward-daily.csv) · [Chosen model by hour](switch-forward.parquet)
+
 ## Reproduction
 
 From this directory with the repository's locked Python environment, run the following commands. `grade.py` uses the saved official results and curve files once a round settles. `build_switch_panel.py` can rebuild the frozen retrospective panel from the dated thermal-study archive and read-only live ledger if available. The bundled panel supports the gate analysis independently. The optional capture script needs an open game, the single writer's accepted ledger and the round-matched frozen thermal input directory.
@@ -23,6 +37,7 @@ From this directory with the repository's locked Python environment, run the fol
 ```sh
 uv run python switch.py
 uv run python grade.py
+uv run python risk.py
 uv run python switch_forward.py
 ```
 
