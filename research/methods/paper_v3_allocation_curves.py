@@ -44,8 +44,12 @@ def paper_inputs(directory, frame):
 def score(ledger, papers, curve_files):
     """Reclear frozen wide books with observed and mechanically scaled rival steps."""
     frame, raw = read_live(ledger)
+    return reclear(frame, raw, paper_inputs(papers, frame), curve_files)
+
+
+def reclear(frame, raw, plan, curve_files, shocks=(0, 5)):
+    """Score a prepared plan by inserting its quote arrays into matched live auctions."""
     official = raw[raw.complete].groupby("time")[["cash", "filled"]].sum()
-    plan = paper_inputs(papers, frame)
     matched = set()
     rows = []
     for path in curve_files:
@@ -98,19 +102,19 @@ def score(ledger, papers, curve_files):
                     ("scaled", scaled_supply, scaled_demand, num_buy, num_sell),
                 ):
                     for name, (bids, asks, volumes) in book.items():
-                        for shock in (0, 5):
+                        for shock in shocks:
                             bid = (bids[i] - shock).clip(-500, 1200).round(4)
                             ask = (asks[i] + shock).clip(-500, 1200).round(4)
                             p, buy, sell = clear_many(prices, s, d, bid, volumes[i], ask, volumes[i])
                             cash = (buy - sell) * (settlement - p) - (buy + sell) * shock
                             rows.append((stamp, cap, name, scenario, shock, cash, buy + sell, nb, ns))
     if not matched:
-        raise ValueError("No frozen books match the supplied live curves")
+        raise ValueError("No candidate books match the supplied live curves")
     results = pd.DataFrame(
         rows,
         columns=["time", "cap", "model", "scenario", "shock", "pnl", "mwh", "rival_buy", "rival_sell"],
     )
-    print(f"Matched {len(matched)} of {len(plan)} released frozen hours")
+    print(f"Matched {len(matched)} of {len(plan)} released candidate hours")
     return results
 
 

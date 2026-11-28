@@ -50,13 +50,16 @@ def gate_slope(outlook):
     residual = weighted("load") - weighted("wind") - weighted("solar")
     thermal = outlook.reindex(columns=["thermal_announced_mw"]).to_numpy().ravel()
     util = residual / np.clip(thermal, 1.0, None)
-    # The V4 gate regime's historical slope priors, in EUR/MWh per MW.
-    lam = np.select(
+    return utilization_slope(util)
+
+
+def utilization_slope(util):
+    """Return the V4 gate slope prior in EUR/MWh per MW for each forecast utilization."""
+    return np.select(
         [util < 0.21, util < 0.36, util < 0.45, util < 0.53, np.isfinite(util)],
         [0.0145, 0.0045, 0.0130, 0.0068, 0.0095],
         default=0.0085,
     )
-    return lam
 
 
 def marked(bid, ask, vol, c, s, shock):
