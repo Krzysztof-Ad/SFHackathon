@@ -30,6 +30,25 @@ In the first later window, thermal beat V3 by €107/hour in the high-disagreeme
 
 The precommitted switch was eligible on June 14–20, when it selected physical in 89 of 168 products. It earned −€3,491, against −€13,553 for the midpoint, −€15,873 for V3 and −€14,833 for physical. Its daily-close drawdown was €12,551 versus €18,258 for the midpoint. The switch improved on the midpoint five of seven days. Its paired gain was €10,062, of which June 18 contributed €9,656. Removing that day leaves +€406. A longer independent sample is needed to distinguish sustained gate selection from a few favourable hours. [Secondary daily results](switch-forward-daily.csv) · [Chosen model by hour](switch-forward.parquet)
 
+## Should concentrated V3 sales trigger a daytime midpoint?
+
+The exploratory rule counts products where the pinned V3 sell limit is at or below the saved gate forecast of DA clearing. If at least 18 of 24 qualify, it uses the V3/physical midpoint on 06–17 UTC inclusive and V3 at other hours. Otherwise it uses V3 all day. The corrected DA forecast applies 65% of the average of three-day and seven-day prior same-hour forecast residuals. Same-day official clearing enters only the later curve replays. All policies quote 20 MW per side. The thresholds and hours were proposed after reviewing the June 9–20 directional exposure. The retrospective comparison includes the 53 days from the original switch panel, June 9–20 source books and all subsequently settled curves through June 23. May 11–15 lack complete matched inputs. [Gate correction](../thermal_gate/candidate.py) · [Matched hourly inputs and cash](short-day-panel.parquet) · [Reproduction](short_day.py)
+
+| Evaluation dates | Gate fired | Concentration rule vs V3 | Concentration rule vs full midpoint | Fixed daytime midpoint vs V3 | Fixed daytime midpoint vs full midpoint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| April 12–30 | 12/19 | +€2,882 | −€27,355 | +€35,713 | +€5,475 |
+| May | 17/26 | +€4,844 | −€13,904 | +€19,086 | +€338 |
+| June 1–8 | 6/8 | +€3,674 | +€3,120 | +€7,996 | +€7,442 |
+| June 9–20 | 8/12 | +€48,480 | −€2,578 | +€48,288 | −€2,770 |
+| June 21–23 | 1/3 | +€5,234 | −€10,782 | +€14,323 | −€1,694 |
+| All | 44/68 | +€65,114 | −€51,500 | +€125,406 | +€8,791 |
+
+The sale-count estimate tracked the team's eventual short exposure (daily count correlation 0.77). On 35 of the 44 flagged dates V3 actually sold in at least 18 hours, and on seven of the 24 unflagged dates it did too. V3 sold in 20.8 hours on average when the rule fired and 12.4 hours otherwise. Restricting daytime midpoint to flagged days cost €60,292 relative to applying the same hours unconditionally. The concentration rule improved on V3 on 15 dates and worsened it on 16, using €1 as the tie tolerance. [Daily cash and predicted and actual sale counts](short-day-daily.csv) · [Window results](short-day-results.csv)
+
+The fixed daytime midpoint earned €285,136 over 68 days, versus €159,730 for V3 and €276,344 for the full midpoint. It improved on V3 in 30 days, tied in 14 and lost in 24. Its best relative date supplied 28.7% of the total gain. Against the full midpoint, the daytime rule won 25 days, tied 14 and lost 29. Its worst paired result was −€4,798 on June 17 and its best was +€6,675 on April 20, accounting for 75.9% of the excess. The evidence for limiting midpoint to daytime is much narrower than the evidence for using it in place of V3. [Window-by-window counts, downside and best-day concentration](short-day-daytime-comparisons.csv)
+
+The separate prospective daytime study starts on June 26 and registers the next 12 eligible books, with both bid and ask saved explicitly for every product and server time after the file is written. June 9–20 had predeadline full-midpoint inputs. Applying the daytime rule to those inputs remains retrospective because the specific rule was chosen later. [Daytime receipts](daytime/receipts)
+
 ## Reproduction
 
 From this directory with the repository's locked Python environment, run the following commands. `grade.py` uses the saved official results and curve files once a round settles. `build_switch_panel.py` can rebuild the frozen retrospective panel from the dated thermal-study archive and read-only live ledger if available. The bundled panel supports the gate analysis independently. The optional capture script needs an open game, the single writer's accepted ledger and the round-matched frozen thermal input directory.
@@ -38,6 +57,7 @@ From this directory with the repository's locked Python environment, run the fol
 uv run python switch.py
 uv run python grade.py
 uv run python risk.py
+uv run python short_day.py
 uv run python switch_forward.py
 ```
 

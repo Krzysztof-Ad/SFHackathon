@@ -28,8 +28,9 @@ def pinned_limits(result):
     o["delivery_utc"]=pd.to_datetime(o.delivery_utc,utc=True)
     return o.pivot(index="delivery_utc",columns="side",values="price_eur_mwh").add_prefix("v3_")
 
-def build(folder):
-    start=pd.Timestamp("2025-04-12",tz="UTC");end=pd.Timestamp("2025-06-09",tz="UTC")
+def build(folder,start="2025-04-12",end="2025-06-09",save=True):
+    """Re-clear full UTC days in [start, end) and optionally update the original switch study files."""
+    start=pd.Timestamp(start,tz="UTC");end=pd.Timestamp(end,tz="UTC")
     early=folder/"physical-reconstructed.parquet";clears=folder/"reconstructed.parquet"
     original=pd.read_parquet(early)[["phys_buy","phys_sell","sp2physical"]].join(pd.read_parquet(clears)[["sp4"]])
     columns=original.columns.tolist()
@@ -88,9 +89,11 @@ def build(folder):
             rows.append(one)
     f=pd.DataFrame(rows).set_index("delivery_utc").sort_index()
     f=f[f.groupby(f.index.normalize()).v3.transform("count").eq(24)]
-    f.to_parquet(HERE/"switch-panel.parquet")
-    pd.DataFrame(sources,columns=["file","sha256"]).to_csv(HERE/"switch-source-hashes.csv",index=False)
+    if save:
+        f.to_parquet(HERE/"switch-panel.parquet")
+        pd.DataFrame(sources,columns=["file","sha256"]).to_csv(HERE/"switch-source-hashes.csv",index=False)
     print("Complete days",len(f)//24,"range",f.index.min(),f.index.max())
+    return f
 
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--source",type=Path,default=Path("/private/tmp/sfh-thermal-gate"));a=p.parse_args();build(a.source)

@@ -51,9 +51,9 @@ def accepted_v3(round_id,deadline):
     if not (regular|clamped).all():return None
     return v,proof,kind
 
-def capture(directory,count):
+def capture(directory,count,daytime=False):
     """Record consecutive eligible round-matched 20 MW books and timestamp them after saving."""
-    dest=HERE/"receipts";dest.mkdir(exist_ok=True)
+    dest=(HERE/"daytime" if daytime else HERE)/"receipts";dest.mkdir(parents=True,exist_ok=True)
     while len(list(dest.glob("receipt-*.json")))<count:
         source=max(directory.glob("forward-????-??-??.json"),default=None)
         if not source:time.sleep(2);continue
@@ -78,6 +78,9 @@ def capture(directory,count):
             v["physical_sell"]=[o.price_eur_mwh for o in frozen if o.side=="sell"]
             for side in ("buy","sell"):
                 v["mid_"+side]=((v["v3_"+side]+v["physical_"+side])/2).round(4)
+                if daytime:
+                    active=(v.index.hour>=6)&(v.index.hour<18)
+                    v["daytime_"+side]=v["mid_"+side].where(active,v["v3_"+side])
             if not np.isfinite(v.to_numpy()).all() or (v.mid_buy>=v.mid_sell).any():raise ValueError("invalid midpoint limits")
             v["mw_per_side"]=20.
             path=dest/f"book-{day}.parquet";v.to_parquet(path)
@@ -94,8 +97,10 @@ def capture(directory,count):
                 server_before=str(s["server_time"]),server_after_save=str(post["server_time"]),history_revision=s["game"]["history_revision"],
                 book_sha256=sha256(path.read_bytes()).hexdigest(),physical_sha256=r["price_sha256"],v3_source=kind,v3_proof=proof,
                 order_constraints=brief["order_constraints"],model_sha256=r["model_sha256"],phys_sha256=r["phys_sha256"])
+            if daytime:
+                info["policy"]="06:00–17:59 UTC midpoint; all other products V3; 20 MW per side"
             receipt.write_text(json.dumps(info,default=str,indent=2))
             print(day,rid,kind,(deadline-pd.Timestamp(post["server_time"])).total_seconds(),flush=True)
 
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--source",type=Path,default=Path("/private/tmp/sfh-thermal-gate"));p.add_argument("--count",type=int,default=12);a=p.parse_args();capture(a.source,a.count)
+    p=argparse.ArgumentParser();p.add_argument("--source",type=Path,default=Path("/private/tmp/sfh-thermal-gate"));p.add_argument("--count",type=int,default=12);p.add_argument("--daytime",action="store_true");a=p.parse_args();capture(a.source,a.count,a.daytime)

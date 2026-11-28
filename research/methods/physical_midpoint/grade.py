@@ -17,9 +17,12 @@ from auction import clear_book,remove_team
 
 COLUMNS=["price_eur_mwh","cumulative_supply_mw","cumulative_demand_mw"]
 
-def score(cache,download):
-    folder=HERE/"receipts"
-    results=HERE/"settled";results.mkdir(exist_ok=True)
+def score(cache,download,daytime=False):
+    """Price each saved full-size book on reconciled curves, optionally including the daytime policy."""
+    root=HERE/"daytime" if daytime else HERE
+    folder=root/"receipts"
+    models=("v3","physical","mid","daytime") if daytime else ("v3","physical","mid")
+    results=root/"settled";results.mkdir(exist_ok=True)
     rows=[];provenance=[]
     for receipt in sorted(folder.glob("receipt-*.json")):
         proof=json.loads(receipt.read_text());day=proof["day"];rid=proof["round_id"]
@@ -46,6 +49,10 @@ def score(cache,download):
         for side in ("buy","sell"):
             if not book["physical_"+side].equals(phys["phys_"+side]):raise ValueError(f"Physical source mismatch {day}")
             if not book["mid_"+side].equals(((book["v3_"+side]+book["physical_"+side])/2).round(4)):raise ValueError(f"Midpoint mismatch {day}")
+            if daytime:
+                active=(expected.hour>=6)&(expected.hour<18)
+                target=book["mid_"+side].where(active,book["v3_"+side])
+                if not book["daytime_"+side].equals(target):raise ValueError(f"Daytime rule mismatch {day}")
         own_path=results/f"orders-{day}.parquet"
         if not own_path.exists():
             with sqlite3.connect((STATE/"ledger.sqlite3").as_uri()+"?mode=ro",uri=True) as db:
@@ -96,7 +103,7 @@ def score(cache,download):
             curve=remove_team(*g[COLUMNS].to_numpy().T,buy,sell,buy.day_ahead_price_eur_mwh)
             result=dict(delivery_utc=t,day=day,round_id=rid,actual_eur=a.pnl_eur.sum(),actual_mwh=buy.filled_mw-sell.filled_mw,
                 clearing=buy.day_ahead_price_eur_mwh,settlement=buy.realised_price_eur_mwh,v3_source=proof["v3_source"])
-            for name in ("v3","physical","mid"):
+            for name in models:
                 price,b,s=clear_book(*curve,book.at[t,name+"_buy"],20,book.at[t,name+"_sell"],20)
                 result[name+"_entry"]=price;result[name+"_net"]=b-s;result[name+"_gross"]=b+s
                 result[name+"_cash"]=(b-s)*(buy.realised_price_eur_mwh-price)
@@ -105,14 +112,17 @@ def score(cache,download):
             v3_source=proof["v3_source"],curve_sha256=sha256(curve_path.read_bytes()).hexdigest(),v3_result_sha256=sha256(own_path.read_bytes()).hexdigest(),book_sha256=proof["book_sha256"]))
     if not rows:print("Waiting for first complete official day");return
     hourly=pd.DataFrame(rows)
-    hourly.to_parquet(HERE/"hourly.parquet",index=False)
-    daily=hourly.groupby("day")[["actual_eur",*[n+s for n in ("v3","physical","mid") for s in ("_cash","_gross")]]].sum()
+    hourly.to_parquet(root/"hourly.parquet",index=False)
+    daily=hourly.groupby("day")[["actual_eur",*[n+s for n in models for s in ("_cash","_gross")]]].sum()
     daily["mid_vs_v3"]=daily.mid_cash-daily.v3_cash
     daily["mid_vs_physical"]=daily.mid_cash-daily.physical_cash
-    daily.to_csv(HERE/"daily.csv")
-    pd.DataFrame(provenance).to_csv(HERE/"source-hashes.csv",index=False)
+    if daytime:
+        daily["daytime_vs_v3"]=daily.daytime_cash-daily.v3_cash
+        daily["daytime_vs_mid"]=daily.daytime_cash-daily.mid_cash
+    daily.to_csv(root/"daily.csv")
+    pd.DataFrame(provenance).to_csv(root/"source-hashes.csv",index=False)
     print(daily[["v3_cash","physical_cash","mid_cash","mid_vs_v3"]].round().to_string())
-    print("TOTAL",len(daily),len(hourly),daily[["actual_eur","v3_cash","physical_cash","mid_cash","mid_vs_v3"]].sum().round(2).to_dict())
+    print("TOTAL",len(daily),len(hourly),daily.sum().round(2).to_dict())
 
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,default=Path("/private/tmp/sfh-thermal-gate"));p.add_argument("--download",action="store_true");a=p.parse_args();score(a.cache,a.download)
+    p=argparse.ArgumentParser();p.add_argument("--cache",type=Path,default=Path("/private/tmp/sfh-thermal-gate"));p.add_argument("--download",action="store_true");p.add_argument("--daytime",action="store_true");a=p.parse_args();score(a.cache,a.download,a.daytime)
