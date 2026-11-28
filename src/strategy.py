@@ -1,6 +1,7 @@
 """Compare auction policies on organizer history and preview hourly limits from a live brief."""
 
 import argparse
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -89,25 +90,61 @@ def settlement_limits(model, outlook):
     return value - BUFFER, value + BUFFER
 
 
-def build_orders(brief, buy, sell):
-    """Build a 1 MW pilot book in brief product order, applying current price, MW and row caps."""
-    products = brief["products"]
-    if len(set(products)) != len(products):
+def validate_orders(brief, orders) -> list[Order]:
+    """Check product membership and cap finite Order rows by price and remaining MW per side.
+
+    Preserve input priority when a side reaches its row or volume limit. Omit a buy below
+    the floor or a sell above the ceiling because clamping it would worsen its limit.
+    """
+    products = set(brief["products"])
+    if len(products) != len(brief["products"]):
         raise ValueError("Round brief contains duplicate products")
     caps = brief["order_constraints"]
     floor, ceiling = caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"]
+    side_caps = {side: caps[f"max_{side}_mw_per_product"] for side in ("buy", "sell")}
+    rows = caps["max_orders_per_side_per_product"]
+    if (not np.isfinite([floor, ceiling, *side_caps.values()]).all() or floor > ceiling
+            or min(side_caps.values()) < 0 or type(rows) is not int or rows < 0):
+        raise ValueError("Invalid price, volume or row constraints")
+    used_rows = defaultdict(int)
+    used_mw = defaultdict(float)
+    accepted = []
+    for order in orders:
+        # The organizer's Order constructor checks side, timezone, finite price and finite MW.
+        if not isinstance(order, Order) or order.delivery_utc not in products:
+            raise ValueError("Order must reference a product in the round brief")
+        side, price = order.side, order.price_eur_mwh
+        if (side == "buy" and price < floor) or (side == "sell" and price > ceiling):
+            continue
+        key = (order.delivery_utc, side)
+        volume = min(order.volume_mw, side_caps[side] - used_mw[key])
+        if volume <= 0 or used_rows[key] >= rows:
+            continue
+        accepted.append(Order(order.delivery_utc, side, min(ceiling, max(floor, price)), volume))
+        used_rows[key] += 1
+        used_mw[key] += volume
+    return accepted
+
+
+def build_orders(brief, buy, sell):
+    """Convert paired EUR/MWh limits to a capped 1 MW book. Infinite research limits omit a side."""
     orders = []
-    for delivery, bid, ask in zip(products, buy, sell, strict=True):
+    for delivery, bid, ask in zip(brief["products"], buy, sell, strict=True):
         if bid >= ask:
             raise ValueError("Overlapping strategy limits")
         for side, limit in (("buy", bid), ("sell", ask)):
-            volume = min(1., caps[f"max_{side}_mw_per_product"])
-            if not np.isfinite(limit) or volume <= 0 or caps["max_orders_per_side_per_product"] < 1:
-                continue
-            if (side == "buy" and limit < floor) or (side == "sell" and limit > ceiling):
-                continue
-            orders.append(Order(delivery, side, np.clip(limit, floor, ceiling), volume))
-    return tuple(orders)
+            if np.isfinite(limit):
+                orders.append(Order(delivery, side, limit, 1.0))
+    return tuple(validate_orders(brief, orders))
+
+
+def plan_orders(model, brief) -> list[Order]:
+    """Return the settlement pilot's complete capped book from a fitted model and gate outlook."""
+    outlook = indexed(pd.DataFrame(brief["outlook"])).loc[brief["products"]]
+    buy, sell = settlement_limits(model, outlook)
+    if not np.isfinite(buy).all() or not np.isfinite(sell).all():
+        raise ValueError("Settlement model returned a nonfinite limit")
+    return list(build_orders(brief, buy, sell))
 
 
 def quotes(train, future, policy):
@@ -133,28 +170,59 @@ def quotes(train, future, policy):
     raise ValueError(f"Unknown policy {policy}")
 
 
+def _replay_fills(orders, clearing):
+    """Return signed hourly MWh at historical clearing and under the €5/MWh adverse shift."""
+    frame = pd.DataFrame(
+        [(o.delivery_utc, o.side == "buy", o.price_eur_mwh, o.volume_mw) for o in orders],
+        columns=["delivery", "buy", "limit", "mw"],
+    )
+    if frame.empty:
+        zero = pd.Series(0.0, index=clearing.index)
+        return zero, zero.copy()
+    frame = frame.set_index("delivery")
+    sign = np.where(frame["buy"], 1, -1)
+    edge = sign * (frame["limit"] - clearing.reindex(frame.index).to_numpy())
+    signed_mwh = sign * frame["mw"]  # One UTC product lasts one hour.
+    filled = signed_mwh.where(edge > 0, 0.).groupby(level=0).sum()
+    stressed = signed_mwh.where(edge > 5, 0.).groupby(level=0).sum()
+    return filled.reindex(clearing.index, fill_value=0.), stressed.reindex(clearing.index, fill_value=0.)
+
+
 def replay(history):
-    """Print price-taking P&L at 1 MW per filled hour over two chronological evaluation periods."""
+    """Plan hourly orders from archived gate outlooks and score only hours with released outcomes."""
+    # Historical replay uses the opening brief's caps and all available gate rows, including
+    # the twelve products on the archive's final afternoon that do not yet have settlements.
+    caps = dict(price_floor_eur_mwh=-500., price_cap_eur_mwh=1200., max_orders_per_side_per_product=1,
+                max_buy_mw_per_product=20., max_sell_mw_per_product=20.)
+    outlook = history.filter(regex=r"^(load|solar|wind)_forecaster_|^thermal_announced_mw$")
+    labels = history.dropna(subset=[CLEAR, SETTLE])
     for start, end in [("2024-01-01", "2024-07-01"), ("2024-07-01", "2025-01-01")]:
-        future = history.loc[(history.index >= start) & (history.index < end)]
+        future = labels.loc[(labels.index >= start) & (labels.index < end)]
+        period = outlook.loc[(outlook.index >= start) & (outlook.index < end)]
+        market = {"products": period.index, "order_constraints": caps}
+        briefs = [
+            {"products": day.index, "outlook": day.reset_index().to_dict("records"), "order_constraints": caps}
+            for _, day in period.groupby(period.index.normalize())
+        ]
         gate = pd.Timestamp(start, tz="UTC") - pd.Timedelta(hours=12)
-        train = history.loc[history.index + pd.Timedelta(hours=1) <= gate]
+        train = labels.loc[labels.index + pd.Timedelta(hours=1) <= gate]
         print(f"\n{start} to {end} exclusive, {len(train)} training and {len(future)} scored hours")
         for policy in ("flat", "buy", "sell", "hour", "week", "four_weeks", "spread", "settlement", "analog"):
-            if policy in ("week", "four_weeks"):
-                # Same UTC hour 7, 14, 21 and 28 days earlier is fully settled by this gate.
-                spread = history[SETTLE] - history[CLEAR]
+            if policy == "settlement":
+                model = fit_settlement(train)
+                orders = [order for brief in briefs for order in plan_orders(model, brief)]
+            elif policy in ("week", "four_weeks"):
+                spread = labels[SETTLE] - labels[CLEAR]
                 weeks = 1 if policy == "week" else 4
-                lags = [spread.reindex(future.index - pd.Timedelta(weeks=i)).to_numpy()
+                lags = [spread.reindex(period.index - pd.Timedelta(weeks=i)).to_numpy()
                         for i in range(1, weeks + 1)]
                 direction = np.sign(np.mean(lags, axis=0))
                 buy = np.where(direction > 0, 1200., -np.inf)
                 sell = np.where(direction < 0, -500., np.inf)
+                orders = build_orders(market, buy, sell)
             else:
-                buy, sell = quotes(train, future, policy)
-            filled = (future[CLEAR] < buy).astype(int) - (future[CLEAR] > sell).astype(int)
-            # Apply 5 EUR/MWh adverse movement to eligibility and execution, holding settlement fixed.
-            stressed = (future[CLEAR] + 5 < buy).astype(int) - (future[CLEAR] - 5 > sell).astype(int)
+                orders = build_orders(market, *quotes(train, period, policy))
+            filled, stressed = _replay_fills(orders, future[CLEAR])
             stressed_pnl = (stressed * (future[SETTLE] - future[CLEAR]) - 5 * stressed.abs()).sum()
             daily = (filled * (future[SETTLE] - future[CLEAR])).resample("D").sum()
             months = daily.resample("MS").sum()
@@ -171,7 +239,7 @@ def main():
     args = parser.parse_args()
     with connect() as client:
         summary = download_history(client, CACHE)
-        history = indexed(pd.read_parquet(summary.destination / "prices_hourly")).dropna(subset=[CLEAR, SETTLE])
+        history = indexed(pd.read_parquet(summary.destination / "prices_hourly"))
         if args.mode == "replay":
             replay(history)
             return
@@ -180,11 +248,14 @@ def main():
         if not current or current["state"] != "open" or str(status["game"]["id"]) != str(summary.game_id):
             raise SystemExit("No open round for this archive")
         brief = client.get_round_brief(current["id"])
-    outlook = indexed(pd.DataFrame(brief["outlook"])).loc[brief["products"]]
-    train = history.loc[history.index + pd.Timedelta(hours=1) <= brief["simulated_gate_at"]]
-    buy, sell = quotes(train, outlook, args.policy)
+    train = history.loc[history.index + pd.Timedelta(hours=1) <= brief["simulated_gate_at"]].dropna(subset=[CLEAR, SETTLE])
+    if args.policy == "settlement":
+        orders = plan_orders(fit_settlement(train), brief)
+    else:
+        outlook = indexed(pd.DataFrame(brief["outlook"])).loc[brief["products"]]
+        orders = build_orders(brief, *quotes(train, outlook, args.policy))
     print(f"Preview {args.policy}, round {current['id']}, deadline {current['submission_deadline']}")
-    for order in build_orders(brief, buy, sell):
+    for order in orders:
         print(f"{order.delivery_utc.isoformat()} {order.side:4} {order.volume_mw:g} MW "
               f"limit {order.price_eur_mwh:.4f} EUR/MWh")
 

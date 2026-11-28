@@ -13,7 +13,7 @@ import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
 from sfhackathon import connect
-from sfhackathon.strategy import CACHE, CLEAR, SETTLE, build_orders, fit_settlement, indexed, settlement_limits
+from sfhackathon.strategy import CACHE, CLEAR, SETTLE, fit_settlement, indexed, plan_orders
 
 STATE = Path.home() / ".local" / "state" / "sfhackathon" / "live"
 WRITE_MARGIN = 3.0
@@ -122,6 +122,21 @@ def play(client, db, game_id, round_id, history, models):
         brief = client.get_round_brief(round_id)
         if str(brief.get("round_id", round_id)) != round_id or str(brief.get("game_id", game_id)) != game_id:
             raise ValueError("Brief identifier mismatch")
+        gate = pd.Timestamp(brief["simulated_gate_at"])
+        count = history.index.searchsorted(gate - pd.Timedelta(hours=1), side="right")
+        if count not in models:
+            models.clear()
+            models[count] = fit_settlement(history.iloc[:count])
+        try:
+            orders = plan_orders(models[count], brief)
+        except (KeyError, TypeError, ValueError) as error:
+            record(db, round_id, "invalid_plan", evidence={"reason": str(error)})
+            log(f"Skipped round {round_id}: invalid brief or order plan ({error})")
+            return
+        if not orders:
+            record(db, round_id, "no_orders")
+            log(f"Round {round_id} has no eligible orders")
+            return
         book = client.get_orders(round_id)
         if str(book["round_id"]) != round_id or str(book["game_id"]) != game_id:
             raise ValueError("Book identifier mismatch")
@@ -130,18 +145,7 @@ def play(client, db, game_id, round_id, history, models):
             record(db, round_id, "existing_book", evidence=book)
             log(f"Round {round_id} already has a team book at revision {book['revision']}")
             return
-        gate = pd.Timestamp(brief["simulated_gate_at"])
-        count = history.index.searchsorted(gate - pd.Timedelta(hours=1), side="right")
-        if count not in models:
-            models.clear()
-            models[count] = fit_settlement(history.iloc[:count])
-        outlook = indexed(pd.DataFrame(brief["outlook"])).loc[brief["products"]]
-        orders = build_orders(brief, *settlement_limits(models[count], outlook))
-        if not orders:
-            record(db, round_id, "no_orders")
-            log(f"Round {round_id} has no eligible orders")
-            return
-        request = SubmissionRequest(book["revision"], orders)
+        request = SubmissionRequest(book["revision"], tuple(orders))
         record(db, round_id, "pending", payload=request.to_json())
 
     started = time.monotonic()
