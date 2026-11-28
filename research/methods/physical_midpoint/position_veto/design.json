@@ -1,0 +1,8 @@
+{
+  "delivery_start": "2025-09-10",
+  "delivery_end_inclusive": "2025-09-21",
+  "rounds": 12,
+  "policy": "At the frozen corrected gate DA count 6 MW for each native V3 bid at or above forecast and subtract 6 MW for each native V3 ask at or below forecast. If the sign is nonzero and frozen sp2physical and sp4 both have the opposite sign, halve each 6 MW rung of that expected execution side to 3 MW. Otherwise leave V3 at 6 MW. Always retain native V3 limits.",
+  "controls": ["V3 6/6", "Triggered balanced 4.5/4.5, otherwise 6/6", "Inverted triggered 3 MW on the opposite side, otherwise 6/6", "Unconditional 3/3"],
+  "grading": "All twelve dates including no-change dates. Official curves, actual team book removed and reinserted, V3 frozen native reference, published settlement. Report EUR, gross fills, worst day, drawdown, paired wins and ex-best-two. Bound tie uncertainty. Stress fixed 5/15 EUR per filled MWh and linear settlement response -0.0187 times change in signed position. Explicitly identify any absent gate or source receipt; no backfill counted as prospective."
+}
