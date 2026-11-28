@@ -64,14 +64,14 @@ def corrected_orders(db, folder, brief, original, recent, game_id, round_id):
 
 def paired_edge(result, shadow):
     """Return released candidate EUR minus same-size V3 marked at strict price improvement."""
-    limits = {(o["delivery_utc"], o["side"]):o for o in shadow["orders"]}
+    limits = {(datetime.fromisoformat(o["delivery_utc"]), o["side"]): o for o in shadow["orders"]}
     advantage = 0.
     for o in result["orders"]:
         if not o["pnl_available"]:
             continue
         stamp = o["delivery_utc"]
-        if isinstance(stamp, datetime):
-            stamp = stamp.isoformat()
+        if isinstance(stamp, str):
+            stamp = datetime.fromisoformat(stamp)
         base = limits[(stamp, o["side"])]
         price, signed = o["day_ahead_price_eur_mwh"], 1 if o["side"] == "buy" else -1
         advantage += o["pnl_eur"] or 0.
