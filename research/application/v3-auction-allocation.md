@@ -119,4 +119,4 @@ uv run --locked python research/methods/paper_v3_physical_ladders.py --ledger "$
   --centers "$PHYSICAL_WATCH"/multirow --output "$PAPER" --seconds 900
 ```
 
-[[auction-challengers]] · [[auction-bidding-and-evaluation]] · [[thermal-selection-gates]]
+[[auction-challengers]] · [[auction-bidding-and-evaluation]] · [[thermal-selection-gates]] · [[archive-thermal-switch]]
