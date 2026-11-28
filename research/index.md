@@ -4,7 +4,7 @@
 
 ## At the trading desk
 
-- [Physical spread and corrected clearing price, independent April–May curve replay](methods/thermal_gate/README.md)
+- [Physical spread and corrected clearing price, independent April–May curve replay](methods/thermal_gate/README.md) · [V3 loss attribution and a gate-known switch](methods/thermal_gate/failures.md)
 
 | Decision | Where to look |
 |---|---|

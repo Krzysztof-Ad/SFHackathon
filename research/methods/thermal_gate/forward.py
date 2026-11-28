@@ -8,6 +8,7 @@ from candidate import ROOT, DAY, HOUR, gates, prompt, predict, v
 from frozen import MODELS, load_model
 from physical import phys_forecast
 from connection import connect
+from switch import choose
 
 
 def capture(c, model, physmodel):
@@ -100,6 +101,7 @@ def capture(c, model, physmodel):
         .round(4)
     )
     assert len(out) == 24 and out.buy_limit.lt(out.sell_limit).all()
+    policy, delta = choose(out)
     if rows == 10:
         out["center"] = center
         out["util"] = v.build_feature_matrices(current, ctx)[1]["util"].to_numpy()
@@ -144,6 +146,8 @@ def capture(c, model, physmodel):
         phys_sha256=hashlib.sha256((MODELS / "physical.pkl").read_bytes()).hexdigest(),
         volume_per_side=mw if rows == 1 else None,
         kind="one_row_book" if rows == 1 else "price_centers",
+        clearing_switch_choice=policy if rows == 1 else None,
+        median_abs_da_adjustment=delta,
         order_constraints=caps,
         quote_trade_dates={
             str(k): str(val)
