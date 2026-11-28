@@ -53,3 +53,39 @@ def clear_book(
         sell_fill = float(np.clip(volume - ahead, 0.0, sell_mw))
 
     return price, buy_fill, sell_fill
+
+
+def remove_team(prices, supply, demand, buy, sell, observed_price):
+    """Strip two submitted rows, verifying the observed clearing and actual MW fills on reinsertion."""
+    p, first, count = np.unique(prices, return_index=True, return_counts=True)
+    supply, demand = supply[first + count - 1], demand[first]
+    if abs(clear_book(p, supply, demand, 0, 0, 0, 0)[0] - observed_price) > 0.001:
+        raise ValueError("Published auction curve did not recover its reported price")
+    demand = demand - buy["volume_mw"] * (p <= buy["price_eur_mwh"])
+    supply = supply - sell["volume_mw"] * (p >= sell["price_eur_mwh"])
+    if (
+        min(supply.min(), demand.min(), np.diff(supply).min(), (-np.diff(demand)).min())
+        < -0.002
+    ):
+        raise ValueError("Subtracting the submitted book broke monotonicity")
+    keep = (np.diff(supply, prepend=0) > 0.0005) | (-np.diff(demand, append=0) > 0.0005)
+    grid = p[keep], supply[keep], demand[keep]
+    price, bf, sf = clear_book(
+        *grid,
+        buy["price_eur_mwh"],
+        buy["volume_mw"],
+        sell["price_eur_mwh"],
+        sell["volume_mw"],
+    )
+    if (
+        max(
+            abs(price - observed_price),
+            abs(bf - buy["filled_mw"]),
+            abs(sf - sell["filled_mw"]),
+        )
+        > 0.002
+    ):
+        raise ValueError(
+            "Reinserted orders did not recover the published clearing and fills"
+        )
+    return grid

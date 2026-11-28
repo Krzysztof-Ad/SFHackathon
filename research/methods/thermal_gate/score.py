@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pandas as pd
 from candidate import ROOT, STATE, db
-from auction import clear_book
+from auction import clear_book, remove_team
 import argparse
 import hashlib
 
@@ -15,7 +15,7 @@ def score():
     ap.add_argument(
         "--cap",
         type=int,
-        choices=[1, 20],
+        choices=[1, 5, 20],
         default=20,
         help="Common offered MW on each hourly side",
     )
@@ -69,6 +69,9 @@ def score():
     for path in STATE.glob("trials/*/*.json"):
         receipt = json.loads(path.read_text())
         rid = receipt.get("round_id")
+        if receipt.get("used") and "full_v3" in receipt:
+            small_rounds.add(rid)
+            mixed_rounds.add(rid)
         if rid not in small_rounds:
             continue
         if rid in mixed_rounds:
@@ -103,42 +106,13 @@ def score():
         left = None
         if t in curves:
             c = curves[t]
-            p, supply, demand = (
+            arrays = (
                 c[["price_eur_mwh", "cumulative_supply_mw", "cumulative_demand_mw"]]
                 .to_numpy()
                 .T
             )
-            p, first, count = np.unique(p, return_index=True, return_counts=True)
-            supply, demand = supply[first + count - 1], demand[first]
-            if abs(clear_book(p, supply, demand, 0, 0, 0, 0)[0] - da) > 0.001:
-                raise ValueError(("published", t))
-            demand = demand - b.volume_mw * (p <= b.price_eur_mwh)
-            supply = supply - s.volume_mw * (p >= s.price_eur_mwh)
-            if (
-                min(
-                    supply.min(),
-                    demand.min(),
-                    np.diff(supply).min(),
-                    (-np.diff(demand)).min(),
-                )
-                < -0.002
-            ):
-                raise ValueError(("subtraction", t))
-            keep = (np.diff(supply, prepend=0) > 0.0005) | (
-                -np.diff(demand, append=0) > 0.0005
-            )
-            grid = (p[keep], supply[keep], demand[keep])
-            check, bf, sf = clear_book(
-                *grid, b.price_eur_mwh, b.volume_mw, s.price_eur_mwh, s.volume_mw
-            )
-            if (
-                max(abs(check - da), abs(bf - b.filled_mw), abs(sf - s.filled_mw))
-                > 0.002
-            ):
-                raise ValueError(
-                    ("reinserted", t, check, da, bf, b.filled_mw, sf, s.filled_mw)
-                )
-            left = grid
+            left = remove_team(*arrays, b, s, da)
+
         half = (cand.sell_limit - cand.buy_limit) / 2
         rawcenter = cand.da + np.clip(2 * cand.sp4, -35, 35)
         books = [
@@ -249,7 +223,7 @@ def score():
             round(g.sp.corr(g.s1), 3),
         )
     subset = "forward" if a.forward else "history"
-    suffix = "" if a.cap == 20 else "-1mw"
+    suffix = "" if a.cap == 20 else f"-{a.cap}mw"
     x.to_parquet(ROOT / f"scores-{subset}{suffix}.parquet")
 
 

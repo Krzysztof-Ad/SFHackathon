@@ -36,3 +36,18 @@ uv run --locked python research/methods/thermal_gate/score.py --forward
 ```
 
 Use `candidate.py train` and `physical.py train` to refit from the private training snapshots, with the new pickle files written separately. Use `candidate.py offline` and `physical.py offline` to recompute retrospective limits from the frozen models and released data, then score them. One instance each of `forward.py` and `follow.py` records future eligible rounds and grades newly settled curves. The live writer can independently call `physical_orders(status, brief, directory, mw)` to obtain a validated order list from the current predeadline capture. The adapter verifies the game, round, gate, deadline, 24 products, 20 MW phase, checksums and finite uncrossed limits. In a read-only walkthrough on 20 May it returned 48 valid 1 MW orders priced from €12.3357 to €89.0794/MWh.
+
+## Rotating six-hour probes
+
+Select the six UTC products where `hour % 4 == delivery_date.toordinal() % 4`. Each policy uses the same cap in the selected hours. The figures below use the 13 consecutive predeadline physical books from 16–28 May 2025 and settled curve reinsertion. Each median is the paired daily EUR difference. Leave-best-out removes the single best daily difference for that row.
+
+| Eligible products | MW per side | Physical EUR | V3 EUR | Difference | Median day | Leave-best-out |
+|---|---:|---:|---:|---:|---:|---:|
+| All 312 | 1 | 4,240 | 3,087 | +1,153 | +36 | +312 |
+| All 312 | 5 | 21,174 | 15,609 | +5,565 | +182 | +1,353 |
+| All 312 | 20 | 84,310 | 63,394 | +20,916 | +469 | +3,980 |
+| Rotating 78 | 1 | 1,141 | 572 | +569 | +4 | +310 |
+| Rotating 78 | 5 | 5,703 | 3,065 | +2,638 | +20 | +1,345 |
+| Rotating 78 | 20 | 22,751 | 13,630 | +9,121 | +79 | +3,941 |
+
+Run `score.py --forward --cap` with each of `1`, `5` and `20`, then `probe_cohort.py forward --days --end 2025-05-28` to print the individual days and matched totals. A mixed live book is removed using its actual volumes. The baseline comes from the complete 48-row precommitted V3 shadow for the same round. The official probe grader reads the local completed result, checks all live prices against the predeadline physical and V3 books, verifies each published clearing and both fills after reinsertion, and prices both the matched-size and full-size V3 books. Pass its trial JSON path to `grade_mixed.py`. For 28 May the official €17,660.61 exceeded matched-size V3 by €130.88 and full-size V3 by €2,070.46. At the six selected 1 MW hours the actual €28.79 compared with −€102.08 for same-size V3.
