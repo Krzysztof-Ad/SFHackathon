@@ -12,6 +12,13 @@ import hashlib
 def score():
     ap = argparse.ArgumentParser()
     ap.add_argument("--forward", action="store_true")
+    ap.add_argument(
+        "--cap",
+        type=int,
+        choices=[1, 20],
+        default=20,
+        help="Common offered MW on each hourly side",
+    )
     a = ap.parse_args()
     files = (
         list(ROOT.glob("forward-*.parquet"))
@@ -127,9 +134,9 @@ def score():
                 if method == "curves":
                     if left is None:
                         continue
-                    entry, buy, sell = clear_book(*left, bid, 20, ask, 20)
+                    entry, buy, sell = clear_book(*left, bid, a.cap, ask, a.cap)
                 else:
-                    entry, buy, sell = da, 20 * int(bid > da), 20 * int(ask < da)
+                    entry, buy, sell = da, a.cap * int(bid > da), a.cap * int(ask < da)
                 qty = buy - sell
                 rows.append(
                     dict(
@@ -222,9 +229,9 @@ def score():
             round(g.sp.corr(g.s0), 3),
             round(g.sp.corr(g.s1), 3),
         )
-    x.to_parquet(
-        ROOT / ("scores-forward.parquet" if a.forward else "scores-history.parquet")
-    )
+    subset = "forward" if a.forward else "history"
+    suffix = "" if a.cap == 20 else "-1mw"
+    x.to_parquet(ROOT / f"scores-{subset}{suffix}.parquet")
 
 
 if __name__ == "__main__":

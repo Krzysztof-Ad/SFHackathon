@@ -9,6 +9,8 @@ The one-row physical candidate replays at **€66,044** against **€17,991** fo
 | Same limits with the V4 physical spread alone | €23,973 | €11,806 | €35,779 | −€17,921 |
 | Corrected clearing and two-stage physical spread blended with pinned V3 | €51,873 | €14,171 | €66,044 | −€14,754 |
 
+Re-clearing the same prices at an equal 1 MW trial size earned €3,399 for the physical model and €1,013 for V3 across the 29 retrospective days. On the first four forward days the corresponding result was €1,365 and €1,237. Auction impact makes linear scaling unreliable. Add `--cap 1` to either scoring command below for that comparison.
+
 Charging €5 per filled MWh leaves €14,562 for the two-stage candidate and −€40,162 for V3. The candidate beat V3 on 16 days and tied once. Each hour uses the published curve with our submitted orders removed. Reinserting the actual orders recovered the published price and both fills within 0.002 for all 696 hours. The V3 comparison uses the original submitted prices, with archived predeadline V3 shadow limits scaled to 20 MW on the three calibration dates when the live order size was 1 MW. All counterfactuals keep opponents' orders and realised settlement fixed. [Curve scorer](score.py)
 
 ## Inputs and fit
