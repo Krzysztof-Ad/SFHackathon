@@ -6,7 +6,7 @@ The three bounded physical trials have settled. Their six-hour allocations (1, 1
 
 On June 30 a three-hour daytime midpoint trial earned €21,128.07 against €22,894.97 for the same-size V3 counterfactual. Pinned V3 resumed after acceptance. [Live comparison](research/application/v3-thermal-switch.md#live-check-on-june-30)
 
-At midnight Prague time the same pinned V3 service reads the new limits from the brief. At 60 MW it builds ten 6 MW orders per hourly side at normally eligible prices, with fixed offsets of €4.50–€35/MWh around V3 fair value. [Midnight rehearsal and crowding study](research/application/midnight-60mw.md)
+The pinned V3 writer switched automatically to 60 MW at midnight Prague time. The organizer accepted rounds 212–214 with 480 rows each: ten 6 MW buys and ten 6 MW sells per hourly product, with 23–24 seconds left. The native offsets run from €4.50 to €35/MWh. [Verified cutover](research/application/midnight-60mw.md) · [Pinned V3 release](https://github.com/Krzysztof-Ad/SFHackathon/tree/baseline/v3-live)
 
 ## Live deployment as of 20:38 UTC on 28 November
 
