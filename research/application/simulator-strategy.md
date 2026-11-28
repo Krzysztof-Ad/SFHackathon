@@ -41,3 +41,30 @@ The team runs the settlement pilot with the single-writer loop documented in the
 ## First live delivery day
 
 The opening round for January 1, 2025 filled a 1 MW buy in all 24 hours and zero sells. Our mean predicted settlement was €124.86/MWh, mean auction clearing was €87.20/MWh and mean actual settlement was €69.21/MWh. Nine buys earned money. The official completed round P&L was −€431.69. Those means use the same 24 products, with forecast reconstructed from the submitted buy limit plus its €5 buffer. In Round 2, 23 buys and zero sells filled. The first 12 released outcomes earned +€324.13. Inspect both the buy/sell mix and settlement forecast bias as later days release. [Read the official results](../../src/results.py)
+
+## Why the January 25–29 books lost money
+
+The official completed team results for these five simulated days show **−€17,374.61** from release `fd1e7eb`. Buy fills totaled 1,341.35 MWh and lost €42,777.37. Sell fills totaled 740 MWh and earned €25,402.76. January 26 and 27 alone filled 940 MWh of buys and zero sells. On January 27 all 23 filled hours lost money. Daily mean clearing was €100.91/MWh and settlement €60.82/MWh, while the mean of the 24 submitted quote midpoints was €131.81/MWh. The first three days lost €30,717.47 and the final two recovered €13,342.87. Each hourly quote had gone from 1 to 20 MW just as the daily settlement spread turned negative. The simultaneous change prevents assigning the loss to model version or market impact from account totals alone. [Game scoring](../../task/README.md) · [Team result fields](../../src/results.py)
+
+### Comparing forecasts and an adaptive quote
+
+In a frozen-model comparison at the same 1 MW, the original pilot earned €17,766 over January 1–24 and the commodity model earned €11,586. Over January 25–27 they lost €2,355 and €549 respectively. Which model ranked first depended on the period. These estimates use observed market prices and omit the live refits.
+
+For a separate replay using the **actual submitted quotes**, shift both hourly limits by the mean forecast error from the 24 hours **ending by noon UTC on D−1**. The error is released settlement minus the midpoint of the two limits actually posted for that earlier hour. This needs a record of past quotes and their released settlement, including unfilled hours. Keep the €5 half-width, simulate a 1 MW fill strictly inside the adjusted limit, and score at observed prices. The five completed books gave the following result.
+
+| Simulated delivery day | Gate-available correction (€/MWh) | Original quotes at 1 MW | Adjusted quotes at 1 MW |
+|---|---:|---:|---:|
+| Jan 25 | +8.07 | −€63 | −€368 |
+| Jan 26 | −2.88 | −€504 | −€504 |
+| Jan 27 | −67.02 | −€930 | +€962 |
+| Jan 28 | −51.15 | +€199 | +€799 |
+| Jan 29 | −68.70 | +€477 | +€616 |
+| **Total, before rounding** | | **−€820** | **+€1,505** |
+
+In separate frozen commodity-model replays, the same rule increased gross 1 MW P&L from €15,207 to €19,387 in 2024 H1 and from €41,264 to €48,870 in H2. Applied to the older pilot’s actual January 1–24 quotes, it **reduced** P&L by €2,661. Most of the five-day gain came from January 27. The rule was investigated after the losses. The price-taking replay excludes marginal fills and holds both clearing and settlement fixed. A prospective paper comparison should record a candidate book before each deadline alongside the active book, together with the timestamp of the latest settlement actually available to the process. These results provide no tested multiplier for higher MW. [Auction and release rules](../../task/data-and-timing.md)
+
+### Coal, gas and carbon
+
+All 731 historical delivery days had an eligible coal quote for the same maturity, dated 12 hours before the gate. Across daily averages, coal correlated +0.559 with clearing price, +0.358 with settlement, −0.041 with the scored spread, and +0.778 with gas. The strategy’s estimated coal generation cost exceeded its gas estimate on all 731 days. A binary indicator for which proxy was cheaper would have had zero variation. A coal-only contribution would require holding gas and carbon fixed in a model comparison. [Forecast features](../../src/strategy.py) · [Official quote units and maturities](../../task/sf-hackathon-competition-0.4.9/05_data-reference.md#commodity-quote-rows)
+
+The full-cap writer refreshed commodities **after** submitting. The cached quotes for January 25–27 had trade dates two days before delivery. On those dates the gas-plus-carbon cost proxy stayed between €57.28 and €58.11/MWh. Removing CO₂ in a three-day historical-vintage model comparison still lost money on all three days. Switching inference from the older archive vintage to the cached D−2 quotes raised mean forecasts by €5.41 on January 26 and €9.95 on January 27 in that comparison. The original live fits cannot be reconstructed exactly from the commodity cache because new prices overwrite old vintages for the same maturity. Any further attribution should retain trade date, delivery date and the quote actually used for each book. [Live cache and submission sequence](../../src/live.py) · [Gate timing](../../task/data-and-timing.md)
