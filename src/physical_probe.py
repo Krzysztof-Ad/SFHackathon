@@ -11,6 +11,7 @@ import pandas as pd
 POLICY = "60mw_v5_no_trail_native_cap5"
 PRICING_SHA = "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de"
 FITS = {
+    "2025-09-10": "b662b2e9f2e5791de00275b10975aecc6d4446855b3f30db5c517e25957d4b90",
     "2025-07-30": "a56b713e42676c3e5cfd5a47a07f97d70c741ac4add56a4b58b46bc71b5ca3c8",
     "2025-08-13": "8650636fca48fee917c436d168737d8a6cb6320a88a14eb39010b228a2a747ab",
     "2025-08-27": "faf0607e9bf44f50441db0d21a33d54bb6e3fe4afffa224078da862e8093b608",
@@ -66,6 +67,9 @@ def v5_centers(status, brief, directory):
         or pd.Timestamp(fit["end_exclusive"]) >= gate
     ):
         raise ValueError("V5 training or publication time exceeds the gate")
+    fitted = path.parent.parent / "fits" / fit["block"] / "model.pkl"
+    if hashlib.sha256(fitted.read_bytes()).hexdigest() != FITS[fit["block"]]:
+        raise ValueError("V5 model artifact digest mismatch")
     prices_path = path.with_name(f"forecast-{day}.parquet")
     raw = prices_path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != receipt["forecast_sha256"]:
