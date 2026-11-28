@@ -21,8 +21,10 @@ CLEAR = "day_ahead_price_eur_mwh"
 SETTLE = "realised_price_eur_mwh"
 CACHE = Path.home() / ".cache" / "sfhackathon" / "history"
 COMMODITIES = ("gas", "coal", "co2")
-BUFFER = 4.5  # EUR/MWh edge margin around predicted fair settlement (pred_da + pred_spread).
-LADDER_SPAN = 30.5  # EUR/MWh additional spread across multi-row ladders (phases with >1 row/side).
+BUFFER = 4.0  # Minimum expected settlement edge in EUR/MWh at a limit.
+BETA_EFF = 0.50  # Fraction of the auction price surprise passed through to expected settlement.
+MARKET_WEIGHT = 0.25  # Weight on the last 24 released spreads when the full window is available.
+LADDER_SPAN = 31.0  # EUR/MWh between the minimum and outermost expected edge.
 LADDER_POWER = 1.35  # Concentrate ladder rungs closer to BUFFER while reserving tail capacity.
 MAX_LADDER_RUNGS = 10
 MIN_ORDER_MW = 0.001  # 1 kW API volume resolution.
@@ -107,7 +109,7 @@ def attach_commodities(frame: pd.DataFrame, daily_commodities: pd.DataFrame | No
     aligned = daily_commodities.sort_index()
     aligned = aligned[~aligned.index.duplicated(keep="last")].ffill()
     union_idx = aligned.index.union(days.unique()).sort_values()
-    filled = aligned.reindex(union_idx).ffill().bfill()
+    filled = aligned.reindex(union_idx).ffill()
     for name in COMMODITIES:
         if name in filled.columns:
             out[name] = filled[name].loc[days].to_numpy(dtype=float)
@@ -529,6 +531,7 @@ def build_ladder_orders(
     *,
     cap_fraction: float = 1.0,
     buffer: float = BUFFER,
+    offset_scale: float = 1.0,
 ) -> tuple[Order, ...]:
     """Build brief-driven two-sided limit orders (single row or 10-rung elastic ladder)."""
     caps = brief["order_constraints"]
@@ -537,7 +540,7 @@ def build_ladder_orders(
         return ()
     buy_cap = max(0.0, float(caps["max_buy_mw_per_product"]) * cap_fraction)
     sell_cap = max(0.0, float(caps["max_sell_mw_per_product"]) * cap_fraction)
-    offsets = _ladder_offsets(max_rows, buffer=buffer)
+    offsets = _ladder_offsets(max_rows, buffer=buffer) * offset_scale
     buy_vols = _split_cap_mw(buy_cap, len(offsets))
     sell_vols = _split_cap_mw(sell_cap, len(offsets))
 
@@ -562,64 +565,130 @@ def plan_orders(
     history_context: pd.DataFrame | None = None,
     revisions: pd.DataFrame | None = None,
     cap_fraction: float = 1.0,
+    beta_eff: float = BETA_EFF,
+    margin: float = BUFFER,
+    market_weight: float = MARKET_WEIGHT,
 ) -> list[Order]:
-    """Build the complete validated book from a fitted FairValueModel, brief, commodities, context and revisions."""
+    """Quote the expected settlement edge conditional on clearing, with each rung sized to the brief."""
+    if not 0 <= beta_eff < 1 or not math.isfinite(margin) or margin <= 0:
+        raise ValueError("Conditional limits require 0 <= beta_eff < 1 and a positive finite margin")
+    if not 0 <= market_weight <= 1:
+        raise ValueError("Market weight must be between zero and one")
     outlook = indexed(pd.DataFrame(brief["outlook"])).reindex(brief["products"])
     outlook = attach_commodities(outlook, commodities)
     outlook = attach_revisions(outlook, revisions)
-    _, _, fair = predict_components(model, outlook, history_context=history_context)
-    return list(build_ladder_orders(brief, fair, cap_fraction=cap_fraction))
+    da, spread, _ = predict_components(model, outlook, history_context=history_context)
+    if market_weight and history_context is not None and {CLEAR, SETTLE} <= set(history_context):
+        # A book covers one delivery day. The last eligible hour ends exactly at its gate.
+        gate = pd.Timestamp(brief.get("simulated_gate_at", outlook.index[0].normalize() - pd.Timedelta(hours=12)))
+        hours = pd.date_range(end=gate - pd.Timedelta(hours=1), periods=24, freq="h")
+        released = history_context.reindex(hours)
+        recent_spread = released[SETTLE] - released[CLEAR]
+        if np.isfinite(recent_spread.to_numpy(dtype=float)).all():
+            spread = (1 - market_weight) * spread + market_weight * recent_spread.mean()
+    # At clearing C the expected spread is spread - (1-beta_eff) * (C-da).
+    scale = 1.0 / (1.0 - beta_eff)
+    center = da + spread * scale
+    return list(build_ladder_orders(brief, center, cap_fraction=cap_fraction,
+                                    buffer=margin, offset_scale=scale))
 
 
-def _replay_fills(orders, clearing):
-    """Return signed hourly MWh at historical clearing and under the €5/MWh adverse shift."""
+def _replay_fills(orders, clearing, shifts: tuple[float, ...] = (0.0, 5.0)):
+    """Return signed hourly MWh for each adverse entry-price shift in EUR/MWh."""
     frame = pd.DataFrame(
         [(o.delivery_utc, o.side == "buy", o.price_eur_mwh, o.volume_mw) for o in orders],
         columns=["delivery", "buy", "limit", "mw"],
     )
     if frame.empty:
-        zero = pd.Series(0.0, index=clearing.index)
-        return zero, zero.copy()
+        return tuple(pd.Series(0.0, index=clearing.index) for _ in shifts)
     frame = frame.set_index("delivery")
     sign = np.where(frame["buy"], 1, -1)
     edge = sign * (frame["limit"] - clearing.reindex(frame.index).to_numpy())
     signed_mwh = sign * frame["mw"]
-    filled = signed_mwh.where(edge > 0, 0.).groupby(level=0).sum()
-    stressed = signed_mwh.where(edge > 5, 0.).groupby(level=0).sum()
-    return filled.reindex(clearing.index, fill_value=0.), stressed.reindex(clearing.index, fill_value=0.)
+    return tuple(
+        signed_mwh.where(edge > shift, 0.).groupby(level=0).sum().reindex(clearing.index, fill_value=0.)
+        for shift in shifts
+    )
 
 
 def replay(history: pd.DataFrame, commodities: pd.DataFrame | None = None, revisions: pd.DataFrame | None = None):
-    """Replay archived gate outlooks with V3 FairValueModel and score hours with released outcomes."""
+    """Replay full UTC gate outlooks and report price-taking EUR P&L for released outcomes."""
     full = attach_revisions(attach_commodities(history, commodities), revisions)
-    caps_1mw = dict(price_floor_eur_mwh=-500., price_cap_eur_mwh=1200., max_orders_per_side_per_product=1,
-                    max_buy_mw_per_product=1., max_sell_mw_per_product=1.)
-    caps_20mw = dict(price_floor_eur_mwh=-500., price_cap_eur_mwh=1200., max_orders_per_side_per_product=1,
-                     max_buy_mw_per_product=20., max_sell_mw_per_product=20.)
+    realised_cols = [SETTLE, "demand_mw", "wind_mw", "solar_mw", "thermal_available_mw"]
+    outcome_cols = [CLEAR, "spread_eur_mwh", "day_ahead_volume_mw", *realised_cols]
+    outlook = history.drop(columns=outcome_cols, errors="ignore")
     caps_60mw = dict(price_floor_eur_mwh=-500., price_cap_eur_mwh=1200., max_orders_per_side_per_product=10,
                      max_buy_mw_per_product=60., max_sell_mw_per_product=60.)
-    labels = full.dropna(subset=[CLEAR, SETTLE])
-    for start, end in [("2024-01-01", "2024-07-01"), ("2024-07-01", "2025-01-01")]:
-        future = labels.loc[(labels.index >= start) & (labels.index < end)]
+    caps_1mw = dict(caps_60mw, max_orders_per_side_per_product=1,
+                    max_buy_mw_per_product=1., max_sell_mw_per_product=1.)
+    shifts = (0.0, 5.0, 15.0)
+    one_hour = pd.Timedelta(hours=1)
+    cohorts = [("Frozen 2023 fit", "2024-01-01"), ("July 2024 refit", "2024-07-01")]
+    print(f"Price-taking replay with fixed settlement and strict interior fills. "
+          f"Default beta {BETA_EFF:g}, margin {BUFFER:g} EUR/MWh, trailing spread weight {MARKET_WEIGHT:g}.")
+    print("The 1 MW baseline uses the same model with beta and trailing spread weight set to zero "
+          "and a margin of 4.5 EUR/MWh. Stress shifts entry price against each side by 5 or 15 EUR/MWh.")
+    for name, start in cohorts:
+        future = full.loc[(full.index >= start) & (full.index < "2025-01-01")]
         gate = pd.Timestamp(start, tz="UTC") - pd.Timedelta(hours=12)
-        train = labels.loc[labels.index + pd.Timedelta(hours=1) <= gate]
+        train = full.loc[full.index + one_hour <= gate]
         model = fit_settlement(train)
-        pred_da, pred_sp, fair = predict_components(model, future, history_context=labels)
-        print(f"\n{start} to {end} exclusive | train={len(train)} scored={len(future)} | "
-              f"DA_MAE={np.abs(future[CLEAR] - pred_da).mean():.2f} "
-              f"corr(sp)={np.corrcoef(pred_sp, future[SETTLE] - future[CLEAR])[0, 1]:+.3f}")
-        for name, caps in [("v3_1mw", caps_1mw), ("v3_20mw", caps_20mw), ("v3_ladder60", caps_60mw)]:
-            brief = {"products": future.index, "order_constraints": caps}
-            orders = build_ladder_orders(brief, fair)
-            filled, stressed = _replay_fills(orders, future[CLEAR])
-            sp_actual = future[SETTLE] - future[CLEAR]
-            stressed_pnl = (stressed * sp_actual - 5 * stressed.abs()).sum()
-            daily = (filled * sp_actual).resample("D").sum()
+        ladder = []
+        single = {}
+        for day, rows in outlook.loc[future.index].groupby(future.index.normalize(), sort=True):
+            day_gate = day - pd.Timedelta(hours=12)
+            context = full.loc[day - pd.Timedelta(days=21):day - one_hour].copy()
+            # D-1 DA prices are known, but its post-gate settlement and fundamentals are still hidden.
+            context.loc[context.index + one_hour > day_gate, context.columns.intersection(realised_cols)] = np.nan
+            brief = {"products": rows.index, "outlook": rows.rename_axis("delivery_utc").reset_index().to_dict("records"),
+                     "order_constraints": caps_60mw}
+            orders = plan_orders(model, brief, commodities, history_context=context, revisions=revisions)
+            ladder.extend(orders)
+            for order in orders:
+                # The first rung has the same limit as a one-row book at either 1 MW or 20 MW.
+                key = (order.delivery_utc, order.side)
+                if key not in single:
+                    single[key] = Order(order.delivery_utc, order.side, order.price_eur_mwh, 1.0)
+
+        labels = future.dropna(subset=[CLEAR, SETTLE])
+        # The feature builder aligns historical lags by gate even when evaluated in a batch.
+        inputs = future.drop(columns=outcome_cols, errors="ignore")
+        pred_da, pred_sp, _ = predict_components(model, inputs, history_context=full)
+        # Without a trailing spread adjustment, this book can use the same batch evaluation.
+        baseline_brief = {"products": inputs.index, "order_constraints": caps_1mw,
+                          "outlook": inputs.rename_axis("delivery_utc").reset_index().to_dict("records")}
+        baseline = plan_orders(model, baseline_brief, commodities, history_context=full, revisions=revisions,
+                               beta_eff=0.0, margin=4.5, market_weight=0.0)
+        scored = future.index.isin(labels.index)
+        sp_actual = labels[SETTLE] - labels[CLEAR]
+        print(f"\n{name}, {start} to 2025-01-01 exclusive | train={len(train)} scored={len(labels)} | "
+              f"DA_MAE={np.abs(labels[CLEAR] - pred_da[scored]).mean():.2f} "
+              f"corr(sp)={np.corrcoef(pred_sp[scored], sp_actual)[0, 1]:+.3f}")
+        filled_1mw = _replay_fills(single.values(), labels[CLEAR], shifts)
+        filled_60mw = _replay_fills(ladder, labels[CLEAR], shifts)
+        filled_baseline = _replay_fills(baseline, labels[CLEAR], shifts)
+        for book, fills in [
+            ("default 1 MW", filled_1mw),
+            ("baseline 1 MW", filled_baseline),
+            ("default 20 MW", tuple(filled * 20 for filled in filled_1mw)),
+            ("default 60 MW ladder", filled_60mw),
+        ]:
+            cash, stress5, stress15 = [
+                filled * sp_actual - shift * filled.abs() for filled, shift in zip(fills, shifts)
+            ]
+            filled = fills[0]
+            daily = cash.resample("D").sum()
             months = daily.resample("MS").sum()
-            hit = ((filled * sp_actual)[filled != 0] > 0).mean() * 100 if (filled != 0).any() else 0.0
-            print(f"  {name:12} {daily.sum():11.0f} EUR  {filled.abs().sum():7.0f} MWh  "
+            hit = cash.loc[filled != 0].gt(0).mean() * 100 if (filled != 0).any() else 0.0
+            print(f"  {book:20} {cash.sum():11.0f} EUR  {filled.abs().sum():7.0f} MWh  "
                   f"hit {hit:4.1f}%  worst {daily.min():8.0f}  pos_d {(daily > 0).sum()}/{len(daily)}  "
-                  f"pos_m {(months > 0).sum()}/{len(months)}  stressed {stressed_pnl:10.0f}")
+                  f"pos_m {(months > 0).sum()}/{len(months)}  "
+                  f"stress 5 {stress5.sum():10.0f} EUR  stress 15 {stress15.sum():10.0f} EUR")
+            quarters = pd.DataFrame({"cash": cash, "stress5": stress5, "stress15": stress15}).resample("QE").sum()
+            print("    Quarterly EUR (cash, stress 5, stress 15)  " + "  ".join(
+                f"Q{quarter.quarter} {row.cash:,.0f}, {row.stress5:,.0f}, {row.stress15:,.0f}"
+                for quarter, row in quarters.iterrows()
+            ))
 
 
 def _fetch_live_commodities(client, base_commodities: pd.DataFrame) -> pd.DataFrame:
@@ -634,7 +703,7 @@ def _fetch_live_commodities(client, base_commodities: pd.DataFrame) -> pd.DataFr
         if not rows:
             continue
         series = pd.Series(
-            {pd.Timestamp(row["delivery_date"], tz="UTC").normalize(): float(row["price"]) for row in rows}
+            {pd.to_datetime(row["delivery_date"], utc=True).normalize(): float(row["price"]) for row in rows}
         )
         merged = merged.reindex(merged.index.union(series.index).sort_values())
         merged.loc[series.index, name] = series
@@ -659,8 +728,14 @@ def main():
         if not current or current["state"] != "open" or str(status["game"]["id"]) != str(summary.game_id):
             raise SystemExit("No open round for this archive")
         brief = client.get_round_brief(current["id"])
-        commodities = _fetch_live_commodities(client, commodities)
+        from sfhackathon.live import _gate_context
+
         d = brief["delivery_day"]
+        context = history.tail(21 * 24)
+        recent = client.get_round_data(delivery_from=d - pd.Timedelta(days=2),
+                                       delivery_to=d)
+        context = _gate_context(recent, brief, str(summary.game_id), str(current["id"]), context)
+        commodities = _fetch_live_commodities(client, commodities)
         try:
             fcast = client.get_forecasts(delivery_from=d, delivery_to=d + pd.Timedelta(days=1))
             live_rev = compute_revisions_from_rows(fcast.get("rows") or [])
@@ -674,7 +749,7 @@ def main():
         revisions,
     )
     model = fit_settlement(train)
-    orders = plan_orders(model, brief, commodities, history_context=train, revisions=live_rev)
+    orders = plan_orders(model, brief, commodities, history_context=context, revisions=live_rev)
     print(f"Preview V3, round {current['id']}, deadline {current['submission_deadline']}, "
           f"{len(orders)} orders, caps={brief['order_constraints']}")
     for order in orders:

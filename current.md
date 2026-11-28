@@ -1,23 +1,20 @@
 # Current trading strategy
 
-**V3 decomposed fair-value quoting: Ridge-anchored `P_DA` + stationary physical `Spread` ensemble, sized to the round brief's full MW and row limits (1 row at 20 MW, 10-rung elastic ladder at 60/180 MW).** For each hourly product, predict day-ahead clearing price $\hat{P}_{DA}$ and settlement spread $\hat{S} = E[P_{\text{settle}} - P_{DA}]$ separately, form fair settlement $\hat{F} = \hat{P}_{DA} + \hat{S}$, and quote two-sided limits starting at $\hat{F} \pm €4.5/\text{MWh}$. The uniform auction price selects side and filled rungs automatically. Apply exact price bounds, integer-kW volume caps and row limits from the active round brief. [Competition rules](task/README.md)
+The development candidate quotes a day-ahead auction using a separate forecast for the clearing price and the settlement spread. The trading Mac runs the release selected by its launch agent. Inspect the release path below to identify the strategy submitting orders.
 
-## Why V3 replaces V1/V2
+## How the candidate bids
 
-- **Exact DA auction structure (`R² = 0.99999`)**: Historical `day_ahead_curves` reveal time-invariant provider weights (`DA_wind = 0.665·f1 + 0.212·f2 + 0.053·f3 + 0.070·f4`, `DA_solar = 0.368·f1 + 0.070·f2 + 0.374·f3 + 0.188·f4`, `DA_load ≈ 25% each`) while `wind_f1` has +672 MW downward bias and `load_f4` lags morning/evening ramps.
-- **No fuel-drift or live-overweighting trap**: V2 predicted `P_settle` directly with a 3× live weight on Jan 1–24 (+€30/MWh spreads), causing it to buy 24/24 hours into the sudden Jan 25–28 negative flip (-€41, -€21, -€40, -€54/MWh). V3 separates:
-  1. **`P_DA` model (`Ridge + HGB residual`, equal weights)**: uses exact DA-weighted forecasts, thermal margin/utilization, prompt **gas, coal, CO2** prices, clean thermal marginal-cost proxies (`gas_mc`, `coal_mc`), and D-1 DA anchors. Linear Ridge base extrapolates cleanly across fuel regimes (`DA_MAE ≈ €5.0/MWh` live).
-  2. **`Spread` ensemble (`50% Ridge + 50% HGB`, equal weights, NO raw fuel levels)**: uses stationary physical imbalance drivers — DA provider weight mismatches, intra-day ramps (capturing real-time thermal ramp derating), forecast revisions (`1h − 9h` and `1h − 17h` from `/api/game/forecasts`), strictly pre-gate D-1 morning realised spreads & fundamental errors (`D-1 00:00–11:00 UTC` from `/api/game/data`) plus rolling 3d/7d lags, and diurnal/seasonal cycles.
-- **Evidence across regimes (1 MW normalized → ×20 at Phase-2 cap)**:
-  - Live Jan 1–24 (positive regime): **+€5,608** (+€112k at 20 MW), 61.0% hit rate.
-  - Live Jan 25–28 (negative crash where V2 lost -€30k): **+€503 profit** (+€10k at 20 MW), 60.0% hit rate, net short.
-  - 2024 full year OOS (trained strictly on 2023): **+€55k–€70k/yr** with positive stressed P&L across all four quarters.
-  - Live curve self-impact at 20 MW is only €0.10/MWh mean (median €0.00); 60/180 MW phases use a 10-rung ladder from `±€4.5` to `±€35/MWh`. [Model and order construction](src/strategy.py)
+1. Fit the V3 clearing-price model on gate forecasts, gas, coal, CO₂ and prior auction prices. Fit the V3 spread model on physical forecasts, revisions, and released market and fundamental errors. The clearing model adds a gradient-boosted residual to a Ridge regression. The spread model averages Ridge and gradient-boosted predictions with equal weights.
+2. For each hour, use 75% of its model spread and 25% of the mean spread across the 24 hourly products that **ended by the noon UTC gate**. If any of the 24 spreads is unavailable, use the model spread alone. The live runner requests D−2 and D−1 data before planning, validates the game and cutoff, and falls back to its cached context when the optional read misses the deadline. Current-day auction outcomes never enter the quotes.
+3. Let C be forecast clearing and S the blended spread. Quote a buy at **C + (S − m)/(1 − β)** and a sell at **C + (S + m)/(1 − β)**. The candidate uses β = 0.50 and starts at m = €4/MWh. A €1 auction surprise is assumed to move expected settlement by €0.50. The first limits sit €8/MWh either side of C + 2S. At the later 10-row caps, split the side volume across expected-edge margins from €4 to €35. The corresponding limit offsets are €8 to €70/MWh. The planner uses the round's per-side caps by default. The cap limits orders, and actual fills determine exposure. [Strategy](src/strategy.py) · [Auction rules](task/README.md)
 
-## Running the live trader
+## Evidence and limits
 
-- Preview the current book with `uv run --locked python -m sfhackathon.strategy preview`.
-- Replay the historical archive with `uv run --locked python -m sfhackathon.strategy replay`.
-- The trading Mac runs one writer from a detached Git release with its own locked Python environment (`dev.sfhackathon.live`). Between rounds, it syncs `/api/game/data` (market + realised fundamentals) and `/api/game/commodity-curves` into WAL SQLite (`ledger.sqlite3`) and refits asynchronously off the hot path; on the hot path it fetches `brief`, `orders`, and `forecasts` concurrently with deadline-aware retries. [Live loop](src/live.py) · [Order operations](task/order-operations.md)
-- Read official cumulative P&L and the latest accepted round with `uv run --locked python -m sfhackathon.results`. Add `--round-id UUID` for an earlier round.
-- Read events with `tail -f ~/.local/state/sfhackathon/live/writer.log`. Promote a reviewed commit with `python3 src/deploy_live.py COMMIT_SHA`.
+In a 1 MW replay with coefficients fitted at the opening 2024 gate, the old V3 rule earned €74,945. Changing the limits alone earned €80,560. Combining the limits with the trailing spread earned €95,656. Under €15/MWh adverse entry with fills recalculated, those figures were +€3,132, −€4,596, and +€7,029 respectively. The archive contains zero teams. The provider weights were inferred using both archive years. These are retrospective policy comparisons, and live settlement can move when teams trade. [Research and live observations](research/application/simulator-strategy.md#conditional-limits-and-released-spreads)
+
+## Running the trader
+
+- Replay the verified archive with `uv run --locked python -m sfhackathon.strategy replay`. Use `uv run --locked python -m sfhackathon.strategy preview` for a read-only example book. The preview fits on the archive; the writer also fits on released live rows. [Live runner](src/live.py)
+- Read released P&L with `uv run --locked python -m sfhackathon.results`. Add `--round-id UUID` to distinguish partial and complete results for one book.
+- Inspect the active release with `/usr/libexec/PlistBuddy -c 'Print :WorkingDirectory' ~/.local/state/sfhackathon/live/dev.sfhackathon.live.plist`. Inspect acceptances with `tail -f ~/.local/state/sfhackathon/live/writer.log`.
+- Develop in the normal checkout. Explicitly promote a reviewed release with `python3 src/deploy_live.py COMMIT_SHA` on the trading Mac. An earlier SHA rolls back. The isolated release uses the same single-writer lock and journal. [Submission and recovery](task/order-operations.md)
