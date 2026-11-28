@@ -1,6 +1,7 @@
 """Run the V3 live trader with durable order logging, live market/fundamental ingestion and async refitting."""
 
 from concurrent.futures import ThreadPoolExecutor, wait
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 import fcntl
 import json
@@ -32,6 +33,7 @@ from sfhackathon.strategy import (
 )
 
 STATE = Path.home() / ".local" / "state" / "sfhackathon" / "live"
+TRIAL_WIRE_VERSION = 1
 ENTRY_MARGIN = 1.5  # Seconds required to begin preparing a round.
 SUBMIT_MARGIN = 0.7  # Seconds required to send a prepared PUT.
 POLL_IDLE = 0.5  # Fast polling between rounds for 60s -> 30s -> 20s cadence.
@@ -52,6 +54,9 @@ def _open_db(path: Path) -> sqlite3.Connection:
         round_id TEXT PRIMARY KEY, state TEXT NOT NULL, payload TEXT, evidence TEXT)""")
     db.execute("""CREATE TABLE IF NOT EXISTS results (
         round_id TEXT PRIMARY KEY, history_revision INTEGER, complete INTEGER, retry_at REAL, data TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS trial_rounds (
+        trial_id TEXT NOT NULL, round_id TEXT NOT NULL, PRIMARY KEY (trial_id, round_id))""")
+
     db.execute("""CREATE TABLE IF NOT EXISTS live_market (
         delivery_utc TEXT PRIMARY KEY, delivery_day TEXT NOT NULL,
         day_ahead REAL, settlement REAL, realised_available INTEGER NOT NULL,
@@ -225,7 +230,7 @@ class LiveMarketStore:
         self._live_frame = self._load_live_from_db()
         self._context_frame = self._build_context(self._live_frame)
         self._active_model = self._fit_combined()
-        self._fitted_live_count = len(self._live_frame)
+        self._fitted_live_count = int(self._live_frame[SETTLE].count()) if not self._live_frame.empty else 0
         self._refit_running = False
         self._last_comm_day: date | None = None
         self._backfilled = False
@@ -295,10 +300,10 @@ class LiveMarketStore:
         )
 
     def _build_context(self, live_frame: pd.DataFrame) -> pd.DataFrame:
-        """Keep the latest 21 days of archive + live rows for instant O(1) lag-feature lookups."""
-        tail_hist = self._history.tail(21 * 24)
+        """Keep the latest 45 days of archive + live rows for instant O(1) lag-feature lookups."""
+        tail_hist = self._history.tail(45 * 24)
         if live_frame is not None and not live_frame.empty:
-            ctx = pd.concat([tail_hist, live_frame.tail(21 * 24)], axis=0, sort=False)
+            ctx = pd.concat([tail_hist, live_frame.tail(45 * 24)], axis=0, sort=False)
             return ctx[~ctx.index.duplicated(keep="last")].sort_index()
         return tail_hist
 
@@ -354,7 +359,7 @@ class LiveMarketStore:
             comm_copy = self._commodities.copy()
             rev_copy = self._live_revisions.copy()
             completed_count = int(live_copy[SETTLE].notna().sum()) if not live_copy.empty else 0
-            if completed_count < self._fitted_live_count + 24:
+            if completed_count < self._fitted_live_count + 72:
                 return
             self._refit_running = True
 
@@ -529,10 +534,71 @@ def _gate_context(payload: dict, brief: dict, game_id: str, round_id: str, cache
     return pd.concat([cached.loc[~cached.index.isin(fresh.index)], fresh], sort=False).sort_index()
 
 
+@dataclass(frozen=True)
+class Trial:
+    """A time- and round-limited release trading at most one MW per product and side."""
+
+    key: str
+    max_rounds: int
+    expires_at: int
+
+    @classmethod
+    def from_environment(cls):
+        """Require all watchdog bounds together, or return None for regular trading."""
+        names = ("SF_HACKATHON_TRIAL_ID", "SF_HACKATHON_TRIAL_MAX_ROUNDS", "SF_HACKATHON_TRIAL_EXPIRES_AT")
+        if not any(name in os.environ for name in names):
+            return None
+        trial = cls(str(UUID(os.environ[names[0]])), int(os.environ[names[1]]), int(os.environ[names[2]]))
+        if trial.max_rounds < 1 or trial.expires_at <= 0:
+            raise ValueError("Invalid trial bounds")
+        return trial
+
+    def permits(self, db, round_id, pending):
+        """Allow only owned retries or a free slot for a new book before expiry."""
+        if time.time() >= self.expires_at or (STATE / "trials" / self.key / "stop").exists():
+            return False
+        if pending:
+            return db.execute("SELECT 1 FROM trial_rounds WHERE trial_id=? AND round_id=?",
+                              (self.key, round_id)).fetchone() is not None
+        count, = db.execute("SELECT count(*) FROM trial_rounds WHERE trial_id=?", (self.key,)).fetchone()
+        return count < self.max_rounds
+
+    def check_previous_loss(self, db, client, current_round):
+        """Recheck released trial P&L before reserving another round; fail closed on missing results."""
+        prior = db.execute("SELECT round_id FROM trial_rounds WHERE trial_id=? AND round_id != ?",
+                           (self.key, current_round)).fetchall()
+        cash = 0.0
+        for (round_id,) in prior:
+            result = client.get_team_results(round_id)
+            if result.get("voided_by"):
+                continue
+            score = result.get("score") or {}
+            if score.get("released_pnl_eur") is None:
+                return False
+            cash += float(score["released_pnl_eur"])
+        threshold = float(os.environ.get("SF_HACKATHON_TRIAL_LOSS_EUR", "250"))
+        if not 0 < threshold < float("inf") or not cash > -threshold:
+            (STATE / "trials" / self.key / "stop").write_text(f"Released trial P&L {cash:.2f} EUR")
+            return False
+        return True
+
+    def brief(self, brief):
+        """Intersect both economic caps with the trial's one-MW hourly limit."""
+        caps = brief["order_constraints"].copy()
+        for side in ("buy", "sell"):
+            key = f"max_{side}_mw_per_product"
+            caps[key] = min(float(caps[key]), 1.0)
+        return {**brief, "order_constraints": caps}
+
+
 def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_day: date | None,
-         store: LiveMarketStore, deadline_mono: float, executor: ThreadPoolExecutor) -> None:
+         store: LiveMarketStore, deadline_mono: float, executor: ThreadPoolExecutor, trial: Trial | None = None) -> None:
     """Prepare at most one complete book for this round and retry only its persisted request."""
     row = db.execute("SELECT state, payload FROM rounds WHERE round_id=?", (round_id,)).fetchone()
+    if trial:
+        if not trial.permits(db, round_id, pending=bool(row)):
+            return
+        deadline_mono = min(deadline_mono, time.monotonic() + trial.expires_at - time.time())
     if row:
         if row[0] != "pending":
             return
@@ -572,6 +638,10 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             log(f"Round {round_id} already has a team book at revision {book['revision']}")
             return
 
+        if trial:
+            if not trial.check_previous_loss(db, client, round_id):
+                return
+            brief = trial.brief(brief)
         model, commodities, cached_context = store.snapshot()
         context = cached_context
         if fut_market in done:
@@ -595,6 +665,10 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             log(f"Round {round_id} has no eligible orders")
             return
         request = SubmissionRequest(book["revision"], tuple(orders))
+        if trial:
+            if not trial.permits(db, round_id, pending=False):
+                return
+            db.execute("INSERT INTO trial_rounds VALUES (?, ?)", (trial.key, round_id))
         record(db, round_id, "pending", payload=request.to_json())
         if live_rev is not None and not live_rev.empty:
             try:
@@ -606,8 +680,12 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         log(f"Round {round_id} missed submit margin ({deadline_mono - time.monotonic():.2f}s left)")
         return
     try:
+        def send():
+            if trial and not trial.permits(db, round_id, pending=True):
+                return None
+            return client.submit_orders(round_id, request)
         receipt = _call_with_deadline(
-            lambda: client.submit_orders(round_id, request),
+            send,
             deadline_mono,
             retry_not_ready=False,
         )
@@ -626,6 +704,8 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             log(f"Round {round_id} rejected (422): {error}")
             return
         raise
+    if receipt is None:
+        return
     record(db, round_id, "accepted", evidence=receipt)
     total_buy = sum(o.volume_mw for o in request.orders if o.side == "buy")
     total_sell = sum(o.volume_mw for o in request.orders if o.side == "sell")
@@ -635,6 +715,7 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
 
 def run(client, db: sqlite3.Connection) -> None:
     """Trade each open round until the game ends or the process receives a stop signal."""
+    trial = Trial.from_environment()
     team = client.get_team()
     if team["name"] != "2Good2BeTrue" or team["read_only"]:
         raise SystemExit("The pilot requires the write-enabled 2Good2BeTrue key.")
@@ -648,7 +729,7 @@ def run(client, db: sqlite3.Connection) -> None:
     commodities = load_commodities(summary.destination)
     revisions = load_revisions(summary.destination)
     store = LiveMarketStore(db, history, commodities, revisions)
-    log(f"Loaded V3 ({len(history)} archive + {store._fitted_live_count} live hrs, {len(revisions)} rev hrs) for game {game_id}")
+    log(f"Loaded V4 ({len(history)} archive + {store._fitted_live_count} live hrs, {len(revisions)} rev hrs) for game {game_id}")
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         while True:
@@ -656,13 +737,15 @@ def run(client, db: sqlite3.Connection) -> None:
             try:
                 started = time.monotonic()
                 status = client.get_game_status()
+                if trial:
+                    (STATE / "trials" / trial.key / "heartbeat").touch()
                 game, current = status["game"], status.get("current_round")
                 round_id = str(current["id"]) if current else ""
                 delivery_day = current.get("delivery_day") if current else None
                 deadline_mono = round_deadline_mono(status, started)
 
                 if eligible(status, game_id, round_id, deadline_mono, ENTRY_MARGIN):
-                    play(client, db, game_id, round_id, delivery_day, store, deadline_mono, executor)
+                    play(client, db, game_id, round_id, delivery_day, store, deadline_mono, executor, trial)
 
                 open_id = round_id if current and current["state"] == "open" and game and str(game["id"]) == game_id else ""
                 previous = db.execute("SELECT round_id, payload FROM rounds WHERE state='pending' AND round_id != ?",
