@@ -27,6 +27,8 @@
     "probe_cohort.py": "2b350721138ab5df78acec6128b97538604004d74a846b4c79288a1260df4626",
     "score.py": "e492cc553bf29d297169facdd0e0c566c58254bb3f6da1e57b88d0e64186c263",
     "switch.py": "53a96740edd7756f5a33e51c5b1c07bfa7a8c68bffd5dca8deb7f36b342efb6f",
+    "transmission.py": "015940b4f3af5a5998a6a24be309ab5fe11ae1d6ea2b5f75c28a9c777f919657",
+    "transmission_grade.py": "0d52fafd7bee8e3d3163c90c5cb29e61157237cc021ff4167ed7108aed49d2d7",
     "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c"
   },
   "private_artifact_sha256": {

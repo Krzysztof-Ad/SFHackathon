@@ -61,3 +61,18 @@ Set `SFH_THERMAL_MONTHS=/private/tmp/sfh-thermal-monthly` for the active observe
 At 60 or 180 MW with ten rows, the primary observer emits gate forecasts into `$SFH_THERMAL_DATA/multirow/centers-YYYY-MM-DD.parquet` with columns `da`, `sp2`, `sp2physical`, `center` and `util` on the UTC delivery index. The accompanying JSON receipt includes the round, game, gate, before/after server times, deadline, price and model hashes and the brief's original `order_constraints`. Receipts have `kind=price_centers`. Other researchers can price their own ladders from these observations and the brief limits.
 
 [Why V3 missed individual settlements and how a gate-known switch performed](failures.md)
+
+## Floor and sunset price response
+
+The March-frozen physical model estimates four future errors and prices them with one linear response. A follow-up trained a distinct intercept and four slope adjustments under each of two gate-visible conditions. The floor indicator uses forecast residual demand divided by announced thermal capacity ≤0.185. The sunset indicator uses 15–18 UTC inclusive when within-day forecast residual demand exceeds the previous hour. The response fit used the same 19,687 rows and realized component-error labels as the original. The alternative retains the original four gate forecasts, spread blend, corrected DA, quote shape and 20 MW sizes. Its June quotes were reconstructed after the outcomes from genuine predeadline snapshots. The original pure and blended spreads reproduced within €0.00000001/MWh before the alternative response was applied.
+
+| Curve replay at 20 MW | Conditional response | Original physical | Pinned V3 | Conditional minus original, first / second half | Worst day conditional / original | Edge excluding best paired day |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 12 Apr–10 May, 29 days | €64,334 | €66,044 | €17,991 | −€448 / −€1,262 | −€14,754 / −€14,754 | −€2,275 |
+| 2–26 Jun, 25 days | €114,443 | €118,044 | €31,106 | +€987 / −€4,588 | −€17,918 / −€18,706 | −€4,593 |
+
+After charging €5 per filled MWh the alternative lost €1,507 and €3,396 versus the original. The trial suggests little economically valuable change in how physical errors affected prices. Feeding the model the four **realized** component errors as a post-settlement diagnostic gives spread R² of 0.910 and 0.907 with the original law and 0.911 and 0.907 with the conditional law. With the four actual gate forecasts, original physical-only R² fell to −0.055 and 0.010. Its RMSE rose from €15.22 to €52.00 and from €16.28 to €53.01/MWh in these respective windows. These diagnostic realized errors never enter a priced book.
+
+The realized DA floor also broke in live 2025. Among 4,248 released hours from 1 January through 26 June, three cleared below €8.50/MWh. On 8 June, 11 and 13 UTC cleared at €8.488/MWh and noon at −€1/MWh. This experiment keeps the original legal price limits.
+
+With the same environment and private inputs as above, run `transmission.py --end 2025-06-26`, point `SFH_THERMAL_DATA` at its `transmission/` output and run `score.py --curves-dir /private/tmp/sfh-thermal-gate`. Restore the original data path and run `transmission_grade.py` for the paired diagnostics. The fitted response is `transmission/response.json`, SHA256 `a894c6b4bfe54ab204102515b86d799219ec7cdcf560e8ba9063c2944a3343bc`. [Response specification](transmission.py) · [Paired comparison](transmission_grade.py)
