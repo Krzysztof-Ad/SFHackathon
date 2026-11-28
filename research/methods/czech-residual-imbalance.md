@@ -1,0 +1,32 @@
+# What could the unclosed part of a trade settle for?
+
+**The final 30-to-5-minute window left 540.88 MWh open across 33 dates.** Giving those remaining purchases and sales the quarter’s published Czech imbalance settlement price cut hypothetical net cash from €6,925 to €3,003. Starting at 90 minutes and carrying the remaining order to five minutes left 21.92 MWh exposed and earned €3,428 under the same settlement assumption. All 764 day-ahead orders, intraday allocations and charges match the daily-pairs basket in [[czech-trade-windows]]. [Residual replay](replay_residual_imbalance.py)
+
+| Native quarter-hour exit window | Surplus MWh | Shortage MWh¹ | Net with residual at intraday index | Net with residual at V0 imbalance | Difference | Positive days / 33 | Worst V0 day |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Whole trading life | 0.00 | 1.24 | €1,128 | €1,199 | +€71 | 20 | −€93 |
+| 90 to 30 minutes before delivery | 14.60 | 13.76 | €4,091 | €3,179 | −€913 | 20 | −€567 |
+| 30 to 5 minutes before delivery | 264.09 | 276.79 | €6,925 | €3,003 | −€3,921 | 20 | −€471 |
+| 90 to 5 minutes continuously | 11.98 | 9.94 | €4,035 | €3,428 | −€607 | 21 | −€469 |
+
+¹ Shortage is shown as an absolute quantity and enters settlement with a negative sign. Opposite residuals in different quarters face different prices. Differences use unrounded cash. At the intermediate and final windows the observed shortfalls versus the index amount to €32.18 and €7.25 per residual MWh respectively. Applying one adverse amount to every residual misses both timing and direction. These are three fixed dates a month, and the tape still cannot establish whether either side could have transacted at the reported prices. [Trade-window assumptions](czech-trade-windows.md)
+
+## Who settles the residual
+
+OTE settles the balance responsible party’s (BRP’s) net position separately in each quarter. A participant can carry this responsibility or transfer it to another BRP. Holding metered withdrawals, injections and other nominations fixed, an unclosed auction purchase leaves a surplus and an unclosed auction sale leaves a shortage. EU balancing rules define a surplus as positive and a shortage as negative. At a positive price the surplus earns cash and a shortage costs cash. A negative price reverses those cash flows. OTE unified the imbalance and counter-imbalance prices on 1 July 2024. Both reported price columns agreed in all 3,168 sampled quarters. [OTE report, pp. 15–16 and 27](https://www.ote-cr.cz/o-spolecnosti/rz-ote-2024-web_compressed.pdf) · [EU balancing regulation, Arts. 54–55](https://eur-lex.europa.eu/eli/reg/2017/2195/2022-06-19/eng) · [OTE single-price transition, §3.2](https://www.ote-cr.cz/documentation/electricity-documentation/20240618_eng_webinar-ote-18-6-2024.pdf)
+
+At a given single price, signed residual MWh times the quarter’s price gives the incremental cash, even for a portfolio with other positions, if metered volumes and the price stay fixed. Physical dispatch, price impact, contractual fees for transferred balance responsibility, collateral and tax can change what the participant receives. OTE’s V0 daily evaluation supports an advance settlement. Later monthly and final evaluations can revise it. Here the daily CNB CZK per EUR fixing converts the published CZK price for comparison to euro auction and trade prices. The last effective fixing carries through weekends and holidays. OTE’s published electricity settlement schedule identifies the imbalance invoice and corrective amounts in CZK. The euro conversion here is a reporting choice. [OTE settlement schedule, p. 4](https://www.ote-cr.cz/en/risk-management-en/electricity/files/ote-financial-settlement-electricity.pdf) · [OTE financial settlement](https://www.ote-cr.cz/en/risk-management-en/electricity/financial-settlement) · [CNB exchange-rate convention](https://www.cnb.cz/en/financial-markets/foreign-exchange-market/central-bank-exchange-rate-fixing/central-bank-exchange-rate-fixing/)
+
+## A partially closed sale
+
+On 7 January 2026 the basket sold 1 MWh for the 05:45–06:00 delivery quarter at €107.03. The final window allocated a purchase of 0.1325 MWh costing €9.4625. The remaining position was **−0.8675 MWh**. OTE reported 1,509.62 CZK/MWh, or €62.17545/MWh at 24.280 CZK per euro. That shortage cost another €53.94, giving €107.03 − €9.4625 − €53.94 − €2 = **€41.63**. Pricing the identical residual at the €112.91/MWh continuous index gave −€2.38. This individual sale benefited from the realized settlement price even though the final-window basket as a whole earned less. [OTE daily settlement workbook](https://www.ote-cr.cz/pubweb/attachments/05_09_12/2026/month01/day07/Imbalances_07_01_2026_V0_EN.xlsx) · [OTE trade prints](https://www.ote-cr.cz/pubweb/attachments/27/2026/month01/day07/IM_STANDARD_TRADE_07_01_2026_EN.xlsx) · [CNB 2026 fixings](https://www.cnb.cz/en/financial_markets/foreign_exchange_market/exchange_rate_fixing/year.txt?year=2026)
+
+## Reproduce
+
+Before scoring, fix the original daily matched-pairs basket, 7th/14th/21st of January–November 2026, four trade windows, chronological allocation of up to 10% of each eligible native print and €2 cost per originally opened MWh. Assume an otherwise balanced BRP with unchanged physical volumes. Substitute the published quarter-specific price only for the unclosed energy. Use the local delivery day's CNB fixing and require matching imbalance and counter-imbalance fields for every quarter. The index comparison uses the same fills. Prices, rates and print outcomes enter only the cash calculation after the positions are fixed. [Companion replay](replay_residual_imbalance.py) · [OTE V0 daily tables](https://www.ote-cr.cz/en/statistics/electricity-imbalances?date=2026-01-07&version=0)
+
+Use the two market workbooks and tape directory from [[czech-trade-windows]]. Save the linked CNB annual text as `cnb-2026.txt`. The last argument switch fetches the 33 daily OTE imbalance workbooks into the specified directory. The 3,168 pairs of daily prices in columns J/K also matched columns K/L of the annual V0 “Imbalances” sheet exactly. Inputs accessed on 28 November 2026. [OTE annual imbalance archive](https://www.ote-cr.cz/pubweb/attachments/62_162/2026/Annual_report_2026_V0_imbalances.zip)
+
+```sh
+python3 research/methods/replay_residual_imbalance.py Annual_report_2025_V0_markets_RRD.xlsx Annual_report_2026_V0_markets_RRD.xlsx tape-directory imbalance-directory cnb-2026.txt --download
+```
