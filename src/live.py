@@ -1,6 +1,6 @@
 """Run the V3 live trader with durable order logging, live market/fundamental ingestion and async refitting."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta, timezone
 import fcntl
 import json
@@ -157,6 +157,54 @@ def eligible(status: dict, game_id: str, round_id: str, deadline_mono: float | N
     return (deadline_mono - time.monotonic()) > margin
 
 
+def _round_market_rows(payload: dict, gate: datetime | None = None):
+    """Join hourly market, outlook and actuals, with optional simulated gate clipping."""
+    def by_start(rows):
+        result = {}
+        for row in rows:
+            stamp = row.get("delivery_start") or row.get("delivery_utc")
+            if isinstance(stamp, datetime):
+                stamp = stamp.astimezone(timezone.utc).isoformat()
+            if stamp is not None:
+                result[stamp] = row
+        return result
+
+    outlooks = by_start(payload.get("outlook", []))
+    fundamentals = by_start(payload.get("realised_fundamentals", []))
+    for key, market in by_start(payload.get("market", [])).items():
+        outlook = outlooks.get(key)
+        if not outlook:
+            continue
+        if gate is not None:
+            start = datetime.fromisoformat(key)
+            if not gate - timedelta(hours=36) <= start < gate + timedelta(hours=12):
+                continue
+        released = bool(market.get("realised_available"))
+        if gate is not None and market["delivery_end"] > gate:
+            released = False
+        fund = fundamentals.get(key, {})
+        if not released or not fund.get("realised_available"):
+            fund = {}
+        yield (key, market.get("day_ahead_price_eur_mwh"), market.get("settlement_price_eur_mwh"),
+               released, {k: v for k, v in outlook.items() if k not in {"delivery_start", "delivery_end"}},
+               fund.get("demand_mw"), fund.get("wind_mw"), fund.get("solar_mw"), fund.get("thermal_available_mw"))
+
+
+def _market_frame(rows) -> pd.DataFrame:
+    """Convert normalized hourly rows into the model's delivery-indexed context."""
+    records = []
+    for stamp, da, settle, released, outlook, demand, wind, solar, thermal in rows:
+        records.append({
+            **outlook, "delivery_utc": stamp, CLEAR: da,
+            SETTLE: settle if released else None,
+            "demand_mw": demand if released else None,
+            "wind_mw": wind if released else None,
+            "solar_mw": solar if released else None,
+            "thermal_available_mw": thermal if released else None,
+        })
+    return indexed(pd.DataFrame(records)) if records else pd.DataFrame()
+
+
 class LiveMarketStore:
     """Maintain live released hourly market/fundamentals, commodities, revisions and async refitting."""
 
@@ -241,22 +289,10 @@ class LiveMarketStore:
             WHERE voided_by IS NULL AND day_ahead IS NOT NULL
             ORDER BY delivery_utc
         """).fetchall()
-        if not rows:
-            return pd.DataFrame()
-        records = []
-        for ts, da, settle, rel, outlook_json, dem, wnd, sol, th in rows:
-            rec = json.loads(outlook_json)
-            rec["delivery_utc"] = ts
-            rec[CLEAR] = float(da)
-            rec[SETTLE] = float(settle) if (rel and settle is not None) else float("nan")
-            rec["demand_mw"] = float(dem) if (rel and dem is not None) else float("nan")
-            rec["wind_mw"] = float(wnd) if (rel and wnd is not None) else float("nan")
-            rec["solar_mw"] = float(sol) if (rel and sol is not None) else float("nan")
-            rec["thermal_available_mw"] = float(th) if (rel and th is not None) else float("nan")
-            records.append(rec)
-        df = pd.DataFrame(records)
-        df["delivery_utc"] = pd.to_datetime(df["delivery_utc"], utc=True)
-        return df.drop_duplicates(subset=["delivery_utc"], keep="last").set_index("delivery_utc").sort_index()
+        return _market_frame(
+            (ts, da, settle, rel, json.loads(outlook), dem, wnd, sol, th)
+            for ts, da, settle, rel, outlook, dem, wnd, sol, th in rows
+        )
 
     def _build_context(self, live_frame: pd.DataFrame) -> pd.DataFrame:
         """Keep the latest 21 days of archive + live rows for instant O(1) lag-feature lookups."""
@@ -285,33 +321,10 @@ class LiveMarketStore:
 
     def _upsert_round_data(self, payload: dict) -> int:
         days_voided = {str(d["delivery_day"]): d.get("voided_by") for d in payload.get("days", [])}
-        outlook_by_ts = {}
-        for row in payload.get("outlook", []):
-            ts = row.get("delivery_start") or row.get("delivery_utc")
-            if ts is not None:
-                key = ts.astimezone(timezone.utc).isoformat() if isinstance(ts, datetime) else str(ts)
-                outlook_by_ts[key] = {k: v for k, v in row.items() if k not in {"delivery_start", "delivery_end"}}
-        fund_by_ts = {}
-        for row in payload.get("realised_fundamentals", []):
-            ts = row.get("delivery_start")
-            if ts is not None:
-                key = ts.astimezone(timezone.utc).isoformat() if isinstance(ts, datetime) else str(ts)
-                fund_by_ts[key] = row
         inserted = 0
-        for row in payload.get("market", []):
-            ts = row.get("delivery_start")
-            if ts is None:
-                continue
-            key = ts.astimezone(timezone.utc).isoformat() if isinstance(ts, datetime) else str(ts)
+        for key, da, settle, rel, outlook, dem, wnd, sol, th in _round_market_rows(payload):
             day_str = key[:10]
-            outlook = outlook_by_ts.get(key)
-            if not outlook:
-                continue
-            da = row.get("day_ahead_price_eur_mwh")
-            settle = row.get("settlement_price_eur_mwh")
-            rel = 1 if row.get("realised_available") else 0
             voided = days_voided.get(day_str)
-            fund = fund_by_ts.get(key) or {}
             self._db.execute("""
                 INSERT INTO live_market(delivery_utc, delivery_day, day_ahead, settlement,
                                         realised_available, voided_by, outlook_json,
@@ -327,8 +340,7 @@ class LiveMarketStore:
                     thermal_available_mw=COALESCE(excluded.thermal_available_mw, live_market.thermal_available_mw)
             """, (key, day_str, da, settle, rel, str(voided) if voided else None,
                   json.dumps(outlook, default=str),
-                  fund.get("demand_mw"), fund.get("wind_mw"),
-                  fund.get("solar_mw"), fund.get("thermal_available_mw")))
+                  dem, wnd, sol, th))
             inserted += 1
         if inserted:
             self._db.commit()
@@ -501,6 +513,22 @@ def _soft_fetch_revisions(client, delivery_day: date | None) -> pd.DataFrame | N
         return None
 
 
+def _gate_context(payload: dict, brief: dict, game_id: str, round_id: str, cached: pd.DataFrame) -> pd.DataFrame:
+    """Overlay same-gate market data on cached lags without putting SQLite on the quote path."""
+    gate = brief["simulated_gate_at"]
+    if (not isinstance(gate, datetime) or gate.tzinfo is None
+            or str(payload.get("game_id")) != game_id or payload.get("as_of_simulated_at") != gate
+            or str(payload.get("as_of_round_id")) != round_id):
+        return cached
+    voided_days = {str(d["delivery_day"]) for d in payload.get("days", []) if d.get("voided_by")}
+    fresh = _market_frame(row for row in _round_market_rows(payload, gate) if row[0][:10] not in voided_days)
+    if voided_days:
+        cached = cached[~cached.index.strftime("%Y-%m-%d").isin(voided_days)]
+    if fresh.empty:
+        return cached
+    return pd.concat([cached.loc[~cached.index.isin(fresh.index)], fresh], sort=False).sort_index()
+
+
 def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_day: date | None,
          store: LiveMarketStore, deadline_mono: float, executor: ThreadPoolExecutor) -> None:
     """Prepare at most one complete book for this round and retry only its persisted request."""
@@ -512,22 +540,26 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         if not reconcile(db, client, round_id, request, closed=False):
             return
     else:
-        # Fetch brief, current book and (if time allows) forecast revisions concurrently (<=3 in flight).
+        # Fetch required book inputs and best-effort gate data within the four-request team limit.
         fut_brief = executor.submit(_call_with_deadline, lambda: client.get_round_brief(round_id), deadline_mono, retry_not_ready=True)
         fut_book = executor.submit(_call_with_deadline, lambda: client.get_orders(round_id), deadline_mono, retry_not_ready=False)
+        fut_market = (
+            executor.submit(client.get_round_data, delivery_from=delivery_day - timedelta(days=2), delivery_to=delivery_day)
+            if delivery_day is not None and (deadline_mono - time.monotonic()) > 3.0 else None
+        )
         fut_rev = (
             executor.submit(_soft_fetch_revisions, client, delivery_day)
             if (deadline_mono - time.monotonic()) > 6.0 else None
         )
         brief = fut_brief.result()
         book = fut_book.result()
+        optional = [future for future in (fut_market, fut_rev) if future is not None]
+        done, pending = wait(optional, timeout=max(0.0, min(2.0, deadline_mono - time.monotonic() - 3.0)))
+        for future in pending:
+            future.cancel()
         live_rev = None
-        if fut_rev is not None:
-            try:
-                wait_rev = max(0.2, min(2.0, deadline_mono - time.monotonic() - 3.0))
-                live_rev = fut_rev.result(timeout=wait_rev)
-            except Exception:
-                live_rev = None
+        if fut_rev in done:
+            live_rev = fut_rev.result()
 
         if str(brief.get("round_id", round_id)) != round_id or str(brief.get("game_id", game_id)) != game_id:
             raise ValueError("Brief identifier mismatch")
@@ -540,7 +572,15 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             log(f"Round {round_id} already has a team book at revision {book['revision']}")
             return
 
-        model, commodities, context = store.snapshot()
+        model, commodities, cached_context = store.snapshot()
+        context = cached_context
+        if fut_market in done:
+            try:
+                context = _gate_context(fut_market.result(), brief, game_id, round_id, context)
+            except (APIError, KeyError, TypeError, ValueError):
+                pass
+        if context is cached_context:
+            log(f"Round {round_id} uses cached market data at the gate")
         try:
             orders = validate_orders(
                 brief,
@@ -610,7 +650,7 @@ def run(client, db: sqlite3.Connection) -> None:
     store = LiveMarketStore(db, history, commodities, revisions)
     log(f"Loaded V3 ({len(history)} archive + {store._fitted_live_count} live hrs, {len(revisions)} rev hrs) for game {game_id}")
 
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    with ThreadPoolExecutor(max_workers=4) as executor:
         while True:
             delay = POLL_IDLE
             try:
