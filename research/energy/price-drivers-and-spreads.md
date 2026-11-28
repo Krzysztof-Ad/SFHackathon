@@ -10,7 +10,7 @@ Illustration with fixed demand and independent divisible offers: 50 MW offered a
 
 | Exposure | What makes the spread meaningful | What can prevent capture |
 |---|---|---|
-| Day-ahead to intraday, same quarter and zone | Buy 2 MWh DA at €60/MWh and sell 2 MWh ID at €74 for €28 gross cash if both fill. A worsening wind forecast can change the cost of buying back an earlier sale. | Later VWAP is unknown when bidding, available depth may be smaller, and unmatched volume creates an obligation. |
+| Day-ahead to intraday, same quarter and zone | A worsening wind forecast can change the cost of buying back an earlier sale. See [[czech-spread-example]] for a dated Czech example. | Later VWAP is unknown when bidding, available depth may be smaller, and unmatched volume creates an obligation. |
 | Midday to evening | A battery or shiftable load can move physical energy between delivery times. | Efficiency, power, duration and other commitments constrain the quantity. |
 | Czech versus neighbouring zone | A generator selling Czech spot while hedged on German futures retains the difference in zonal prices. | Network congestion and different zone definitions affect the hedge. |
 | Peak versus base | A retailer buying a flat hedge remains exposed if consumption concentrates in expensive hours. | Delivery calendars, holidays, daylight saving and stochastic volume alter the profile. |
@@ -24,4 +24,8 @@ EEX lists cash-settled EEX-PXE Czech Power Futures with a 1 MW delivery rate. Fo
 
 A solar farm generating 500 MWh and earning €55/MWh on its output has €27,500 physical revenue. Adding the same €7,200 hedge gives €34,700. Its generation-weighted capture price differs from the €70 index, and generation differs from the 720 MWh contract volume. A separate market or currency introduces additional basis or FX risk. The futures position also generates cash requirements through margining before physical revenues arrive.
 
-See [[czech-trading-day]], [[imbalance-and-flexibility]] and [[public-power-data]].
+## Who bears the shape risk in a long-term power purchase agreement?
+
+A power purchase agreement (PPA) specifies the buyer, price or index, duration and delivery profile. A physical agreement schedules electricity. A financial agreement can settle a price difference while the parties source or sell power separately. A fixed-price, pay-as-produced solar PPA fixes the price for each generated MWh. An industrial buyer still has to source evening consumption when the plant is offline. A fixed baseload commitment moves the mismatch onto the seller, who must source the missing evening MWh. A guarantee of origin can document the renewable attribute alongside the contract. It does not supply the missing evening electricity. [ACER's EU electricity market integration report, §1.2](https://www.acer.europa.eu/sites/default/files/documents/Publications/ACER-2025-Electricity-market-integration.pdf)
+
+See [[czech-trading-day]], [[gas-carbon-and-power]], [[imbalance-and-flexibility]] and [[public-power-data]].
