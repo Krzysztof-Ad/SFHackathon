@@ -13,7 +13,7 @@ import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
 from sfhackathon import connect
-from sfhackathon.strategy import CACHE, CLEAR, SETTLE, fit_settlement, indexed, plan_orders
+from sfhackathon.strategy import CACHE, CLEAR, SETTLE, fit_settlement, indexed, plan_orders, validate_orders
 
 STATE = Path.home() / ".local" / "state" / "sfhackathon" / "live"
 WRITE_MARGIN = 3.0
@@ -128,7 +128,8 @@ def play(client, db, game_id, round_id, history, models):
             models.clear()
             models[count] = fit_settlement(history.iloc[:count])
         try:
-            orders = plan_orders(models[count], brief)
+            # Enforce the round's limits at the write boundary even if a future planner omits its guard.
+            orders = validate_orders(brief, plan_orders(models[count], brief))
         except (KeyError, TypeError, ValueError) as error:
             record(db, round_id, "invalid_plan", evidence={"reason": str(error)})
             log(f"Skipped round {round_id}: invalid brief or order plan ({error})")
