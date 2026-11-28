@@ -88,7 +88,10 @@ def with_live(archive, commodities, ledger):
             SELECT delivery_utc, day_ahead, settlement, outlook_json, demand_mw, wind_mw, solar_mw, thermal_available_mw
             FROM live_market WHERE voided_by IS NULL AND day_ahead IS NOT NULL AND realised_available = 1
         """).fetchall()
-        quotes = pd.read_sql_query("SELECT delivery_date, commodity, price FROM live_commodities", db)
+        quotes = pd.read_sql_query("""
+            SELECT delivery_date, commodity, price FROM live_commodities
+            WHERE julianday(trade_date) <= julianday(delivery_date, '-12 hours')
+        """, db)
         revisions = db.execute("SELECT delivery_utc, rev_json FROM live_revisions").fetchall()
     if not markets:
         return archive
