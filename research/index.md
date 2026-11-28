@@ -2,6 +2,8 @@
 
 **Prague, 28–29 November 2026.** Second Foundation says teams of four will bid in a live auction and have their strategies evaluated against an intraday market. The public material leaves the interface, acceptance rule and exact intraday benchmark open. The closest financial analogue is a relative-value trade between the auction payment and the later value of the same delivery contract. The first thing to establish at the briefing is how one accepted bid earns or loses points. [Organizer announcement](https://www.linkedin.com/posts/secondfoundation_sf-quant-hackathon-2026-prague-november-activity-7509225518378946560-79xI)
 
+**For a decision backed by held-out tests, start with [the strategy scorecard](application/strategy-evidence.md).** It covers the frozen signals, independent dates, strong comparators, transaction costs and the difference between an index score and a position that has to be closed.
+
 ## Start here
 
 | Question | Read |
