@@ -28,6 +28,7 @@
     "score.py": "e492cc553bf29d297169facdd0e0c566c58254bb3f6da1e57b88d0e64186c263",
     "shortage.py": "f4ac85f510fa422b0cf8de900097ae6bff6eaf9e61e74acb13eaa07815d86513",
     "shortage_grade.py": "1afc238a3846773f527052b9af113931e5ec2c36f29083230f9b3956d353c635",
+    "shortage_physical.py": "64549a44afc59d4e3f84539781d57223380bd56f3fd64e84a6a0ee19e94a9b49",
     "switch.py": "53a96740edd7756f5a33e51c5b1c07bfa7a8c68bffd5dca8deb7f36b342efb6f",
     "transmission.py": "015940b4f3af5a5998a6a24be309ab5fe11ae1d6ea2b5f75c28a9c777f919657",
     "transmission_grade.py": "0d52fafd7bee8e3d3163c90c5cb29e61157237cc021ff4167ed7108aed49d2d7",
