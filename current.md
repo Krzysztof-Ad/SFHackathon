@@ -6,6 +6,8 @@ The three bounded physical trials have settled. Their six-hour allocations (1, 1
 
 On June 30 a three-hour daytime midpoint trial earned €21,128.07 against €22,894.97 for the same-size V3 counterfactual. Pinned V3 resumed after acceptance. [Live comparison](research/application/v3-thermal-switch.md#live-check-on-june-30)
 
+At midnight Prague time the same pinned V3 service reads the new limits from the brief. At 60 MW it builds ten 6 MW orders per hourly side at normally eligible prices, with fixed offsets of €4.50–€35/MWh around V3 fair value. [Midnight rehearsal and crowding study](research/application/midnight-60mw.md)
+
 ## Live deployment as of 20:38 UTC on 28 November
 
 The single writer restored V3 release `f0b3bba` at its 20 MW per-product, per-side cap. V4's 1 MW trial triggered its €250 cumulative released-loss guard on simulated March 10. Its partial mark was −€490.24 when the watchdog acted, and its completed day earned −€530.62. V4 earned +€500.81 across the preceding two trial days. These releases traded at different sizes. Compare identical hourly books at 1 MW to assess model quality. The outage and blended-limit challengers are paper strategies. [Results and comparisons](research/application/auction-challengers.md)
