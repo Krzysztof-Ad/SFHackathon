@@ -1,6 +1,7 @@
 """Run the V3 live trader with durable order logging, live market/fundamental ingestion and async refitting."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 import fcntl
 import json
@@ -14,6 +15,7 @@ from uuid import UUID
 import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
+from sfhackathon.trial_calibration import corrected_orders, paired_edge
 from sfhackathon import connect
 from sfhackathon.strategy import (
     CACHE,
@@ -32,6 +34,7 @@ from sfhackathon.strategy import (
 )
 
 STATE = Path.home() / ".local" / "state" / "sfhackathon" / "live"
+TRIAL_WIRE_VERSION = 1
 ENTRY_MARGIN = 1.5  # Seconds required to begin preparing a round.
 SUBMIT_MARGIN = 0.7  # Seconds required to send a prepared PUT.
 POLL_IDLE = 0.5  # Fast polling between rounds for 60s -> 30s -> 20s cadence.
@@ -57,6 +60,7 @@ def _open_db(path: Path) -> sqlite3.Connection:
         day_ahead REAL, settlement REAL, realised_available INTEGER NOT NULL,
         voided_by TEXT, outlook_json TEXT NOT NULL,
         demand_mw REAL, wind_mw REAL, solar_mw REAL, thermal_available_mw REAL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS trial_rounds (trial_id TEXT NOT NULL, round_id TEXT NOT NULL, PRIMARY KEY (trial_id, round_id))""")
     existing_cols = {row[1] for row in db.execute("PRAGMA table_info(live_market)").fetchall()}
     for col in ("demand_mw", "wind_mw", "solar_mw", "thermal_available_mw"):
         if col not in existing_cols:
@@ -501,10 +505,96 @@ def _soft_fetch_revisions(client, delivery_day: date | None) -> pd.DataFrame | N
         return None
 
 
+@dataclass(frozen=True)
+class Trial:
+    """A time- and round-limited release trading at most one MW per product and side."""
+
+    key: str
+    max_rounds: int
+    expires_at: int
+
+    @classmethod
+    def from_environment(cls):
+        """Require all watchdog bounds together, or return None for regular trading."""
+        names = ("SF_HACKATHON_TRIAL_ID", "SF_HACKATHON_TRIAL_MAX_ROUNDS", "SF_HACKATHON_TRIAL_EXPIRES_AT")
+        if not any(name in os.environ for name in names):
+            return None
+        trial = cls(str(UUID(os.environ[names[0]])), int(os.environ[names[1]]), int(os.environ[names[2]]))
+        if trial.max_rounds < 1 or trial.expires_at <= 0:
+            raise ValueError("Invalid trial bounds")
+        return trial
+
+    def permits(self, db, round_id, pending):
+        """Allow only owned retries or a free slot for a new book before expiry."""
+        if time.time() >= self.expires_at or (STATE / "trials" / self.key / "stop").exists():
+            return False
+        if pending:
+            return db.execute("SELECT 1 FROM trial_rounds WHERE trial_id=? AND round_id=?",
+                              (self.key, round_id)).fetchone() is not None
+        count, = db.execute("SELECT count(*) FROM trial_rounds WHERE trial_id=?", (self.key,)).fetchone()
+        return count < self.max_rounds
+
+    def check_previous_loss(self, db, client, current_round):
+        """Recheck released trial P&L before reserving another round; fail closed on missing results."""
+        # Historic scores come from the local results collector. Refresh only the newest
+        # previous receipt at the next gate, keeping market API work constant per decision.
+        previous = db.execute("""
+            SELECT t.round_id, r.evidence FROM trial_rounds t JOIN rounds r USING(round_id)
+            WHERE t.trial_id=? AND t.round_id != ? AND r.state='accepted'
+            ORDER BY t.rowid DESC LIMIT 1
+        """, (self.key, current_round)).fetchone()
+        if previous is None:
+            return True
+        prior_id, evidence = previous
+        cash, = db.execute("""
+            SELECT COALESCE(SUM(json_extract(s.data,'$.score.released_pnl_eur')),0.0)
+            FROM trial_rounds t JOIN rounds r USING(round_id) JOIN results s USING(round_id)
+            WHERE t.trial_id=? AND t.round_id NOT IN (?, ?) AND r.state='accepted'
+              AND json_extract(s.data,'$.voided_by') IS NULL
+              AND json_extract(s.data,'$.revision')=json_extract(r.evidence,'$.revision')
+        """, (self.key, current_round, prior_id)).fetchone()
+        result = client.get_team_results(prior_id)
+        if not result.get("voided_by"):
+            score = result.get("score") or {}
+            if score.get("released_pnl_eur") is None or result.get("revision") != json.loads(evidence)["revision"]:
+                return False
+            cash += float(score["released_pnl_eur"])
+        folder = STATE / "trials" / self.key
+        prior_results = db.execute("""SELECT t.round_id,s.data FROM trial_rounds t JOIN results s USING(round_id)
+              JOIN rounds r USING(round_id) WHERE t.trial_id=? AND t.round_id != ? AND r.state='accepted'
+              AND json_extract(s.data,'$.revision')=json_extract(r.evidence,'$.revision')""", (self.key, prior_id))
+        edge = 0.
+        scored = [(rid, json.loads(raw)) for rid, raw in prior_results]
+        scored.append((prior_id, result))
+        for rid, data in scored:
+            if not data.get("voided_by"):
+                edge += paired_edge(data, json.loads((folder / f"{rid}.json").read_text()))
+        if edge <= -150:
+            (folder / "stop").write_text(f"Candidate trails equal-size V3 by {-edge:.2f} EUR")
+            return False
+        threshold = float(os.environ.get("SF_HACKATHON_TRIAL_LOSS_EUR", "250"))
+        if not 0 < threshold < float("inf") or not cash > -threshold:
+            (STATE / "trials" / self.key / "stop").write_text(f"Released trial P&L {cash:.2f} EUR")
+            return False
+        return True
+
+    def brief(self, brief):
+        """Intersect both economic caps with the trial's one-MW hourly limit."""
+        caps = brief["order_constraints"].copy()
+        for side in ("buy", "sell"):
+            key = f"max_{side}_mw_per_product"
+            caps[key] = min(float(caps[key]), 1.0)
+        return {**brief, "order_constraints": caps}
+
+
 def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_day: date | None,
-         store: LiveMarketStore, deadline_mono: float, executor: ThreadPoolExecutor) -> None:
+         store: LiveMarketStore, deadline_mono: float, executor: ThreadPoolExecutor, trial: Trial | None = None) -> None:
     """Prepare at most one complete book for this round and retry only its persisted request."""
     row = db.execute("SELECT state, payload FROM rounds WHERE round_id=?", (round_id,)).fetchone()
+    if trial:
+        if not trial.permits(db, round_id, pending=bool(row)):
+            return
+        deadline_mono = min(deadline_mono, time.monotonic() + trial.expires_at - time.time())
     if row:
         if row[0] != "pending":
             return
@@ -540,14 +630,22 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             log(f"Round {round_id} already has a team book at revision {book['revision']}")
             return
 
+        if trial:
+            if not trial.check_previous_loss(db, client, round_id):
+                return
+            brief = trial.brief(brief)
         model, commodities, context = store.snapshot()
         try:
             orders = validate_orders(
                 brief,
                 plan_orders(model, brief, commodities, history_context=context, revisions=live_rev),
             )
+            recent = client.get_round_data(delivery_from=delivery_day - timedelta(days=2), delivery_to=delivery_day)
+            folder = STATE / "trials" / trial.key
+            orders = validate_orders(brief, corrected_orders(db, folder, brief, orders, recent, game_id, round_id))
         except (KeyError, TypeError, ValueError) as error:
             record(db, round_id, "invalid_plan", evidence={"reason": str(error)})
+            (STATE / "trials" / trial.key / "stop").write_text(f"Invalid trial inputs: {error}")
             log(f"Skipped round {round_id}: invalid brief or order plan ({error})")
             return
         if not orders:
@@ -555,6 +653,10 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             log(f"Round {round_id} has no eligible orders")
             return
         request = SubmissionRequest(book["revision"], tuple(orders))
+        if trial:
+            if not trial.permits(db, round_id, pending=False):
+                return
+            db.execute("INSERT INTO trial_rounds VALUES (?, ?)", (trial.key, round_id))
         record(db, round_id, "pending", payload=request.to_json())
         if live_rev is not None and not live_rev.empty:
             try:
@@ -566,8 +668,12 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         log(f"Round {round_id} missed submit margin ({deadline_mono - time.monotonic():.2f}s left)")
         return
     try:
+        def send():
+            if trial and not trial.permits(db, round_id, pending=True):
+                return None
+            return client.submit_orders(round_id, request)
         receipt = _call_with_deadline(
-            lambda: client.submit_orders(round_id, request),
+            send,
             deadline_mono,
             retry_not_ready=False,
         )
@@ -586,6 +692,8 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             log(f"Round {round_id} rejected (422): {error}")
             return
         raise
+    if receipt is None:
+        return
     record(db, round_id, "accepted", evidence=receipt)
     total_buy = sum(o.volume_mw for o in request.orders if o.side == "buy")
     total_sell = sum(o.volume_mw for o in request.orders if o.side == "sell")
@@ -595,6 +703,9 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
 
 def run(client, db: sqlite3.Connection) -> None:
     """Trade each open round until the game ends or the process receives a stop signal."""
+    trial = Trial.from_environment()
+    if trial is None:
+        raise SystemExit("This calibration release requires a bounded watchdog trial")
     team = client.get_team()
     if team["name"] != "2Good2BeTrue" or team["read_only"]:
         raise SystemExit("The pilot requires the write-enabled 2Good2BeTrue key.")
@@ -616,13 +727,14 @@ def run(client, db: sqlite3.Connection) -> None:
             try:
                 started = time.monotonic()
                 status = client.get_game_status()
+                (STATE / "trials" / trial.key / "heartbeat").touch()
                 game, current = status["game"], status.get("current_round")
                 round_id = str(current["id"]) if current else ""
                 delivery_day = current.get("delivery_day") if current else None
                 deadline_mono = round_deadline_mono(status, started)
 
                 if eligible(status, game_id, round_id, deadline_mono, ENTRY_MARGIN):
-                    play(client, db, game_id, round_id, delivery_day, store, deadline_mono, executor)
+                    play(client, db, game_id, round_id, delivery_day, store, deadline_mono, executor, trial)
 
                 open_id = round_id if current and current["state"] == "open" and game and str(game["id"]) == game_id else ""
                 previous = db.execute("SELECT round_id, payload FROM rounds WHERE state='pending' AND round_id != ?",

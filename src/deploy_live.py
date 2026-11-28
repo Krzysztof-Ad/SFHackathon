@@ -12,6 +12,12 @@ STATE = Path.home() / ".local/state/sfhackathon/live"
 LABEL = "dev.sfhackathon.live"
 DOMAIN = f"gui/{os.getuid()}"
 PLIST = STATE / f"{LABEL}.plist"
+TRIAL_ENV = (
+    "SF_HACKATHON_TRIAL_ID",
+    "SF_HACKATHON_TRIAL_MAX_ROUNDS",
+    "SF_HACKATHON_TRIAL_EXPIRES_AT",
+    "SF_HACKATHON_TRIAL_LOSS_EUR",
+)
 
 
 def run(*args, **kwargs):
@@ -39,35 +45,42 @@ def bootstrap():
     raise RuntimeError(attempt.stderr.strip() or "launchd bootstrap failed")
 
 
+def writer_pid(python):
+    """Return the running writer PID if it matches the release and has opened the writer lock file."""
+    service = subprocess.run(["launchctl", "print", f"{DOMAIN}/{LABEL}"], capture_output=True, text=True)
+    pid = next((line.split()[-1] for line in service.stdout.splitlines()
+                if line.strip().startswith("pid = ")), None)
+    if pid:
+        cmd = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True)
+        if cmd.stdout.strip().startswith(str(python) + " "):
+            lock = subprocess.run(["/usr/sbin/lsof", "-a", "-p", pid, "-F", "f",
+                                   str(STATE / "writer.lock")], capture_output=True)
+            if lock.returncode == 0:
+                return pid
+    return None
+
+
 def wait_for_writer(python, timeout=20):
-    """Wait until launchd's new process owns the trading lock and runs the selected interpreter."""
+    """Wait for the selected interpreter to open the trading lock file."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        service = subprocess.run(["launchctl", "print", f"{DOMAIN}/{LABEL}"], capture_output=True, text=True)
-        pid = next((line.split()[-1] for line in service.stdout.splitlines()
-                    if line.strip().startswith("pid = ")), None)
-        if pid:
-            cmd = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True)
-            if cmd.stdout.strip().startswith(str(python) + " "):
-                lock = subprocess.run(["/usr/sbin/lsof", "-a", "-p", pid, "-F", "f",
-                                       str(STATE / "writer.lock")], capture_output=True)
-                if lock.returncode == 0:
-                    return
+        if writer_pid(python):
+            return
         time.sleep(0.5)
     raise RuntimeError("The release did not acquire the writer lock before the startup timeout")
 
 
-def deploy(ref):
-    """Build an isolated release while the existing writer trades, then switch the launch agent."""
-    old = PLIST.read_bytes()
-    service = plistlib.loads(old)
+def resolve_release(ref):
+    """Resolve a local Git ref to its immutable release directory."""
     sha = run("git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}",
               capture_output=True).stdout.strip()
-    release = STATE / "releases" / sha
+    return STATE / "releases" / sha
+
+
+def prepare_release(release):
+    """Build and import-check a detached release before touching the live writer."""
+    sha = release.name
     python = release / ".venv/bin/python"
-    if service["WorkingDirectory"] == str(release):
-        print(f"Already pinned to {sha}")
-        return
     if not release.exists():
         release.parent.mkdir(parents=True, exist_ok=True)
         run("git", "worktree", "add", "--detach", str(release), sha)
@@ -81,20 +94,59 @@ def deploy(ref):
     run("uv", "sync", "--locked", "--no-editable", cwd=release, env=env)
     run(str(python), "-I", "-c", "import sfhackathon.live, sf_hackathon_client", cwd=release)
 
+
+def release_plist(old, release, trial_env=None):
+    """Pin the writer to a prepared release and replace any prior trial environment."""
+    service = plistlib.loads(old)
+    python = release / ".venv/bin/python"
     service["WorkingDirectory"] = str(release)
     service["ProgramArguments"] = ["/usr/bin/caffeinate", "-is", str(python), "-I", "-u", "-m", "sfhackathon.live"]
+    env = service.setdefault("EnvironmentVariables", {})
+    for name in TRIAL_ENV:
+        env.pop(name, None)
+    env.update(trial_env or {})
+    return plistlib.dumps(service)
+
+
+def bootout_writer(*, missing_ok=False):
+    """Stop the launch job, treating an unloaded job as success when requested."""
     target = f"{DOMAIN}/{LABEL}"
-    run("launchctl", "bootout", target)
+    attempt = subprocess.run(["launchctl", "bootout", target], capture_output=True, text=True)
+    if attempt.returncode == 0:
+        return
+    if missing_ok and subprocess.run(["launchctl", "print", target], capture_output=True).returncode != 0:
+        return
+    raise RuntimeError(attempt.stderr.strip() or "launchd bootout failed")
+
+
+def switch_service(old, new):
+    """Switch prepared service definitions, restoring the previous one if the new writer cannot start."""
+    python = Path(plistlib.loads(new)["WorkingDirectory"]) / ".venv/bin/python"
+    save_plist(new)
     try:
-        save_plist(plistlib.dumps(service))
+        bootout_writer()
         bootstrap()
         wait_for_writer(python)
     except (Exception, KeyboardInterrupt):
-        subprocess.run(["launchctl", "bootout", target], capture_output=True)
         save_plist(old)
+        bootout_writer(missing_ok=True)
         bootstrap()
         raise
-    print(f"Live service pinned to {sha}")
+
+
+def deploy(ref):
+    """Build an isolated release while the existing writer trades, then switch the launch agent."""
+    old = PLIST.read_bytes()
+    service = plistlib.loads(old)
+    release = resolve_release(ref)
+    if service["WorkingDirectory"] == str(release) and not any(
+        name in service.get("EnvironmentVariables", {}) for name in TRIAL_ENV
+    ):
+        print(f"Already pinned to {release.name}")
+        return
+    prepare_release(release)
+    switch_service(old, release_plist(old, release))
+    print(f"Live service pinned to {release.name}")
 
 
 if __name__ == "__main__":
