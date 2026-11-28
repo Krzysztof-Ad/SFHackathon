@@ -1,0 +1,8 @@
+{
+  "delivery_start": "2025-10-04",
+  "delivery_end_inclusive": "2025-10-15",
+  "rounds": 12,
+  "rule": "Only when pre-gate corrected DA would execute more V3 sales than buys and both sp2physical and sp4 are strictly positive, halve all ten native V3 sale rungs to 3 MW. Preserve all original V3 quotes and buy sizes.",
+  "controls": ["Full V3 6/6", "Reduce expected purchases only under symmetric negative forecast disagreement", "Both directional reductions from the September 10-21 study", "Reduce both sides to 4.5 MW on the exact sale-only triggers", "Reduce buy side on the sale-only triggers", "Unconditional half-sized 3/3 native V3"],
+  "evaluation": "Score every one of the 12 registered delivery dates, also report days without triggers. Freeze the exact quantities and round-matched source hashes before bidding closes, remove actual team orders, check reinsertion in the official curves, then re-clear candidates at fixed published settlement. Report paired cash, trigger counts, gross MWh, worst day, drawdown, ex-best-two gain, 5/15 EUR per MWh and signed settlement sensitivity. No late receipts qualify. The September cohort informed sale-only selection."
+}
