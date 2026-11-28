@@ -5,6 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 import hashlib
 import pandas as pd
+import numpy as np
 from auction import remove_team, clear_book
 from candidate import db
 from frozen import DATA
@@ -51,21 +52,29 @@ def grade(path):
     curves = pd.read_parquet(
         DATA / f"curves-{day.date()}-{(day + pd.Timedelta(days=1)).date()}.parquet"
     ).groupby("delivery_utc")
+    policy = shadow.get("policy")
+    midpoint = policy == "daytime_midpoint_three_v1"
+    if policy is not None and not midpoint:
+        raise ValueError(f"Unknown mixed trial policy {policy}")
     totals = defaultdict(float)
     for t, rows in own.groupby(level=0):
         selected = t.hour % 4 == day.date().toordinal() % 4
+        if midpoint:
+            selected = selected and 6 <= t.hour <= 17
         live, peer, base = (x.loc[t] for x in [own, matched, full])
         for side, col in [("buy", "phys_buy"), ("sell", "phys_sell")]:
             o = live.loc[side]
             m = peer.loc[side]
             b = base.loc[side]
             expected = paper.loc[t, col] if selected else b.price_eur_mwh
+            if midpoint and selected:
+                expected = float(np.round((expected + b.price_eur_mwh) / 2, 4))
             if (
-                abs(o.price_eur_mwh - expected) > 0.00011
+                abs(o.price_eur_mwh - expected) > 0.000001
                 or o.volume_mw != m.volume_mw
                 or m.price_eur_mwh != b.price_eur_mwh
                 or b.volume_mw != 20
-                or (not selected and o.volume_mw != 20)
+                or ((midpoint or not selected) and o.volume_mw != 20)
             ):
                 raise ValueError(f"Published order or shadow mismatch for {t} {side}")
         buy, sell = live.loc["buy"], live.loc["sell"]
