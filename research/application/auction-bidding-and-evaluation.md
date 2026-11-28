@@ -9,3 +9,5 @@ Model clearing prices, allocation and fills jointly with the realised price. Ins
 ## Compare completed days
 
 Compare total P&L in EUR, worst day and filled volume for the same opportunity set. For a new signal, compare the same order policy with and without it on later days using information available at each gate. The Czech evidence includes separate tests of continuous exits and hypothetical settlement marks. [[strategy-evidence]]
+
+For a measured comparison of raising both sides against cutting the side opposed by two gate-time signals, see [[v3-volume-sizing]].
