@@ -24,3 +24,17 @@ uv run python research/methods/paper_learned_cash_shift.py \
 ```
 
 [Replay and paper observer](../methods/paper_learned_cash_shift.py) · [Official re-clearing procedure](first-wider-phase-grading.md)
+
+## Initial retrospective result
+
+The first trained evaluation dates are August 28–September 9 after 21 eligible days become available on the fixed weekly timetable. The learner earned €33,352.38 versus native €39,070.72, a loss of €5,718.35.
+
+| September 10–October 16 | Cash EUR | Edge to native EUR | Edge excluding best two EUR | €5/MWh cash-charge edge EUR | Worst day EUR |
+|---|---:|---:|---:|---:|---:|
+| Native V3 | 55,680.19 | 0.00 | 0.00 | 0.00 | −37,547.18 |
+| Learned €5 | 41,882.52 | −13,797.67 | −36,880.10 | −27,666.78 | −52,209.36 |
+| Capped V5 | 61,132.00 | +5,451.81 | −16,523.46 | −911.42 | −43,769.65 |
+| Static −€5 | 52,546.13 | −3,134.06 | −35,436.54 | −9,349.63 | −21,961.16 |
+| Static +€5 | 60,525.99 | +4,845.80 | −20,058.39 | −3,338.83 | −53,107.33 |
+
+The learner moved up on 477 of 888 products and down on 191 in this 37-date window. Its three-day paired resampling interval was −€61,907 to +€34,474. All four prices on the retrospective runs are recleared at the same observed settlement. The historical hourly output includes exact cash and volume for each move, the raw target before winsorization and all seven gate features.

@@ -53,6 +53,8 @@ def freeze_inputs(day, args):
     paper = {**paper, "full_v3": original, "incumbent_acceptance": accepted_proof,
              "books": {"60": {"V3_native": native}}}
     snapshots, fingerprints = [], {"native": digest(paper_path)}
+    if accepted_proof.get("trial_shadow_sha256"):
+        fingerprints["native_trial"] = accepted_proof["trial_shadow_sha256"]
     for name, path, field in (
         ("v5", args.forecasts / f"forecast-{day}.parquet", "forecast_sha256"),
         ("thermal", args.centers / f"centers-{day}.parquet", "price_sha256"),
@@ -219,33 +221,39 @@ def run(args):
                 books[day] = {"action": action.tolist()}
         table = scores(labels, books)
         table.to_parquet(out / "historical.parquet", index=False)
+        if labels:
+            pd.concat(labels.values()).to_parquet(out / "exact-hourly.parquet")
         for name, lo, hi in (("development", "2025-08-28", "2025-09-09"),
                              ("historical_holdout", "2025-09-10", args.end)):
             print(name, flush=True)
             report(table[table.day.between(lo, hi)])
         return
     stop = time.monotonic() + args.seconds
+    books = {}
     while time.monotonic() < stop:
         # This watcher never reads the SDK. Labels must already be released and locally cached.
         current = sorted(args.papers.glob("ladders-*.json"))
         if current:
             candidate = current[-1].stem.removeprefix("ladders-")
             day = pd.Timestamp(candidate)
+            date = fit_date(day)
+            model_path = out / f"fit-{date.date()}.json"
             path = out / f"learned-{candidate}.json"
-            if FIRST <= day <= LAST and not path.exists():
-                try:
+            try:
+                if fit_date(FIRST) <= day <= LAST and not model_path.exists() and day == date:
+                    live = json.loads(current[-1].read_text())
+                    deadline = pd.Timestamp(live["logged_deadline"])
+                    refresh(args, labels, date - pd.Timedelta(days=3))
+                    model = fit(labels, date)
+                    now = pd.Timestamp.now(tz="UTC")
+                    if model and now < deadline - pd.Timedelta(seconds=2):
+                        model["capture_time"] = str(now)
+                        model["deadline"] = str(deadline)
+                        model_path.write_text(json.dumps(model, sort_keys=True))
+                        print("Frozen fit", candidate, now, deadline, digest(model_path), len(model["days"]), flush=True)
+                if FIRST <= day <= LAST and not path.exists() and model_path.exists():
                     paper, _, _, _, features, proof, _, prices = freeze_inputs(candidate, args)
                     deadline = pd.Timestamp(paper["logged_deadline"])
-                    date = fit_date(day)
-                    model_path = out / f"fit-{date.date()}.json"
-                    if not model_path.exists():
-                        refresh(args, labels, date - pd.Timedelta(days=3))
-                        model = fit(labels, date)
-                        if model is None:
-                            raise ValueError("Fewer than 21 completed eligible dates")
-                        if pd.Timestamp.now(tz="UTC") >= deadline - pd.Timedelta(seconds=2):
-                            raise ValueError("Fit missed the predeadline deadline")
-                        model_path.write_text(json.dumps(model, sort_keys=True))
                     model = json.loads(model_path.read_text())
                     pred, action = decide(features, model)
                     now = pd.Timestamp.now(tz="UTC")
@@ -259,8 +267,8 @@ def run(args):
                         tmp.write_text(content)
                         tmp.rename(path)
                         print("Frozen", candidate, now, deadline, digest(path), flush=True)
-                except (OSError, KeyError, ValueError, StopIteration, TypeError) as error:
-                    print("Gate unavailable", candidate, str(error), flush=True)
+            except (OSError, KeyError, ValueError, StopIteration, TypeError) as error:
+                print("Gate unavailable", candidate, str(error), flush=True)
             refresh(args, labels, min(day - pd.Timedelta(days=2), LAST))
             books = {p.stem.removeprefix("learned-"): json.loads(p.read_text()) for p in out.glob("learned-*.json")}
             if books and set(books).issubset(labels) and day >= LAST + pd.Timedelta(days=4):
