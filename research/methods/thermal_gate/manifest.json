@@ -34,6 +34,7 @@
     "transmission_grade.py": "0d52fafd7bee8e3d3163c90c5cb29e61157237cc021ff4167ed7108aed49d2d7",
     "v5.py": "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de",
     "v5_score.py": "526cd76f7815f293a0b00b28c2bcc5a89d54c9a6de267da1c5baca13db2c795c",
+    "v5_verify.py": "a0a239e99ce2a9f9c892d0115ff2e0ac8251c54136a006f3cc46ca95bae0d225",
     "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c"
   },
   "private_artifact_sha256": {
