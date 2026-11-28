@@ -1,0 +1,57 @@
+# Which auction challenger deserves a live trial?
+
+The live writer restored V3 on simulated March 10. V4 at 1 MW per side made +€966.75, −€465.94 and −€530.62 on its three completed official books, or −€29.81 overall. The first two belonged to a separate trial from the third. The third book crossed its new €250 loss budget when the released mark was −€490.24. The watchdog restored V3 at its normal 20 MW per side. Three days at 1 MW cannot establish which predictor earns more at 20 MW. The first two days have genuine pre-clearing V3 comparisons. [Official trial comparison](simulator-strategy.md#live-v3-exposures-and-the-bounded-v4-trial)
+
+## Testing delayed thermal restarts
+
+A planned unit can remain offline after the end of its first notice. For each delivery hour, estimate the unannounced offline MW using outage durations from 249 matured 2023 announcements. Among those events, 51.4% extended more than 12 hours and 10.0% more than 48 hours. At each gate the feature reads only the latest published version, ignores already-announced offline periods, and aggregates four quarter-hour estimates. The estimate describes notice revisions. Actual restart times by unit are unavailable. [Feature definition](../methods/replay_planned_outages.py)
+
+We added expected offline MW to V4's three spread estimators and left its clearing forecast and order construction intact. We fitted each 2024 half at its opening gate. For the 2025 replay we froze both fits at the January opening gate, joined the same released auction and settlement prices to both books, and allowed historical physical features to update through each gate. All rows below use 1 MW per hour per side. The €5 and €15 columns move the price against each order, recheck whether it would fill, and hold settlement fixed. Amounts are rounded EUR.
+
+| Period | Policy | Gross | €5 adverse | €15 adverse |
+|---|---|---:|---:|---:|
+| 2024 H1 | V4 | 39,696 | 21,515 | −5,119 |
+| 2024 H1 | V4 with outages | 37,111 | 20,020 | −5,727 |
+| 2024 H2 | V4 | 44,455 | 25,851 | −569 |
+| 2024 H2 | V4 with outages | 46,545 | 27,427 | 2,715 |
+| 2025 Jan 1–Mar 11 | V4 | 22,211 | 14,328 | 5,027 |
+| 2025 Jan 1–Mar 11 | V4 with outages | 24,897 | 16,298 | 5,130 |
+| 2025 Feb 20–Mar 11 | V4 | 3,267 | 291 | −1,793 |
+| 2025 Feb 20–Mar 11 | V4 with outages | 3,640 | 955 | −1,909 |
+
+Over 70 simulated days the feature gained €2,686 gross, but its worst day fell to −€1,892 from −€1,623. It lost €495 gross across both 2024 halves. Later live windows reuse gate outlooks and reconstructed input vintages from our ledger. The official writer refits more frequently, and its own volume can change prices. [Outage replay](../methods/replay_v4_extensions.py) · [Gate rules](../../task/data-and-timing.md)
+
+## Change quotes only when a restart is at risk
+
+The leading challenger uses the original V4 book unless an hour has positive expected unannounced offline MW. A missing estimate uses the original spread. This limits changes to the products for which the new input has a physical interpretation. We tested this rule after inspecting the always-on outage results. The same 2024 and 2025 samples therefore count as development evidence. [Callable order policy](../../src/strategy_outages.py)
+
+| Period | Selective gross | Selective €5 adverse | Selective €15 adverse |
+|---|---:|---:|---:|
+| 2024 H1 | 37,438 | 19,764 | −5,460 |
+| 2024 H2 | 45,640 | 26,258 | 2,035 |
+| 2025 Jan 1–Mar 11 | **25,102** | **16,443** | **6,135** |
+| 2025 Feb 20–Mar 11 | 3,758 | 978 | −1,634 |
+
+Against V4, this rule gained €2,891 gross and €2,115 under €5 stress over the 70 simulated days. Both had the same worst gross day (−€1,623). On the full 2024 archive the selective variant earned €83,078 versus V4's €84,151. Its worst 2024 day lost €2,135 versus €1,865 for V4. The feature is a candidate for forward paper comparison at 1 MW.
+
+## Alternatives on identical auction prices
+
+- **Average V3 and V4 limits.** At 1 MW on 8,772 released 2024 hours, V4 earned €84,151 gross and €47,366 under €5 adverse entry. Equal-weight limits earned €75,808 and €39,326. Skipping hours where the models would take opposite sides at their mean predicted clearing price earned €72,763 and €38,522. The blend did win on February 13–28, but over January 1–March 10 replays it earned €15,397 gross versus V4's €17,418. This study reproduces model refits during 2025, so its totals differ from the frozen-fit outage study. [Blend replay](../methods/replay_model_combination.py)
+- **Joint clearing and spread scenarios.** Among 60 prior same-hour days with similar gate residual demand and thermal margin, select buy and sell limits that maximize average cash across the paired outcomes. Recenter the historical forecast errors on V4's current prediction and price in a €5 entry shock. This was the strongest scenario variant, earning €74,518 gross, €38,175 at €5 adverse and −€6,637 at €15 adverse on the 2024 archive. V4 earned €84,151, €47,366 and −€5,688 on those hours. [Scenario replay](../../src/strategy_scenarios.py)
+- **Directional spread persistence.** With a €5/MWh signal threshold, the last 24 released spreads plus the previous seven eligible same-hour observations earned €19,879 gross through March 10. The separate V3-based conditional-limit research reference earned €21,378. Persistence held up better under €15 adverse entry (€4,219 versus €3,386) but gave up over half the reference's 2024 gross. The conditional reference is a development variant of V3. [Pinned replay and model](https://github.com/Krzysztof-Ad/SFHackathon/tree/69cf429ab43f46a4f91138feab54912387478d7d)
+
+The blend also had three complete days of genuinely prospective paper books. Across March 12–14 V3 earned €1,456.77 gross / €967.93 stressed, V4 earned €1,235.15 / €1,048.97, and the blend earned €1,221.26 / €1,177.08. Books were fixed before clearing. The cash differences use strict fills at the observed market prices.
+
+## Reproduce the comparisons
+
+Run from the checkout with the organizer archive extracted. The V4 replay takes its model from the pinned trial release. Supply the local ledger and exclusive live end date to add the simulated 2025 period. This option makes read-only requests for published outage notices.
+
+```sh
+git fetch origin trial/live-model-comparison
+git show ebce618:src/strategy.py > /tmp/sfh-v4-ebce618.py
+uv run --locked python research/methods/replay_v4_extensions.py "$ARCHIVE_DIR" \
+  --v4-source /tmp/sfh-v4-ebce618.py --ledger "$LEDGER_PATH" --live-end 2025-03-12
+uv run --locked python -m sfhackathon.strategy_scenarios "$ARCHIVE_DIR" \
+  --v4-source /tmp/sfh-v4-ebce618.py
+uv run --locked python research/methods/replay_model_combination.py 2024-01-01 2024-12-31
+```

@@ -1,5 +1,9 @@
 # Current trading strategy
 
+## Live deployment as of 20:38 UTC on 28 November
+
+The single writer restored V3 release `f0b3bba` at its 20 MW per-product, per-side cap. V4's 1 MW trial triggered its €250 cumulative released-loss guard on simulated March 10. Its partial mark was −€490.24 when the watchdog acted, and its completed day earned −€530.62. V4 earned +€500.81 across the preceding two trial days. These releases traded at different sizes. Compare identical hourly books at 1 MW to assess model quality. The outage and blended-limit challengers are paper strategies. [Results and comparisons](research/application/auction-challengers.md)
+
 The development candidate quotes a day-ahead auction using a separate forecast for the clearing price and the settlement spread. The trading Mac runs the release selected by its launch agent. Inspect the release path below to identify the strategy submitting orders.
 
 ## How the candidate bids

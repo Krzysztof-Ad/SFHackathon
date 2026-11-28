@@ -4,15 +4,13 @@ import argparse
 from datetime import date, timedelta
 from pathlib import Path
 import time
-import warnings
 
 import pandas as pd
-from sklearn.base import clone
-from sklearn.exceptions import ConvergenceWarning
 
 from replay_physical_spread import with_live
 from replay_planned_outages import CAPS, HOUR, extension_features
 from sfhackathon import connect
+from sfhackathon.strategy_outages import fit_outage_spread, selective_outage_orders
 from sfhackathon.strategy_scenarios import read_v4
 
 
@@ -44,23 +42,17 @@ def replay_fold(v4, history, extra, start, stop):
         raise ValueError(f"No released products in {start} to {stop}")
     model = v4.fit_settlement(train)
     da, baseline, utilization = v4.predict_components(model, future, history_context=history)
-    _, x_train = v4.build_feature_matrices(train, history_context=train)
-    _, x_future = v4.build_feature_matrices(future, history_context=history)
-    x_train["planned_extension_mw"] = extra.reindex(train.index)
-    x_future["planned_extension_mw"] = extra.reindex(future.index)
-    x_future = x_future.reindex(columns=x_train.columns)
-    target = train[v4.SETTLE] - train[v4.CLEAR]
-    clipped = target.clip(-v4.SPREAD_CLIP, v4.SPREAD_CLIP)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", ConvergenceWarning)
-        huber = clone(model.spread_huber).fit(x_train, target)
-    ridge = clone(model.spread_ridge).fit(x_train, clipped)
-    tree = clone(model.spread_hgb).fit(x_train, clipped)
-    extended = 0.35 * huber.predict(x_future) + 0.30 * ridge.predict(x_future) + 0.35 * tree.predict(x_future)
+    outage_model = fit_outage_spread(v4, model, train, extra)
+    _, spread_features = v4.build_feature_matrices(future, history_context=history)
+    extended = outage_model.predict(spread_features, extra)
     brief = {"products": future.index, "order_constraints": CAPS}
+    books = {
+        "V4": v4.build_bayesian_orders(brief, da, baseline, utilization),
+        "V4 plus outages": v4.build_bayesian_orders(brief, da, extended, utilization),
+        "Only affected hours": selective_outage_orders(v4, brief, da, baseline, extended, extra, utilization),
+    }
     cash = {}
-    for name, predicted in (("V4", baseline), ("V4 plus outages", extended)):
-        orders = v4.build_bayesian_orders(brief, da, predicted, utilization)
+    for name, orders in books.items():
         for shift in (0, 5, 15):
             pnl = pd.Series(0.0, index=future.index)
             for side, direction in (("buy", 1), ("sell", -1)):

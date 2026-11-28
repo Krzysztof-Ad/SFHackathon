@@ -133,3 +133,5 @@ Both trial books cleared at a 1 MW per-hour, per-side order cap. The incumbent c
 | Both days | **+€500.81** | **41** | **−€1,564.01** | **47** |
 
 March 6 accounted for €2,054.87 of the €2,064.82 advantage before rounding. V4 bought 20 MWh and sold one; V3's shadow sold all 24 hours. The watchdog restored V3 immediately after the second accepted book. On the user's subsequent request the unchanged V4 forecast resumed with its 1 MW cap, released-loss and health fallback. The continued writer first submitted for March 10. [Guarded release](https://github.com/Krzysztof-Ad/SFHackathon/commit/ebce618b5ac127952044df3acb2fe3ba6618a8c2)
+
+The continued trial reached its loss stop on March 10 and restored V3. See [[auction-challengers|the follow-up and challenger comparisons]].
