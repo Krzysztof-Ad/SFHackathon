@@ -25,3 +25,17 @@ uv run python switch.py
 uv run python grade.py
 uv run python switch_forward.py
 ```
+
+## Could the two large solar misses have been seen at gate?
+
+For 09:00–14:59 UTC, compute actual solar generation minus its forecast using the pinned auction weights of 0.368, 0.070, 0.374 and 0.188 for the four providers. Compare mean provider spread, mean signed 1-hour-minus-9-hour and 1-hour-minus-17-hour run revisions and observed solar error with the 2023–24 organizer archive. Percentiles below use absolute MW divided by installed solar capacity. The seasonal comparison includes 122 archive days within 30 calendar days of each event's day of year. Further calculations cover all 730 complete archive midday windows. [Daily source panel](solar-daily.parquet) · [Event percentiles](solar-events.csv)
+
+| Day | Solar surprise, MW | Physical model forecast of surprise, MW | Disagreement, MW and seasonal percentile | 1h−17h revision, MW and seasonal absolute percentile |
+| --- | ---: | ---: | ---: | ---: |
+| April 24 | +7,062 | +277 | 2,343 · 91st | −680 · 60th |
+| May 23 | −5,047 | −1,708 | 3,049 · 99th | −2,110 · 96th |
+| June 13 | +1,690 | −838 | 2,018 · 77th | −106 · 11th |
+
+The first two errors were at the 100th and 93rd seasonal percentiles by absolute magnitude; June 13 was at the 38th. Provider dispersion flagged uncertainty on both extreme dates, whose actual surprises had opposite signs. April 24's signed revisions pointed downward, yet actual generation exceeded the weighted forecast by 7.1 GW. May 23's large downward revision agreed with its negative surprise. The frozen physical model recovered the sign on each of those days and substantially understated both magnitudes. On June 13 it got the sign wrong. Its reconstructed hourly physical spread matches the saved values to rounding on all three dates. [Frozen model reconstruction](solar-model-errors.csv)
+
+Using the top decile of historical provider dispersion as an alarm for a top-decile absolute solar miss yielded 21 alerts over 126 eligible live days. Eight were true positives and 13 false positives, out of 23 large errors. June 13 sits at the 87th percentile of the full archive and would trigger a looser top-quartile alarm. The full-archive top-decile threshold does not fire that day. Signed correlation between dispersion and signed live solar error was 0.07. The revision-based alarms had even lower recall. Price limits and renewable forecasts were observed together in a single simulated world; the forecast disagreement does not identify a causal P&L effect. [Live precision and recall](solar-alarms.csv) · [Historical tail frequencies](solar-tail-frequency.csv)
