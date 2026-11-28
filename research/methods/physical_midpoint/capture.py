@@ -1,6 +1,5 @@
 """Save midpoint paper limits between normal V3 and the frozen physical model before the live deadline."""
 import argparse
-from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -44,13 +43,19 @@ def accepted_v3(round_id,deadline):
     if len(orders)!=48 or any(o["volume_mw"]!=20 for o in orders):return None
     f=pd.DataFrame(orders);f["delivery_utc"]=pd.to_datetime(f.delivery_utc,utc=True)
     v=f.pivot(index="delivery_utc",columns="side",values="price_eur_mwh").add_prefix("v3_")
+    # Normal pinned V3 places one row on either side of fair at +/- 4.5 EUR/MWh.
+    # A clipped extremal row can legitimately have a narrower width.
+    width=v.v3_sell-v.v3_buy
+    regular=(width-9.).abs()<=.00011
+    clamped=v.v3_buy.eq(-500.)|v.v3_sell.eq(1200.)
+    if not (regular|clamped).all():return None
     return v,proof,kind
 
 def capture(directory,count):
     """Record consecutive eligible round-matched 20 MW books and timestamp them after saving."""
     dest=HERE/"receipts";dest.mkdir(exist_ok=True)
     while len(list(dest.glob("receipt-*.json")))<count:
-        source=max(directory.glob("forward-*.json"),default=None)
+        source=max(directory.glob("forward-????-??-??.json"),default=None)
         if not source:time.sleep(2);continue
         r=json.loads(source.read_text());day=r["delivery_day"];rid=r["round_id"]
         deadline=pd.Timestamp(r["deadline"]);receipt=dest/f"receipt-{day}.json"
@@ -76,6 +81,10 @@ def capture(directory,count):
             if not np.isfinite(v.to_numpy()).all() or (v.mid_buy>=v.mid_sell).any():raise ValueError("invalid midpoint limits")
             v["mw_per_side"]=20.
             path=dest/f"book-{day}.parquet";v.to_parquet(path)
+            if kind=="precommit V3 shadow":
+                candidates=(STATE/"trials").glob(f"**/{rid}.json")
+                shadow=next(f for f in candidates if sha256(f.read_bytes()).hexdigest()==proof["shadow_sha256"])
+                shutil.copyfile(shadow,dest/f"v3-shadow-{day}.json")
             shutil.copyfile(source,dest/f"physical-{day}.json")
             shutil.copyfile(source.with_suffix(".parquet"),dest/f"physical-{day}.parquet")
             post=c.get_game_status()

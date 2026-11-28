@@ -1,0 +1,29 @@
+{
+  "game_id": "652d07ba-9d1d-4f63-80e6-b2dd3c6cd9de",
+  "round_id": "9a29b383-d6ae-4b71-933f-f51bf6e9a92f",
+  "delivery_day": "2025-06-13",
+  "gate": "2025-06-12 12:00:00+00:00",
+  "server_start": "2026-11-28 22:12:06.572668+00:00",
+  "server_after_book": "2026-11-28 22:12:11.256994+00:00",
+  "deadline": "2026-11-28 22:13:00+00:00",
+  "price_sha256": "f66e8b0ad340f458876147efd562ff8ec16e3b9fc12000950a742864932a7a25",
+  "model_sha256": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
+  "phys_sha256": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f",
+  "volume_per_side": 20.0,
+  "kind": "one_row_book",
+  "clearing_switch_choice": "v3",
+  "median_abs_da_adjustment": 2.12899824182432,
+  "order_constraints": {
+    "max_buy_mw_per_product": 20.0,
+    "max_sell_mw_per_product": 20.0,
+    "max_orders_per_side_per_product": 1,
+    "price_floor_eur_mwh": -500.0,
+    "price_cap_eur_mwh": 1200.0
+  },
+  "quote_trade_dates": {
+    "co2": "2025-06-12 00:00:00+00:00",
+    "coal": "2025-06-12 00:00:00+00:00",
+    "gas": "2025-06-12 00:00:00+00:00"
+  },
+  "trail_hours": 24
+}

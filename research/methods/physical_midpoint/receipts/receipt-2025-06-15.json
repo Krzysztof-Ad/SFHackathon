@@ -1,0 +1,26 @@
+{
+  "day": "2025-06-15",
+  "round_id": "4e8b933e-9288-4f78-9437-d37a3390482f",
+  "game_id": "652d07ba-9d1d-4f63-80e6-b2dd3c6cd9de",
+  "gate": "2025-06-14 12:00:00+00:00",
+  "deadline": "2026-11-28 22:15:00+00:00",
+  "server_before": "2026-11-28 22:14:13.207376+00:00",
+  "server_after_save": "2026-11-28 22:14:13.332362+00:00",
+  "history_revision": 0,
+  "book_sha256": "9d24afd35353f30e21ce7afdfd493f0aea706875b27324bfd949ce1e7a7e612b",
+  "physical_sha256": "b751dc0c773cbc25dc41d1595fcd38477ecb75fbccde0bd5fe2cfccd02624333",
+  "v3_source": "accepted V3",
+  "v3_proof": {
+    "accepted_at": "2026-11-28 22:14:04.980807+00:00",
+    "round_id": "4e8b933e-9288-4f78-9437-d37a3390482f"
+  },
+  "order_constraints": {
+    "max_buy_mw_per_product": 20.0,
+    "max_sell_mw_per_product": 20.0,
+    "max_orders_per_side_per_product": 1,
+    "price_floor_eur_mwh": -500.0,
+    "price_cap_eur_mwh": 1200.0
+  },
+  "model_sha256": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
+  "phys_sha256": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f"
+}

@@ -29,7 +29,20 @@ def score(cache,download):
         if (sha256(file.read_bytes()).hexdigest()!=proof["book_sha256"] or sha256(paper.read_bytes()).hexdigest()!=proof["physical_sha256"]
                 or phys_receipt["round_id"]!=rid or pd.Timestamp(proof["server_after_save"])>=pd.Timestamp(proof["deadline"])):
             raise ValueError(f"Invalid receipt for {day}")
+        before=pd.Timestamp(proof["server_before"])
+        after=pd.Timestamp(proof["server_after_save"])
+        if not (pd.Timestamp(proof["v3_proof"]["accepted_at"])<=before<=after<pd.Timestamp(proof["deadline"])):
+            raise ValueError(f"Invalid V3 capture timing on {day}")
+        if (proof["game_id"]!=phys_receipt["game_id"] or proof["gate"]!=phys_receipt["gate"] or
+                pd.Timestamp(phys_receipt["server_after_book"])>before or
+                pd.Timestamp(phys_receipt["deadline"])!=pd.Timestamp(proof["deadline"]) or
+                phys_receipt["price_sha256"]!=proof["physical_sha256"] or
+                any(proof[k]!=phys_receipt[k] for k in ("model_sha256","phys_sha256"))):
+            raise ValueError(f"Physical gate proof mismatch {day}")
         book=pd.read_parquet(file);phys=pd.read_parquet(paper)
+        expected=pd.date_range(pd.Timestamp(day,tz="UTC"),periods=24,freq="h")
+        if not book.index.equals(expected) or not book.mw_per_side.eq(20).all():
+            raise ValueError(f"Invalid product grid or size {day}")
         for side in ("buy","sell"):
             if not book["physical_"+side].equals(phys["phys_"+side]):raise ValueError(f"Physical source mismatch {day}")
             if not book["mid_"+side].equals(((book["v3_"+side]+book["physical_"+side])/2).round(4)):raise ValueError(f"Midpoint mismatch {day}")
