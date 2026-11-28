@@ -1,6 +1,6 @@
 # Current trading strategy
 
-V3 release `f0b3bba` is the live baseline and default fallback. The seven-day quote correction is an offline research candidate. Its later gains were small and its adverse-entry drawdown increased. [V3 calibration replay](research/application/auction-challengers.md#can-released-errors-improve-the-pinned-v3-book)
+V3 release `f0b3bba` is the live baseline and default fallback. It resumed its normal 20 MW book after the three-book calibration trial. The candidate earned −€541.47 against −€433.52 for the original V3 limits at the same 1 MW size. [Settled live comparison](research/application/auction-challengers.md#three-live-calibration-books-against-pinned-v3)
 
 ## Live deployment as of 20:38 UTC on 28 November
 

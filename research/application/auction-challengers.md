@@ -92,6 +92,21 @@ On March 30–April 15 we had V3's actual submitted limits and official marks. R
 
 The correction beat V3 on four days, lost on five and tied on eight. Across the wider March 11–April 15 block, the worst gross day worsened from −€1,435.79 to −€1,697.73 at 1 MW. The next released day, April 16, tied at +€157.33 gross. The €165 gain over the later 17-day period is too small to justify trading the additional exposure. Consecutive predeadline paper books against V3 would give a stronger comparison.
 
+### Three live calibration books against pinned V3
+
+The candidate traded 1 MW per hourly side. Before each submission the same writer ran the original V3 strategy on the same model and gate inputs and saved its equal-size book. Each correction used 168 released errors. When all 24 hourly results became available, we removed the live candidate from the published curves, inserted the saved V3 limits, recomputed clearing and partial fills, and held settlement fixed. Reinserting the candidate reproduced its official aggregate within one cent on each day.
+
+| Simulated delivery | Quote shift, €/MWh | Candidate official EUR | V3 curve replay EUR | Hours with a P&L difference over €0.01 |
+|---|---:|---:|---:|---:|
+| April 27 | −0.0847 | +445.65 | +445.66 | 0 |
+| April 28 | +0.1620 | −583.68 | −583.68 | 0 |
+| May 1 | +5.5123 | −403.44 | −295.50 | 10 |
+| **Total from unrounded cash** | | **−541.47** | **−433.52** | **10 of 72** |
+
+The first two books filled 24 sells each, the same as V3. On May 1, raising the sell limits missed a sale worth €80.79 at 08:00 UTC. Raising the buy limits added a buy that lost €35.87 at 23:00 UTC. The candidate trailed V3 by €107.95 over the three days. Keep original V3 as the baseline and default fallback.
+
+The trial allowed three books or five minutes, with earlier fallback on €250 of released cumulative losses or €150 of underperformance at equal size. The watchdog restored V3 after two books when its comparison encountered different timestamp serializations in the API and ledger. We normalized them, verified the comparison against both sources, and waited until those two outcomes were final (−€138.03, tied with V3). The remaining one-book trial had a €111.97 released-loss allowance and restored V3 immediately after receipt. Delayed May 1 settlement took the combined loss past the trigger after fallback. The normal 20 MW writer accepted its next book at 21:30:05 UTC. [Trial code and timestamp fix](https://github.com/Krzysztof-Ad/SFHackathon/tree/9283460276e33f7169b49713e7ff7d9af2c573a0)
+
 ### Two simpler alternatives
 
 - **Widen both quotes by €3/MWh.** On 18 complete V3 days from March 28–April 14, strict fills at 1 MW gave up €48.76 gross and €477.31 under a €5 adverse entry. Seven buys replaced ten, gaining €132, but 19 fewer sells cost €181. The pinned strategy's separate historical replay, with full gate-eligible lag inputs, also lost gross in both halves of 2024.
