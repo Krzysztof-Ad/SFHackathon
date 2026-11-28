@@ -18,8 +18,8 @@ def entry(prices, supply, demand_above, net):
     return prices[crossings[0]]
 
 
-def measure(ledger, curves, start, stop, law, component_errors):
-    """Return one row per settled hour with clearing depth and ex-post physical spread residual."""
+def physical_marks(ledger, start, stop, law, component_errors):
+    """Get released hourly spread and its residual against the frozen physical law."""
     with sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True) as db:
         market = pd.read_sql_query(
             "SELECT * FROM live_market WHERE delivery_day>=? AND delivery_day<? AND voided_by IS NULL AND realised_available=1",
@@ -40,6 +40,12 @@ def measure(ledger, curves, start, stop, law, component_errors):
     hourly["physical_residual"] = (
         hourly.settlement - hourly.day_ahead - law.predict(errors)
     )
+    return hourly
+
+
+def measure(ledger, curves, start, stop, law, component_errors):
+    """Return one row per settled hour with clearing depth and ex-post physical spread residual."""
+    hourly = physical_marks(ledger, start, stop, law, component_errors)
     records = []
     for day in pd.date_range(start, stop, inclusive="left"):
         file = (
