@@ -1,5 +1,3 @@
-# Bounded V3 calibration trial
+# Physical model trial on six hours
 
-The baseline and default fallback is pinned V3 `f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff`. The candidate uses its unchanged strategy, live model inputs, and order validation. Save the original same-size V3 limits before the PUT and shift both sides by half the prior seven days’ median settlement-minus-original-midpoint error, capped at ±€15/MWh. Each hour must finish by the simulated gate.
-
-The operator runs at most three one-MW books in five minutes. Restore the original writer on an aggregate €250 released loss, €150 of released underperformance against the strict-fill shadow before another book, a health failure, or the end of the trial. After settlement, remove the candidate from the released curves, insert the saved V3 shadow, and compare both against the same realised prices.
+Original V3 `f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff` is the incumbent and fallback. A fresh one-book activation keeps V3 at 20 MW per side in 18 hourly products and uses the frozen physical model at 1 MW on the remaining six. The selected hours satisfy UTC hour modulo four equal to delivery-date ordinal modulo four. Save the equal-size V3 book and the normal full V3 book before submission. Only accept the physical model's same-round, hashed predeadline book; fall back to the full original V3 book if unavailable. The watchdog restores pinned V3 immediately after the single book or on timeout or health failure. Wait for all 24 settlements before evaluating another live test.

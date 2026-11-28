@@ -15,7 +15,8 @@ from uuid import UUID
 import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
-from sfhackathon.trial_calibration import corrected_orders, paired_edge
+from sfhackathon.trial_calibration import paired_edge
+from sfhackathon.physical_probe import physical_orders, mixed_probe
 from sfhackathon import connect
 from sfhackathon.strategy import (
     CACHE,
@@ -633,16 +634,41 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         if trial:
             if not trial.check_previous_loss(db, client, round_id):
                 return
-            brief = trial.brief(brief)
+            if trial.max_rounds != 1:
+                raise ValueError("This release permits one book per supervised trial")
         model, commodities, context = store.snapshot()
         try:
             orders = validate_orders(
                 brief,
                 plan_orders(model, brief, commodities, history_context=context, revisions=live_rev),
             )
-            recent = client.get_round_data(delivery_from=delivery_day - timedelta(days=2), delivery_to=delivery_day)
+            original = orders
+            shadow = original
+            used = False
             folder = STATE / "trials" / trial.key
-            orders = validate_orders(brief, corrected_orders(db, folder, brief, orders, recent, game_id, round_id))
+            directory = Path("/private/tmp/sfh-thermal-gate")
+            receipt = directory / f"forward-{delivery_day}.json"
+            wait_until = min(deadline_mono - 5., time.monotonic() + 12.)
+            while not receipt.exists() and time.monotonic() < wait_until:
+                time.sleep(0.3)
+            if receipt.exists() and time.monotonic() < deadline_mono - 2.:
+                try:
+                    status = client.get_game_status()
+                    if str(status["current_round"]["id"]) != round_id:
+                        return
+                    physical = physical_orders(status, brief, directory, 1.)
+                    orders, shadow = mixed_probe(brief, original, physical)
+                    orders = validate_orders(brief, orders)
+                    used = True
+                except (APIError, OSError, KeyError, ValueError, TypeError) as error:
+                    log(f"Using full V3 book because the paper receipt is unavailable: {type(error).__name__}")
+                    orders, shadow = original, original
+            audit = dict(round_id=round_id, used=used, captured=datetime.now(timezone.utc).isoformat(),
+                         orders=[o.to_json() for o in shadow], full_v3=[o.to_json() for o in original])
+            target = folder / f"{round_id}.json"
+            temp = target.with_suffix(".tmp")
+            temp.write_text(json.dumps(audit))
+            temp.replace(target)
         except (KeyError, TypeError, ValueError) as error:
             record(db, round_id, "invalid_plan", evidence={"reason": str(error)})
             (STATE / "trials" / trial.key / "stop").write_text(f"Invalid trial inputs: {error}")
