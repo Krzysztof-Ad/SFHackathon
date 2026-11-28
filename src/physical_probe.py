@@ -1,4 +1,4 @@
-"""Build the guarded 60 MW daylight tight-span trial from the complete native V3 book."""
+"""Build the guarded 60 MW full-day tight-span trial from the complete native V3 book."""
 
 from collections import defaultdict
 from dataclasses import replace
@@ -7,11 +7,11 @@ import numpy as np
 
 from sfhackathon.strategy import BUFFER, _ladder_offsets
 
-POLICY = "60mw_daylight_tight14"
+POLICY = "60mw_full_tight14"
 
 
-def tightened_daylight_book(brief, original):
-    """Return the full 480-row book with a €14/MWh passive span only at hours 06–17 UTC."""
+def tightened_book(brief, original):
+    """Return the full 480-row book with a €14/MWh passive span on all 24 UTC products."""
     caps = brief["order_constraints"]
     products = tuple(brief["products"])
     if (
@@ -33,9 +33,6 @@ def tightened_daylight_book(brief, original):
         asks = sorted(groups[product, "sell"], key=lambda order: order.price_eur_mwh)
         if len(bids) != 10 or len(asks) != 10 or any(order.volume_mw != 6 for order in bids + asks):
             raise ValueError("Trial requires exactly ten 6 MW rungs per side on every product")
-        if not 6 <= product.hour <= 17:
-            replacement.extend(bids + asks)
-            continue
         best_bid, best_ask = bids[0].price_eur_mwh, asks[0].price_eur_mwh
         if abs(best_ask - best_bid - 2 * BUFFER) > 0.00011:
             raise ValueError("Cannot recover the native center from the inner limits")

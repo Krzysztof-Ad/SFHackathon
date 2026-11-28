@@ -16,7 +16,7 @@ import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
 from sfhackathon.trial_calibration import paired_edge
-from sfhackathon.physical_probe import POLICY, tightened_daylight_book
+from sfhackathon.physical_probe import POLICY, tightened_book
 from sfhackathon import connect
 from sfhackathon.strategy import (
     CACHE,
@@ -646,7 +646,7 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             used = False
             folder = STATE / "trials" / trial.key
             try:
-                candidate = validate_orders(brief, tightened_daylight_book(brief, original))
+                candidate = validate_orders(brief, tightened_book(brief, original))
                 if len(candidate) != len(original):
                     raise ValueError("A trial rung fell outside the active price bounds")
                 orders, used = candidate, True
