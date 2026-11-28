@@ -16,4 +16,4 @@ For a Czech bid submitted at 11:55 Prague time on D−1 for 18:00–18:15 on D, 
 
 Use UTC interval starts for joins and Europe/Prague for market gates. A full local day has 92, 96 or 100 quarter hours through daylight-saving changes. An hourly average MW can be split into assumed flat MW. For energy in MWh, distribute the hourly total across quarters using weights summing to one. A missing trade implies no observed execution, whereas a trade at €0/MWh is a genuine price. An intraday volume-weighted average price (VWAP) uses all included trades, including those later than the model decision. A model evaluated against that label estimates an index. A trading profit and loss calculation (P&L) also requires a fill assumption at the time of action.
 
-See [[czech-trading-day]], [[price-drivers-and-spreads]] and [[imbalance-and-flexibility]].
+For venue codes, instrument maturities and live release channels, see [[market-watchlist]]. For market mechanics see [[czech-trading-day]], [[price-drivers-and-spreads]] and [[imbalance-and-flexibility]].
