@@ -1,0 +1,12 @@
+# Could the team have chosen the winning strategy before the month began?
+
+## Decision specified before scoring
+
+Use the previously published 16 Czech directional and portfolio policies without changing their €2/MWh entry hurdles. Score each on the same dates and marks as [[czech-adaptive-strategies]]. At the **first auction decision for each delivery month**, select the policy with the largest cumulative net euros since 1 January, counting completed delivery days only through the first of that month minus two calendar days. Keep that policy for the entire delivery month, while its own signals update normally. Prefer the first policy in the published replay order on an exact tie. Use January–March for initial selection. Evaluate monthly from April through 25 November 2026. The primary comparison is selected net euros versus committing to the four-week mean for the whole evaluation.
+
+- Score a separate monthly selection with €10/MWh in all-in costs on the same original orders, including the option to abstain. Compare with the fixed mean, median, weekly and mean-based matched-pair rules at both costs.
+- Show the policy that would have won each month with hindsight, the best single policy across the evaluation, and how much the feasible selector earned. Compute peak-to-trough daily-close drawdown and turnover.
+- On the common April–November evaluation dates, resample contiguous seven-day blocks of the **whole vector** of each candidate’s daily net difference versus the four-week mean. Compare individual and simultaneous 95% intervals across the 15 alternatives. Repeat the simultaneous inference with 14-day blocks. This is a historical sensitivity analysis for the already explored family of policies and cost assumptions. A new sample remains necessary.
+- Freeze one new paper portfolio for delivery on 30 November while its day-ahead gate is still open. Use the four-week mean's 12-pair rule and a €2 hurdle. Use only complete daily prices through Friday 27 November, giving a one-day older signal than the usual D−2 cutoff. Run the same one-day information delay on historical matched-pair positions for context. A price pair, allocation, or cash result for 30 November is not needed to freeze those instructions.
+
+Prior historical work already used all 2026 evaluation periods. The monthly experiment tests the consequences of a rule with past-only selections. It cannot turn an explored market into a prospective test. [Existing replay](czech-adaptive-strategies.md)
