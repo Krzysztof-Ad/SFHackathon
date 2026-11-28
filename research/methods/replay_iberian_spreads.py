@@ -61,13 +61,23 @@ def file_rows(cache, kind, day):
                 return []
             raw = monthly.read(match[0])
     result = []
+    columns = [4, 5] if kind == "marginalpdbc" else None
     for line in raw.decode("latin1").splitlines():
         fields = line.strip().split(";")
+        if fields[0] == "Año":
+            columns = [fields.index(label+zone) for label in ("Máximo", "Mínimo", "Medio") for zone in ZONES]
         if fields[0].isdigit():
+            if columns is None:
+                raise ValueError(f"Missing continuous price headers in {name}")
             if list(map(int, fields[:3])) != [day.year, day.month, day.day]:
                 raise ValueError(f"Unexpected date in {name}")
-            result.append([int(fields[3]), *[float(v.replace(",", ".")) if v.strip() else np.nan
-                          for v in fields[4:-1]]])
+            prices = []
+            for j in columns:
+                value = fields[j].strip()
+                if "," in value:
+                    value = value.replace(".", "").replace(",", ".")
+                prices.append(float(value) if value else np.nan)
+            result.append([int(fields[3]), *prices])
     if not result:
         raise ValueError(f"Unrecognized OMIE report {name}")
     return result
@@ -114,7 +124,7 @@ def read_day(cache, day):
         auction[:] = da[:, [2, 1]]
     if len(im):
         for i, zone in enumerate(ZONES):
-            high, low, mean = im[:, [1+i, 4+i, 7+i]].T
+            high, low, mean = im[:, [1+i, 3+i, 5+i]].T
             valid = np.isfinite(high) & np.isfinite(low) & np.isfinite(mean)
             if ((low[valid] > mean[valid]+.011) | (mean[valid] > high[valid]+.011)).any():
                 raise ValueError(f"Mean outside traded range on {day}, {zone}")
