@@ -2,6 +2,8 @@
 
 **For an auction bid evaluated against a later intraday price, benchmark both the trailing four-week mean spread and last week’s spread for the same delivery quarter.** The first led the August–October Czech comparison and the second led the November follow-up. [[czech-spread-model-comparison]] Test whether adding forecasts of load and renewables to regularized regression or a shallow boosted tree improves the bid. A neural model can then compete using the same information and submission deadline. The strongest European studies establish that neural networks can improve next-day *price-level* forecasts. The study closest to the proposed trading decision finds that even the ranking by spread-sign accuracy can differ from the ranking by money earned. Rigorous evidence for the exact contest mark remains an open question. [Lago et al., 2021](https://doi.org/10.1016/j.apenergy.2021.116983) · [Maciejowska, Nitka and Weron, 2019](https://www.mdpi.com/1996-1073/12/4/631)
 
+The [[czech-market-inputs|Czech market-input replay]] tests how much an archived weather forecast, a neighboring price and domestic auction quantities added to price-only ridge on matched quarters.
+
 ## What won on comparable targets?
 
 | Experiment and information set | Comparison and result | Scope and reproducibility |

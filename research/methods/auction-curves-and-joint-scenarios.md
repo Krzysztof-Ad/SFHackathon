@@ -2,6 +2,8 @@
 
 Two bidders can agree on the expected intraday price and still rationally submit different limits. One may have a cheap route to exit a large fill. The other may tend to win precisely when intraday resale is poor. Three research approaches address different pieces of this problem.
 
+For realized scores under the uniform-price assumption, see the [[czech-limit-bid-results|three-policy limit replay]].
+
 ## Use curve depth to explain why identical MW shocks move prices differently
 
 In an auction with increasing supply and decreasing demand, a change in demand shifts their intersection. Locally, divide the unexpected MW by the change in net offered MW per €1/MWh of price. A shallow stack of available MW near the clearing price produces a large move. On actual step curves, use the new intersection directly. If the change crosses a price gap the response can jump abruptly. A fuel shock can change the levels of offers while an outage can remove available volume altogether. [Ziel and Steinert, X-Model, 2016](https://arxiv.org/abs/1509.00372) · [Kulakov and Ziel, renewable forecast errors and intraday prices](https://arxiv.org/abs/1903.09641)

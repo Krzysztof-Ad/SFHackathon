@@ -2,6 +2,8 @@
 
 **Keep both the four-week mean and last week’s spread for the same delivery quarter. Their rankings reversed in November.** In an August–October 2026 walk-forward comparison, the four-week rule earned the highest simulated net score and had the lowest mean absolute forecast error. In a subsequent 24-day check it lost money, while the simpler weekly rule finished first. For a team given only price history and an intraday index, these are two inexpensive benchmarks to beat. The study uses published Czech prices, assumed full acceptance and settlement at an index. It does not establish an executable return. [OTE 2025 archive](https://www.ote-cr.cz/en/statistics/yearly-market-report?date=2025-12-31) · [OTE 2026 archive](https://www.ote-cr.cz/en/statistics/yearly-market-report?date=2026-11-28)
 
+The subsequent [[czech-adaptive-strategies|strategy comparison]] adds robust, adaptive and volume-constrained alternatives, including a new January–July evaluation. It also tests scenarios in which the later price comes from a different [[czech-settlement-sensitivity|settlement market]].
+
 ## How the market moved
 
 Across **8,544 matched 15-minute intervals on 89 delivery days**, the correlation of the auction price with the later intraday weighted average was **0.918**. Yet the buyer's spread (intraday minus auction) ranged from **−€67.41 to +€82.14/MWh** between its first and 99th percentiles. Its median was only +€1.66/MWh. A model can predict the broad shape of both prices and still miss the sign or size of the trade that matters. Negative prices occurred in 115 auction quarters and 155 intraday marks. Use differences in €/MWh when prices cross zero. [Data and reproduction script](replay_spread_models.py)
