@@ -24,4 +24,4 @@ sf-health = "sfhackathon.health:main"
 
 [tool.setuptools]
 packages = ["sfhackathon", "sf_hackathon_client"]
-package-dir = { sfhackathon = "src/sfhackathon", sf_hackathon_client = "task/sf-hackathon-competition-0.4.9/sf_hackathon_client" }
+package-dir = { sfhackathon = "src", sf_hackathon_client = "task/sf-hackathon-competition-0.4.9/sf_hackathon_client" }

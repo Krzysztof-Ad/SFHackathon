@@ -11,6 +11,8 @@ Second Foundation Hackathon, Prague, 28–29 November 2026. Use the [task-alignm
 
 ## Project layout
 
+Put team Python code directly in `src/`. This directory is the `sfhackathon` package. Keep the organizer's client in the extracted kit under `task/`.
+
 Open `research/` as an Obsidian vault. Browse the [research index](research/index.md) to find notes by subject.
 
 ## Python setup
