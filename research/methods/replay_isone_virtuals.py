@@ -197,15 +197,15 @@ def run(cache, development):
     present = present[present.day.map(counts).eq(48)]
     training = present[present.day.dt.year <= (2023 if development else 2024)]
     if development:
-        future = present[present.day.dt.year.eq(2024)]
+        future = present[present.day.between("2024-01-02", "2024-12-31")]
         for kind in ("raw", "robust"):
             print("2024 selection, kind", kind, "ordinary/scored",
                   int(normal.loc["2024"].sum()), future.day.nunique())
             report(evaluate(training, future, kind))
     else:
-        for start, end in [("2025-01-01", "2025-12-31"), ("2026-01-01", "2026-10-31")]:
+        for start, end in [("2025-01-02", "2025-12-31"), ("2026-01-01", "2026-10-31")]:
             future = present[present.day.between(start, end)]
-            print(start, end, "ordinary/scored", int(normal.loc[start:end].sum()), future.day.nunique())
+            print(start, end, "ordinary/scored", int(normal.loc[f"{start[:4]}-01-01":end].sum()), future.day.nunique())
             for buy, sell, tick in [(1, 1, 0), (3, 3, 0), (7, 7, 0), (3, 5, 1), (5, 3, 1)]:
                 print("buy/sell USD/MWh and clearing cushion USD:", buy, sell, tick)
                 report(evaluate(training, future, FROZEN_MODEL, buy, sell, tick))
