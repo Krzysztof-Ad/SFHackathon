@@ -107,3 +107,29 @@ Changing the spread model while keeping the selected execution rule gave the fol
 Physical-only performed well on January 25–28 but the advantage reversed in early February. We retained the original V3 forecast fit. Pricing errors and realised fundamentals can both change in the live game. [Reproduce physical challengers](../methods/replay_physical_spread.py) · [Organizer’s data definitions](../../task/data-and-timing.md)
 
 In the archive, 348 of 474 outages announced at least seven days before start received a later end date and none received an earlier end date. The median extension was 17h45m. These were changes to published notices; individual units’ actual return times are unavailable. A spread-model feature using extension probabilities by elapsed time, estimated on matured 2023 notices, reduced overall 2024 thermal availability MAE from 769 to 648 MW. Added to the selected policy, it earned €100,727 / €62,646 / €12,426 gross, €5 stress and €15 stress. A simpler 12-hour feature earned €98,864 / €63,071 / €10,773. Both are offline challengers. The 72-hour feature needs notice vintages for outages that recently ended, plus announcements overlapping delivery day, a four-date span across the three-date live query limit. The production brief alone cannot reconstruct it. [Reproduce the notice study](../methods/replay_planned_outages.py)
+
+## Live V3 exposures and the bounded V4 trial
+
+The incumbent V3 release was `f0b3bba`. From simulated February 8–28 its completed, non-void official books earned €70,128 at the then-current 20 MW side cap. From February 9–12 sells lost €60,504 on 1,600 MWh and buys earned €5,589 on 80 MWh. Then February 13–24 produced 12 successive winning days and €110,389. February 28 earned €23,838 from 24 short positions. Across these 21 days the average correlation between adjacent-hour settlement spreads was 0.834. The sample is small, but it explains why a day of nearly identical directional bets can behave like one large position.
+
+A sizing experiment halved sells when the mean of the last 24 released hourly spreads exceeded +€10/MWh and halved buys below −€10/MWh. Revaluing actual fills proportionally at observed prices improved February 8–28 P&L from €70,128 to €86,519 and the worst day from −€26,918 to −€16,351. On February 17–28 it reduced P&L from €80,640 to €77,842. The guard cut the February 28 winner in half after a positive trailing spread preceded a −€49.66/MWh delivery-day mean. In a separate historical V4 replay it also reduced 2024 gross EUR. We left it out of the trial.
+
+The team's V4 revision combined physical-error lags with Huber, Ridge and a winsorized boosted spread model. The spread quotes used β = 0.50, a €4 margin and a €35 maximum reach from predicted day-ahead. Replaying actual incumbent quotes and reconstructed V4 decisions on identical 1 MW hourly products gave the following results. Strict-crossing fills hold the auction and settlement fixed. Stress moves entry €5/MWh against each order and reevaluates its eligibility. Some historical commodity vintages were reconstructed from cache. V4's reported January 1–February 19 results were known when assessing it, so the February 20 onward subset is more informative.
+
+| Period | V3 gross | V4 gross | V3 stressed | V4 stressed |
+|---|---:|---:|---:|---:|
+| February 13–March 1 | €6,074 | €5,826 | €3,328 | €4,195 |
+| February 17–March 1 | €3,986 | €4,086 | €1,845 | €2,895 |
+| February 20–March 1 | €2,623 | €2,640 | €866 | €1,695 |
+
+V4's gross advantage on the last window shrank from €2,165 through February 26 to €17 through March 1. A prospective paper V4 book for March 2 lost €81.39 versus €108.88 for incumbent V3 at the same size. This evidence supported a two-round operational trial at 1 MW per side, with a €250 released-loss stop and automatic restoration of V3. Neither a winning replay nor a two-day pilot establishes superiority at full size. [Trial release](https://github.com/Krzysztof-Ad/SFHackathon/commit/9f4c0b83faa599851ce6844d874a93860da16203)
+
+Both trial books cleared at a 1 MW per-hour, per-side order cap. The incumbent comparison limits were recorded at 20:33:09 and 20:34:09 UTC respectively, before either auction cleared. Shadow fills use strict crossings and the actual auction and settlement prices. They are hypothetical, while the V4 column uses complete official team receipts.
+
+| Delivery day in 2025 | V4 official cash | V4 traded MWh | V3 shadow cash | V3 shadow MWh |
+|---|---:|---:|---:|---:|
+| March 6 | +€966.75 | 21 | −€1,088.11 | 24 |
+| March 7 | −€465.94 | 20 | −€475.90 | 23 |
+| Both days | **+€500.81** | **41** | **−€1,564.01** | **47** |
+
+March 6 accounted for €2,054.87 of the €2,064.82 advantage before rounding. V4 bought 20 MWh and sold one; V3's shadow sold all 24 hours. The watchdog restored V3 immediately after the second accepted book. On the user's subsequent request the unchanged V4 forecast resumed with its 1 MW cap, released-loss and health fallback. The continued writer first submitted for March 10. [Guarded release](https://github.com/Krzysztof-Ad/SFHackathon/commit/ebce618b5ac127952044df3acb2fe3ba6618a8c2)
