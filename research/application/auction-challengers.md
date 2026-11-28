@@ -1,6 +1,6 @@
 # Which auction challenger deserves a live trial?
 
-The live writer restored V3 on simulated March 10. V4 at 1 MW per side made +€966.75, −€465.94 and −€530.62 on its three completed official books, or −€29.81 overall. The first two belonged to a separate trial from the third. The third book crossed its new €250 loss budget when the released mark was −€490.24. The watchdog restored V3 at its normal 20 MW per side. Three days at 1 MW cannot establish which predictor earns more at 20 MW. The first two days have genuine pre-clearing V3 comparisons. [Official trial comparison](simulator-strategy.md#live-v3-exposures-and-the-bounded-v4-trial)
+The live writer restored V3 on simulated March 10. V4 at 1 MW per side made +€966.75, −€465.94 and −€530.62 on its three completed official books, or −€29.81 overall. The first two belonged to a separate trial from the third. The third book crossed its new €250 loss budget when the released mark was −€490.24. The watchdog restored V3 at its normal 20 MW per side. V3 earned €33,438.29 officially across the eight complete days from March 11–18, including a −€25,005.18 day and a +€30,849.76 day. Three days at 1 MW cannot establish which predictor earns more at 20 MW. The first two days have genuine pre-clearing V3 comparisons. [Official trial comparison](simulator-strategy.md#live-v3-exposures-and-the-bounded-v4-trial)
 
 ## Testing delayed thermal restarts
 
@@ -32,7 +32,9 @@ The leading challenger uses the original V4 book unless an hour has positive exp
 | 2025 Jan 1–Mar 11 | **25,102** | **16,443** | **6,135** |
 | 2025 Feb 20–Mar 11 | 3,758 | 978 | −1,634 |
 
-Against V4, this rule gained €2,891 gross and €2,115 under €5 stress over the 70 simulated days. Both had the same worst gross day (−€1,623). On the full 2024 archive the selective variant earned €83,078 versus V4's €84,151. Its worst 2024 day lost €2,135 versus €1,865 for V4. The feature is a candidate for forward paper comparison at 1 MW.
+Against V4, this rule gained €2,891 gross and €2,115 under €5 stress over the 70 simulated days. Both had the same worst gross day (−€1,623). On the full 2024 archive the selective variant earned €83,078 versus V4's €84,151. Its worst 2024 day lost €2,135 versus €1,865 for V4. Across ten consecutive seven-day blocks beginning January 1, the selective variant beat V4 on seven at gross and on seven at €5 adverse. Its gross advantage was €1,196 after removing its best week. The feature is a candidate for forward paper comparison at 1 MW.
+
+For simulated March 17 we froze the two books while the organizer still showed the round open at 20:44:29 UTC, 30.6 seconds before its deadline. No product had a positive extension estimate. V4 and the selective policy therefore both earned €1,455.31 in paper fills. This verifies fallback behavior on an unaffected day. The exact pre-auction JSON has SHA-256 `d2a44c8f1497d55d813008667da3c8b354015e1b222f002bfe01506c9e632e84`.
 
 ## Alternatives on identical auction prices
 

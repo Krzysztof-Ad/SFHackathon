@@ -98,6 +98,12 @@ def main():
             print("Worst daily EUR", cash.resample("D").sum().min().unstack().round(), sep="\n")
             if start.year == 2025:
                 print("From February 20", cash.loc["2025-02-20":].sum().unstack().round(), sep="\n")
+                daily = (cash["Only affected hours"] - cash["V4"]).resample("D").sum()
+                weeks = daily.groupby((daily.index - start).days // 7).sum()
+                summary = pd.DataFrame({"positive_blocks": (weeks > 0).sum(), "blocks": len(weeks),
+                                        "best_block": weeks.max(), "worst_block": weeks.min(),
+                                        "total_without_best": weeks.sum() - weeks.max()})
+                print("Increment over V4 across consecutive seven-day blocks", summary.round(), sep="\n")
 
 
 if __name__ == "__main__":
