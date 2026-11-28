@@ -16,7 +16,7 @@ import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
 from sfhackathon.trial_calibration import paired_edge
-from sfhackathon.physical_probe import POLICY, PROBE_MW, physical_orders, mixed_probe
+from sfhackathon.physical_probe import POLICY, physical_centers, mixed_probe
 from sfhackathon import connect
 from sfhackathon.strategy import (
     CACHE,
@@ -643,11 +643,10 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
                 plan_orders(model, brief, commodities, history_context=context, revisions=live_rev),
             )
             original = orders
-            shadow = original
             used = False
             folder = STATE / "trials" / trial.key
-            directory = Path("/private/tmp/sfh-thermal-gate")
-            receipt = directory / f"forward-{delivery_day}.json"
+            directory = Path("/private/tmp/sfh-thermal-gate/multirow")
+            receipt = directory / f"centers-{delivery_day}.json"
             wait_until = min(deadline_mono - 5., time.monotonic() + 12.)
             while not receipt.exists() and time.monotonic() < wait_until:
                 time.sleep(0.3)
@@ -656,15 +655,15 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
                     status = client.get_game_status()
                     if str(status["current_round"]["id"]) != round_id:
                         return
-                    physical = physical_orders(status, brief, directory, PROBE_MW)
-                    orders, shadow = mixed_probe(brief, original, physical)
+                    physical = physical_centers(status, brief, directory)
+                    orders = mixed_probe(brief, original, physical)
                     orders = validate_orders(brief, orders)
                     used = True
                 except (APIError, OSError, KeyError, ValueError, TypeError) as error:
                     log(f"Using full V3 book because the paper receipt is unavailable: {type(error).__name__}")
-                    orders, shadow = original, original
+                    orders = original
             audit = dict(round_id=round_id, used=used, policy=POLICY, incumbent_release="f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff", captured=datetime.now(timezone.utc).isoformat(),
-                         orders=[o.to_json() for o in shadow], full_v3=[o.to_json() for o in original])
+                         orders=[o.to_json() for o in orders], full_v3=[o.to_json() for o in original])
             target = folder / f"{round_id}.json"
             temp = target.with_suffix(".tmp")
             temp.write_text(json.dumps(audit))

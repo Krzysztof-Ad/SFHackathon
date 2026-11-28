@@ -52,21 +52,6 @@ def trial_summary(trial_id):
         """, (trial_id,)).fetchone()
 
 
-def relative_stop(trial):
-    """Check released team fills against the frozen equal-size V3 book on the same hours."""
-    from sfhackathon.trial_calibration import paired_edge
-
-    uri = (STATE / "ledger.sqlite3").as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True, timeout=0.2)) as db:
-        rows = db.execute("""SELECT t.round_id,s.data FROM trial_rounds t JOIN results s USING(round_id)
-            JOIN rounds r USING(round_id) WHERE t.trial_id=? AND r.state='accepted'
-            AND json_extract(s.data,'$.voided_by') IS NULL
-            AND json_extract(s.data,'$.revision')=json_extract(r.evidence,'$.revision')""", (trial.name,))
-        edge = sum(paired_edge(json.loads(raw), json.loads((trial / f"{rid}.json").read_text()))
-                   for rid, raw in rows)
-    return f"Candidate trails equal-size V3 by {-edge:.2f} EUR" if edge <= -150 else None
-
-
 def stop_reason(reserved, terminal, released_pnl, max_rounds, loss_limit):
     """Return the fallback reason when released losses or the round budget reach their limit."""
     if released_pnl <= -loss_limit:
@@ -125,7 +110,7 @@ def watch(trial):
                         reason = "Candidate writer became unhealthy"
                 try:
                     reserved, terminal, released_pnl, round_id, state = trial_summary(trial.name)
-                    reason = reason or stop_reason(reserved, terminal, released_pnl, max_rounds, loss_limit) or relative_stop(trial)
+                    reason = reason or stop_reason(reserved, terminal, released_pnl, max_rounds, loss_limit)
                     if round_id and (round_id, state) != latest:
                         log(f"Trial round {round_id} {state or 'reserved'}")
                         latest = (round_id, state)

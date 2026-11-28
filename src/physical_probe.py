@@ -1,28 +1,28 @@
 """Convert the frozen predeadline physical paper book into orders for a separate, guarded writer."""
 
 from pathlib import Path
+from collections import defaultdict
 import hashlib
 import json
 import numpy as np
 import pandas as pd
-from sf_hackathon_client import Order
+from sfhackathon.strategy import build_ladder_orders
 
 
-PROBE_MW = 20.0
-POLICY = "daytime_midpoint_three_v1"
+POLICY = "60mw_daylight_midpoint_three"
 ARTIFACTS = {
     "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
     "physical.pkl": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f",
 }
 
 
-def physical_orders(status, brief, directory, mw):
-    """Return the matching physical limits at mw per side, rejecting late, incomplete or different-round inputs."""
+def physical_centers(status, brief, directory):
+    """Read the frozen hourly physical centers for the matching open 60 MW auction."""
     r = status["current_round"]
     now = pd.Timestamp(status["server_time"])
     deadline = pd.Timestamp(r["submission_deadline"])
     day = pd.Timestamp(r["delivery_day"]).date()
-    receipt_path = Path(directory) / f"forward-{day}.json"
+    receipt_path = Path(directory) / f"centers-{day}.json"
     receipt = json.loads(receipt_path.read_text())
     game_id = str(status["game"]["id"])
     if r["state"] != "open" or now >= deadline:
@@ -46,14 +46,13 @@ def physical_orders(status, brief, directory, mw):
         raise ValueError("Paper book has unexpected model digests")
     caps = brief["order_constraints"]
     if (
-        caps["max_orders_per_side_per_product"] != 1
-        or min(caps["max_buy_mw_per_product"], caps["max_sell_mw_per_product"]) != 20
-        or not (0 < mw <= 20)
-        or abs(round(mw * 1000) - mw * 1000) > 1e-8
+        receipt.get("kind") != "price_centers"
+        or receipt.get("order_constraints") != caps
+        or caps["max_orders_per_side_per_product"] != 10
+        or caps["max_buy_mw_per_product"] != 60
+        or caps["max_sell_mw_per_product"] != 60
     ):
-        raise ValueError(
-            "Physical paper orders require a supported size and the 20 MW single-row phase"
-        )
+        raise ValueError("Expected the frozen ten-row, 60 MW auction")
     path = receipt_path.with_suffix(".parquet")
     if hashlib.sha256(path.read_bytes()).hexdigest() != receipt["price_sha256"]:
         raise ValueError("Physical paper book digest mismatch")
@@ -66,53 +65,35 @@ def physical_orders(status, brief, directory, mw):
         or grid[0].date() != day
     ):
         raise ValueError("Paper book products differ from the live brief")
-    orders = []
-    for product, buy, sell in zip(
-        brief["products"], book.phys_buy, book.phys_sell, strict=True
-    ):
-        if not (
-            np.isfinite([buy, sell]).all()
-            and caps["price_floor_eur_mwh"] <= buy < sell <= caps["price_cap_eur_mwh"]
-        ):
-            raise ValueError("Physical paper book contains invalid limits")
-        orders.extend(
-            [
-                Order(product, "buy", float(buy), mw),
-                Order(product, "sell", float(sell), mw),
-            ]
-        )
-    return orders
+    centers = book.da + (2 * book.sp2).clip(-35, 35)
+    if not np.isfinite(centers).all():
+        raise ValueError("Nonfinite physical price center")
+    return centers
 
 
-def mixed_probe(brief, original, candidate):
-    """Replace three daytime limits per side with V3/physical midpoints at the original 20 MW."""
-    from dataclasses import replace
-
-    grid = set(brief["products"])
-    physical = {(o.delivery_utc, o.side): o for o in candidate}
-    expected = {(product, side) for product in grid for side in ("buy", "sell")}
-    if (
-        len(grid) != 24
-        or len(physical) != 48
-        or set(physical) != expected
-        or len(original) != 48
-        or {(o.delivery_utc, o.side) for o in original} != expected
-        or any(o.volume_mw != PROBE_MW for o in (*candidate, *original))
-    ):
-        raise ValueError(
-            "Expected 24 hourly products with one full-size order per side"
-        )
-    cohort = brief["products"][0].date().toordinal() % 4
-    selected = {p for p in grid if 6 <= p.hour <= 17 and p.hour % 4 == cohort}
-    if len(selected) != 3:
-        raise ValueError(
-            "The rotating daytime trial needs exactly three selected products"
-        )
-    trial = []
+def mixed_probe(brief, original, physical):
+    """Move the native ladder halfway to the physical center on three rotating UTC hours."""
+    groups = defaultdict(list)
     for order in original:
-        if order.delivery_utc in selected:
-            other = physical[order.delivery_utc, order.side]
-            price = float(np.round((order.price_eur_mwh + other.price_eur_mwh) / 2, 4))
-            order = replace(order, price_eur_mwh=price)
-        trial.append(order)
-    return trial, original
+        groups[order.delivery_utc, order.side].append(order)
+    products = brief["products"]
+    cohort = products[0].date().toordinal() % 4
+    selected = [p for p in products if 6 <= p.hour <= 17 and p.hour % 4 == cohort]
+    if len(selected) != 3 or len(original) != 480:
+        raise ValueError("Trial needs a complete 24-hour native book")
+
+    centers = []
+    for product in selected:
+        bids, asks = groups[product, "buy"], groups[product, "sell"]
+        if len(bids) != 10 or len(asks) != 10 or any(o.volume_mw != 6 for o in bids + asks):
+            raise ValueError("Trial requires native ten-rung, equal-size ladders")
+        best_bid = max(o.price_eur_mwh for o in bids)
+        best_ask = min(o.price_eur_mwh for o in asks)
+        if abs(best_ask - best_bid - 9) > 0.00011:
+            raise ValueError("Cannot recover the native center from the inner limits")
+        native = (best_bid + best_ask) / 2
+        centers.append((native + physical.loc[product]) / 2)
+    replacement = build_ladder_orders({**brief, "products": selected}, np.array(centers))
+    if len(replacement) != 60:
+        raise ValueError("Midpoint reached an auction boundary")
+    return [o for o in original if o.delivery_utc not in selected] + list(replacement)
