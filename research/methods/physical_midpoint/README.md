@@ -103,3 +103,5 @@ The August study separates day-ahead and spread forecast errors and records the 
 ## Public standings and October strategy studies
 
 The top-three analysis estimates effective exposure to four six-hour spread blocks and checks the coefficients against October marks. The two registered October paper studies assess sale-only size reduction and whether a trailing relative-cash signal can choose between native and capped V5. [Public exposure estimates](public_exposures/README.md) · [October sizing result](sale_veto/README.md) · [Lagged trust rule](lagged_trust/design.json)
+
+Adding frozen physical and relative day-ahead forecasts to block effects improved October public-return error for all three leading teams. For our own team the same inputs raised sign accuracy on actually filled hours from 48% to 59%. The lagged relative-cash selector underperformed both fixed books across its 12 subsequent gate receipts. [Exposure estimates with gate inputs](public_gate_exposures/README.md) · [Twelve-day model-trust results](lagged_trust/README.md)

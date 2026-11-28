@@ -1,0 +1,10 @@
+{
+  "day": "2025-10-29",
+  "round_id": "1124684f-0f21-4eb7-9fd3-a6c5ca624aac",
+  "source": "dca68e09b4cc024f76b715b1d6010763d831b9ec6b3aca9fe0cb2cfdbabe08d0",
+  "coef_sha256": "4e3232aa565b562cc7af313a81d88a7dfd4ba691bffbaae9a9ea8651f9b4512b",
+  "prediction_sha256": "801c3e21a7ea1ac2081c23f3e88388c46ca847d4e812c30672736e0a07400467",
+  "before": "2026-11-28 23:45:17.108929+00:00",
+  "after": "2026-11-28 23:45:17.175005+00:00",
+  "deadline": "2026-11-28 23:45:30+00:00"
+}
