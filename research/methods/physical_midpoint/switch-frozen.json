@@ -1,0 +1,10 @@
+{
+  "name": "headgap_high",
+  "feature": "headgap",
+  "mode": "high",
+  "threshold": 4.7339123088741655,
+  "worst_fold": 50.41164059385546,
+  "mean_fold": 491.9218003582714,
+  "first": 933.4319601226873,
+  "second": 50.41164059385546
+}
