@@ -27,7 +27,7 @@ The kit and the separately downloadable historical dataset are available from ro
 
 1. **Forecast the settlement spread.** Use only inputs available at that simulated gate. Compare a simple same-hour spread estimate with one that uses wind, solar, inflexible load, announced outages and fuel prices. Judge improvements on later delivery days by simulated EUR earned.
 2. **Choose a side, limit and MW for each hour.** A positive expected spread favors a buy and a negative one favors a sale, conditional on the order clearing. Include the possibility that filling at a particular price changes the expected settlement spread. Use historical auction curves to estimate how order size affects clearing. Treat zero-team settlement as a baseline whose accuracy can change in live play.
-3. **Reconcile each accepted book with its outcome.** Keep the round ID and receipt. Compare submitted MW, filled energy, clearing price, settlement and released P&L. Use the official cumulative score for ranking. Public standings freeze near the end while the team can still see its own released results. [Scores and standings](sf-hackathon-competition-0.4.9/04_client-guide.md#read-scores-and-standings)
+3. **Reconcile each accepted book with its outcome.** Keep the round ID and receipt. Compare submitted MW, filled energy, clearing price, settlement and released P&L. Use the official cumulative score for ranking. Public standings freeze near the end while the team can still see its own released results. [Scores and standings](sf-hackathon-competition-0.4.9/04_client-guide.md#read-scores-and-standings) · [Live leaderboard](https://hackathon.ana.secfo.dev/)
 
 ## Desk references
 
