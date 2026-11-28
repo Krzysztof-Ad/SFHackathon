@@ -11,7 +11,15 @@ from paper_tight_side import decision, digest
 
 
 def score(
-    day, papers, centers, decisions, curves, ledger, auction, retrospective=False
+    day,
+    papers,
+    centers,
+    decisions,
+    curves,
+    ledger,
+    auction,
+    retrospective=False,
+    v5=None,
 ):
     """Re-clear four books for a complete gate. Prospective runs require an intact decision receipt."""
     book_path = papers / f"ladders-{day}.json"
@@ -22,6 +30,31 @@ def score(
     if source_hash != paper["physical_price_sha256"]:
         raise ValueError("Forecast is different from the one registered with the book")
     choices = decision(paper, forecast)
+    if v5:
+        if not retrospective:
+            raise ValueError(
+                "The spread agreement study uses a separately registered rule"
+            )
+        v5_receipt = json.loads((v5 / f"{day}.json").read_text())
+        v5_path = v5 / f"forecast-{day}.parquet"
+        if (
+            v5_receipt["round_id"] != paper["round_id"]
+            or digest(v5_path) != v5_receipt["forecast_sha256"]
+            or pd.Timestamp(v5_receipt["server_after_book"])
+            >= pd.Timestamp(paper["logged_deadline"])
+            or pd.Timestamp(v5_receipt["deadline"])
+            != pd.Timestamp(paper["logged_deadline"])
+        ):
+            raise ValueError("Unmatched or late V5 forecast")
+        older = pd.read_parquet(forecast_path).sp2
+        newer = pd.read_parquet(v5_path).physical_spread
+        if not older.index.equals(newer.index) or not np.isfinite([older, newer]).all():
+            raise ValueError("Incomplete or mismatched hourly forecasts")
+        choices = np.select(
+            [(older > 0) & (newer > 0), (older < 0) & (newer < 0)],
+            ["buy", "sell"],
+            default="native",
+        ).tolist()
     if not retrospective:
         receipt = json.loads((decisions / f"{day}.json").read_text())
         deadline = pd.Timestamp(paper["logged_deadline"])
@@ -67,13 +100,23 @@ def score(
         residual, _ = auction.validate_reinsertion(
             grid, auction.arrays(own), clearing, (fills.buy, fills.sell)
         )
-        for name, bt, st in (
+        side = choices[i]
+        policies = [
             ("native", False, False),
             ("tight", True, True),
-            ("gate_side", choices[i] == "buy", choices[i] == "sell"),
-            ("opposite", choices[i] == "sell", choices[i] == "buy"),
-            ("both_if_selected", choices[i] != "native", choices[i] != "native"),
-        ):
+            ("gate_side", side == "buy", side == "sell"),
+            ("opposite", side == "sell", side == "buy"),
+            ("both_if_selected", side != "native", side != "native"),
+        ]
+        if v5:
+            policies.append(("veto", side != "sell", side != "buy"))
+        observed = auction.arrays(own)
+        frozen_native = (native[0, i], native[1, i], native[2, i], native[2, i])
+        actual_is_native = all(
+            np.array_equal(np.sort(left), np.sort(right))
+            for left, right in zip(observed, frozen_native, strict=True)
+        )
+        for name, bt, st in policies:
             bid = (tight if bt else native)[0, i]
             ask = (tight if st else native)[1, i]
             qty = native[2, i]
@@ -82,7 +125,7 @@ def score(
             volume = b0 + s0
             pnl = net * (mark - p)
             edge = ((b0 - s1) * (mark - p), (b1 - s0) * (mark - p))
-            if not bt and not st:
+            if not bt and not st and actual_is_native:
                 net, volume, pnl = (
                     original_net,
                     fills.buy + fills.sell,
@@ -126,6 +169,11 @@ if __name__ == "__main__":
     p.add_argument("stop", type=pd.Timestamp)
     p.add_argument("--retrospective", action="store_true")
     p.add_argument(
+        "--v5",
+        type=Path,
+        help="Use the sign of both registered physical forecasts as the hourly selector",
+    )
+    p.add_argument(
         "--ledger",
         type=Path,
         default=Path.home() / ".local/state/sfhackathon/live/ledger.sqlite3",
@@ -144,6 +192,7 @@ if __name__ == "__main__":
             a.ledger,
             auction,
             a.retrospective,
+            a.v5,
         )
         for d in pd.date_range(a.start, a.stop, inclusive="left")
     )

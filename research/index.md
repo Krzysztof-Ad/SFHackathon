@@ -6,6 +6,7 @@
 
 | Decision | Where to look |
 |---|---|
+| How do the leading teams earn their advantage? | [Public return attribution and execution tests](application/top-three-public-returns.md) |
 | What should we bid in the simulator? | [Strategy comparison and live preview](application/simulator-strategy.md) |
 | Which forecast providers, revisions & 15m features drive spread? | [Forecast providers, revisions, 15-minute structure and regimes](application/forecast-providers-and-renewables.md) |
 | How do 60/180 MW ladders, 15m balancing & thermal notices affect P&L? | [Day-ahead curves, 15-minute balancing mechanics and thermal outage notices](application/curves-balancing-and-thermal-notices.md) |
