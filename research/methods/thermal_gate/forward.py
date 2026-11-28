@@ -105,7 +105,22 @@ def capture(c, model, physmodel):
     if rows == 10:
         out["center"] = center
         out["util"] = v.build_feature_matrices(current, ctx)[1]["util"].to_numpy()
-        out = out[["da", "sp2", "sp2physical", "center", "util"]]
+        released = ctx.loc[(ctx.index >= gate - DAY) & (ctx.index < gate)]
+        out["trail_hours"] = int(
+            np.isfinite(released[v.SETTLE] - released[v.CLEAR]).sum()
+        )
+        out = out[
+            [
+                "da",
+                "sp2",
+                "sp2physical",
+                "center",
+                "util",
+                "trail",
+                "trail_hours",
+                "sp4",
+            ]
+        ]
 
     # Sibling paper refits reuse these exact pre-clearing inputs without extra feed requests.
     comparison = ROOT / "gate-inputs"

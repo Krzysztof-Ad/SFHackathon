@@ -58,7 +58,7 @@ The monthly paper comparison keeps the physical specification and recalibrates i
 
 Set `SFH_THERMAL_MONTHS=/private/tmp/sfh-thermal-monthly` for the active observer. Run `monthly.py fit 2025-05-01` to make a versioned monthly fit and `monthly.py replay 2025-05-01` to create like-for-like reconstructed books. For scoring, set `SFH_THERMAL_DATA` to the generated `2025-05/monthly` or `2025-05/frozen` folder and pass `--curves-dir /private/tmp/sfh-thermal-gate` to `score.py`. Run `monthly.py watch` against the primary data directory for open-round monthly paper captures. The recorder shares the primary observer's timestamped numerical feature snapshot and obtains one status response after pricing. It prepares future monthly fits in advance. The first June monthly book preceded the shared snapshot mechanism and used a separately verified live gate capture. [Monthly implementation](monthly.py)
 
-At 60 or 180 MW with ten rows, the primary observer emits gate forecasts into `$SFH_THERMAL_DATA/multirow/centers-YYYY-MM-DD.parquet` with columns `da`, `sp2`, `sp2physical`, `center` and `util` on the UTC delivery index. The accompanying JSON receipt includes the round, game, gate, before/after server times, deadline, price and model hashes and the brief's original `order_constraints`. Receipts have `kind=price_centers`. Other researchers can price their own ladders from these observations and the brief limits.
+At 60 or 180 MW with ten rows, the primary observer emits gate forecasts into `$SFH_THERMAL_DATA/multirow/centers-YYYY-MM-DD.parquet` with columns `da`, `sp2`, `sp2physical`, `center`, `util`, `trail`, `trail_hours` and `sp4` on the UTC delivery index. The accompanying JSON receipt includes the round, game, gate, before/after server times, deadline, price and model hashes and the brief's original `order_constraints`. Receipts have `kind=price_centers`. Other researchers can price their own ladders from these observations and the brief limits.
 
 [Why V3 missed individual settlements and how a gate-known switch performed](failures.md)
 
@@ -76,3 +76,20 @@ After charging €5 per filled MWh the alternative lost €1,507 and €3,396 ve
 The realized DA floor also broke in live 2025. Among 4,248 released hours from 1 January through 26 June, three cleared below €8.50/MWh. On 8 June, 11 and 13 UTC cleared at €8.488/MWh and noon at −€1/MWh. This experiment keeps the original legal price limits.
 
 With the same environment and private inputs as above, run `transmission.py --end 2025-06-26`, point `SFH_THERMAL_DATA` at its `transmission/` output and run `score.py --curves-dir /private/tmp/sfh-thermal-gate`. Restore the original data path and run `transmission_grade.py` for the paired diagnostics. The fitted response is `transmission/response.json`, SHA256 `a894c6b4bfe54ab204102515b86d799219ec7cdcf560e8ba9063c2944a3343bc`. [Response specification](transmission.py) · [Paired comparison](transmission_grade.py)
+
+## Gate probability of a positive daily spread
+
+The event is a positive arithmetic mean of the 24 hourly settlement-minus-clearing spreads. The weather classifier uses one row per day. It combines the four providers' physical levels, disagreement with DA weights, forecast revisions, announced thermal capacity, gate utilization, and the fully released load, wind, solar and thermal errors from D−1 00–11 UTC and the whole of D−2. It fits a standard-scaled logistic regression with fixed L2 regularization (C=0.1). The training set contains 819 complete delivery days through 30 March 2025, of which 418 had positive mean spread. It prices no orders. [Classifier and observer](shortage.py)
+
+The retrospective check covers 91 complete days from 1 April through 30 June. The input reconstruction uses the original saved predeadline numerical snapshots beginning 2 June. Probability receipts for the frozen classifier itself start on 5 July. The fitted artifact has SHA256 `63782727d3bc1f810712210a0d6bc0b9299f88b2ab9bec375a92f8a3fc9ad8e5`.
+
+| 2025 window | Positive days | Weather AUC | Weather Brier | Fixed training prior Brier | Calendar season only Brier | Trailing 30 fully settled days Brier |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| April | 10 / 30 | 0.815 | 0.176 | 0.254 | 0.230 | 0.241 |
+| May | 11 / 31 | 0.577 | 0.224 | 0.253 | 0.233 | 0.246 |
+| June | 14 / 30 | 0.527 | 0.253 | 0.251 | 0.250 | 0.274 |
+| All | 35 / 91 | 0.654 | 0.218 | 0.253 | 0.238 | 0.254 |
+
+The model's Brier improvement over the training prevalence was 0.0346, with a 95% seven-day block bootstrap interval of −0.0055 to 0.0666. On the 75 dates with native frozen physical forecasts available, ROC AUC was 0.635 for the classifier, 0.600 for the original daily average blended physical spread and 0.576 for D−1 morning spread persistence. The lower-probability group showed the clearest separation. Among 35 days below 0.35, eight were positive and the group mean spread was −€23.93/MWh. Of 21 days above 0.50, 11 were positive and the group mean was +€0.77/MWh. Two days exceeded 0.65. On 15 June the probability was 0.654 and the realized mean spread was −€66.71/MWh. This sample supports paper monitoring and provides weak evidence for an automatic shortage-day switch. [Matched probabilities and baselines](shortage_grade.py)
+
+Run `shortage.py fit` once to produce the model and fingerprint, then `shortage.py offline` and `shortage_grade.py --start 2025-04-01 --end 2025-06-30`. Run `shortage.py watch` for independent predeadline forecasts, which use the existing gate snapshot plus one public status response. Each local `shortage/forward/YYYY-MM-DD.json` contains its round, probability, confirmed open timestamp, and source/model digests. Add `--prospective` to the grading command for a date interval carrying these receipts.
