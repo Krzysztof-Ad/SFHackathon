@@ -13,20 +13,22 @@
   "source_sha256": {
     "auction.py": "4341b5c0bb8add129b7ab7e26398dba32b9156419026643500ee49505ccf99d2",
     "book.py": "bf31c70ef824d6d6f7f991db255539b93244af7d4623fdbf0f12ff2c7edc48cf",
-    "candidate.py": "1b4b2c46ea4e82524148e7d8604f012762d184b15db59678d6d01a2a5b64bc3e",
+    "candidate.py": "636f08b7073943c83186f8874db2a7d7327ce0e0ba13cf5d8831a89fd135054f",
     "connection.py": "cf9d913eb69413eb4ce04bd610ce0ae2060c3f130b3d818b929964c419232d79",
     "feeds.py": "256407b0c9da9d5073f8538c0cafda6413e26e08a28cef9d5c354252d602572f",
     "follow.py": "683e4ba55373b05b0fbe3c67bcc16a8f856d05d5a385b171a49091643dcd608d",
     "forward.py": "d392849d701b5df393ca011451a116759f702f0e538e3aee499a35ab8800ed16",
     "frozen.py": "a7e4cd10d8a4ec389cd5b20fa6f6cd92fecdd40e112a676c42f9f8865c0ffef2",
     "ledger.py": "5093a8da97bc4bc6ca895db227d409858370648c2784730dbda259c873114650",
-    "physical.py": "9b9544353aadfcba5c489017c52a2e883267e3e289b1674511d419100b49f042",
-    "score.py": "b94223770bdcdd35b6ae9e751a525b3994cefe631f2c15ca2fb2a5d36ee4fc4e"
+    "physical.py": "cbbe67f9e608f8064402b59b6dbdf49a4c8d6ea11b5d710b60308a103040695d",
+    "score.py": "b94223770bdcdd35b6ae9e751a525b3994cefe631f2c15ca2fb2a5d36ee4fc4e",
+    "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c"
   },
   "private_artifact_sha256": {
     "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
     "physical.pkl": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f",
-    "training-gates.parquet": "4ecf3930adc85c659061e42df8c4daab33ce59ddc1fc88a3297dc7a286133cc4",
+    "training-da-gates.parquet": "edcb88c5d8d0b54d6837323852443da2e8262e44d4bc73f671f29376966b6a8a",
+    "training-physical-gates.parquet": "bb7d229b4be81a4a20cc9b5bcb2bdc0b7d91a721b8f2beea7d3390a1310f1fc0",
     "training-prompt.parquet": "b3e86267720c217e2850d82080c5c0d6e1f6e068319184f206327d4b6b8b0120"
   },
   "dependency_lock_sha256": "297c3382ff2b30674bcbcced895731cd1d0e778ce400c753b3a7f303149bdd7d",

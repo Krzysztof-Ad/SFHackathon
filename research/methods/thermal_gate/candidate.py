@@ -35,8 +35,9 @@ def gates():
         lv = st._load_live_from_db()
         rev = st._load_revisions_from_db()
         ledger = pd.read_sql("select * from live_commodities", c)
-    h = pd.concat([hist, lv]).sort_index()
-    h = h[~h.index.duplicated(keep="last")]
+    # Prefer the released live row on the archive boundary before sorting.
+    h = pd.concat([hist, lv])
+    h = h[~h.index.duplicated(keep="last")].sort_index()
     # The ledger's last stored vintage is useful when it predates the historical gate.
     quote_sources = [pd.read_parquet(ARCHIVE / "commodity_quotes"), ledger]
     quote_sources.extend(
@@ -77,9 +78,9 @@ def add_merit(xd, quotes):
     return x
 
 
-def frozen_training():
+def frozen_training(kind):
     """Read the gate-aligned training panel and prompt vintages used by the frozen April models."""
-    h = pd.read_parquet(MODELS / "training-gates.parquet")
+    h = pd.read_parquet(MODELS / f"training-{kind}-gates.parquet")
     q = pd.read_parquet(MODELS / "training-prompt.parquet")
     if h.index.max() >= CUT or not h.index.is_unique:
         raise ValueError("Training rows extend beyond the fixed March cutoff")
@@ -87,7 +88,7 @@ def frozen_training():
 
 
 def train():
-    h, q = frozen_training()
+    h, q = frozen_training("da")
     train = h.loc[h.index < CUT].dropna(subset=[v.CLEAR, v.SETTLE])
     with threadpool_limits(limits=1):
         v4 = v.fit_settlement(train)

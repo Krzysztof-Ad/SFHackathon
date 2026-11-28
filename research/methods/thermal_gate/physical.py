@@ -42,7 +42,7 @@ def feats(ev, ctx):
 
 
 def trainphysical():
-    h, _ = frozen_training()
+    h, _ = frozen_training("physical")
     h = h[h.index < CUT].dropna(subset=[v.CLEAR, v.SETTLE])
     yy = error(h)
     y = h[v.SETTLE] - h[v.CLEAR]
