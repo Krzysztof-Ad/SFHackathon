@@ -101,9 +101,8 @@ def daylight_books(v3, physical, slope, hours, cap, rows=10, floor=-500.0, ceili
     }
 
 
-def matched_centers(directory, frame, outlook, trailed_switch=False, daylight_midpoint=False):
-    """Match immutable empirical physical centers to accepted and fully released V3 books."""
-    plan = {}
+def matched_captures(directory, frame):
+    """Yield gate captures alongside the same round's fully settled native V3 center."""
     for path in sorted(directory.glob("forward-*.parquet")):
         if not path.with_suffix(".json").exists():
             continue
@@ -119,6 +118,13 @@ def matched_centers(directory, frame, outlook, trailed_switch=False, daylight_mi
         ):
             continue
         v3 = (target.v3_buy + target.v3_sell) / 2
+        yield captured, v3
+
+
+def matched_centers(directory, frame, outlook, trailed_switch=False, daylight_midpoint=False):
+    """Build wider candidates from matched predeadline and settled inputs."""
+    plan = {}
+    for captured, v3 in matched_captures(directory, frame):
         if trailed_switch:
             books = {cap: trailed_books(v3, captured, cap) for cap in (60, 180)}
         else:

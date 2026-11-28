@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from replay_v3_allocation import LEDGER
+from replay_v3_directional_size import confirmed_direction, size_books
 from replay_v3_physical_ladders import (
     cross_books,
     daylight_books,
@@ -181,6 +182,8 @@ def capture(client, ledger, centers, output):
     floor, ceiling = caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"]
     books = cross_books(center, physical, lam, cap, floor=floor, ceiling=ceiling)
     books.update(daylight)
+    direction = confirmed_direction(saved)
+    books.update(size_books(native, direction))
     books["V3_native"] = native
     if any(not np.isfinite(book).all() or not (book[0] < book[1]).all() for book in books.values()):
         raise ValueError("Candidate books contain invalid or crossed price levels")
@@ -204,6 +207,7 @@ def capture(client, ledger, centers, output):
             "order_constraints": caps,
             "incumbent_acceptance": acceptance,
             "full_v3": original,
+            "size_rule_direction": direction.tolist(),
             "physical_price_sha256": receipt["price_sha256"],
             "physical_model_sha256": receipt["phys_sha256"],
             "delivery": [product.isoformat() for product in saved.index],

@@ -49,7 +49,9 @@ def score(ledger, papers, curve_files):
 
 def reclear(frame, raw, plan, curve_files, shocks=(0, 5)):
     """Score a prepared plan by inserting its quote arrays into matched live auctions."""
-    official = raw[raw.complete].groupby("time")[["cash", "filled"]].sum()
+    own = raw[raw.complete].copy()
+    own["position"] = own.filled * own.side.map({"buy": 1, "sell": -1})
+    official = own.groupby("time")[["cash", "filled", "position"]].sum()
     matched = set()
     rows = []
     for path in curve_files:
@@ -78,8 +80,10 @@ def reclear(frame, raw, plan, curve_files, shocks=(0, 5)):
                 np.array([actual.v3_sell]),
                 np.array([20.0]),
             )
-            cash, filled = official.loc[stamp, ["cash", "filled"]]
-            rows.append((stamp, 20, "official", "observed", 0, cash, filled, 0, 0))
+            cash, filled, actual_net = official.loc[stamp, ["cash", "filled", "position"]]
+            rows.append(
+                (stamp, 20, "official", "observed", 0, cash, filled, 0, 0, actual_net, actual_net)
+            )
             rows.append(
                 (
                     stamp,
@@ -91,6 +95,8 @@ def reclear(frame, raw, plan, curve_files, shocks=(0, 5)):
                     buy + sell,
                     0,
                     0,
+                    buy - sell,
+                    actual_net,
                 )
             )
             i, books = plan[stamp]
@@ -101,18 +107,46 @@ def reclear(frame, raw, plan, curve_files, shocks=(0, 5)):
                     ("observed", supply, demand, 0, 0),
                     ("scaled", scaled_supply, scaled_demand, num_buy, num_sell),
                 ):
-                    for name, (bids, asks, volumes) in book.items():
+                    for name, ladder in book.items():
+                        bids, asks, buy_mw, *sell_mw = ladder
+                        sell_mw = sell_mw[0] if sell_mw else buy_mw
                         for shock in shocks:
                             bid = (bids[i] - shock).clip(-500, 1200).round(4)
                             ask = (asks[i] + shock).clip(-500, 1200).round(4)
-                            p, buy, sell = clear_many(prices, s, d, bid, volumes[i], ask, volumes[i])
+                            p, buy, sell = clear_many(prices, s, d, bid, buy_mw[i], ask, sell_mw[i])
                             cash = (buy - sell) * (settlement - p) - (buy + sell) * shock
-                            rows.append((stamp, cap, name, scenario, shock, cash, buy + sell, nb, ns))
+                            rows.append(
+                                (
+                                    stamp,
+                                    cap,
+                                    name,
+                                    scenario,
+                                    shock,
+                                    cash,
+                                    buy + sell,
+                                    nb,
+                                    ns,
+                                    buy - sell,
+                                    actual_net,
+                                )
+                            )
     if not matched:
         raise ValueError("No candidate books match the supplied live curves")
     results = pd.DataFrame(
         rows,
-        columns=["time", "cap", "model", "scenario", "shock", "pnl", "mwh", "rival_buy", "rival_sell"],
+        columns=[
+            "time",
+            "cap",
+            "model",
+            "scenario",
+            "shock",
+            "pnl",
+            "mwh",
+            "rival_buy",
+            "rival_sell",
+            "position",
+            "actual_position",
+        ],
     )
     print(f"Matched {len(matched)} of {len(plan)} released candidate hours")
     return results
