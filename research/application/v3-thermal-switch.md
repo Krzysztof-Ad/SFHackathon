@@ -75,3 +75,15 @@ The short bias gives a concrete research target: improve performance on prospect
 ### Live check on June 30
 
 We tested the physical midpoint at the normal 20 MW size in three rotating 06:00–17:00 UTC products. The other 21 products used the original V3 prices and size. Both full books were saved before the auction deadline. The live writer submitted the book once (round `944fd521-58ef-470e-ae83-5c494f3003a9`, revision 1), and the watchdog restored pinned V3 at 22:29:12 UTC. At 08:00 the new limits bought and lost €884.06; re-clearing V3 on that hour's curve gave a sale worth €882.83. The 12:00 and 16:00 prices changed, but their P&L matched. The completed book earned **€21,128.07**, versus **€22,894.97** for the simultaneously saved V3 control with the same settlement. The difference was **−€1,766.90**. Keep V3 as sole writer. [Trial implementation](https://github.com/Krzysztof-Ad/SFHackathon/tree/a6d0ffa30b34d68db111c6f09d75d5c5689f9920) · [Precommitted control grader](https://github.com/Krzysztof-Ad/SFHackathon/blob/36f1511/research/methods/thermal_gate/grade_mixed.py)
+
+## Can recent settled prices learn a better blend?
+
+We fitted the weight on the direct untrailed forecast to the latest 28 **complete and available** comparable delivery dates before each gate. The two settlement estimates were (1) the midpoint of the recorded V3 limits and (2) corrected thermal clearing plus the direct hourly spread forecast. The ordinary blend minimizes settlement prediction squared error with a weight between zero and one. A second fit includes the clearing forecast error during training, estimates its transmission to settlement in [0, 0.8], and analytically solves the expected-edge limit for each side at bid time. A fixed 50/50 blend controls for the value of fitting the weight. Both models clamp their center shift relative to V3 to €35/MWh. Their orders retain the 20 MW cap, with the original €4.50 expected-edge buffer. This retrospective study uses the existing March-frozen forecast, the V3 book or shadow, and full auction re-clearing. April 12–May 10 initializes the fitting history. [Rolling fit and quote replay](../methods/replay_conditional_blend.py)
+
+| 2025 delivery days | V3 | Fixed half | Learned blend | Learned blend with clearing transmission |
+|---|---:|---:|---:|---:|
+| May 16–31 | €129,834 | €141,273 | €147,433 | €147,182 |
+| June 1–30 | €78,918 | €109,063 | €87,649 | €107,646 |
+| July 1–12 | €48,019 | €23,511 | €9,682 | −€3,937 |
+
+During the July window the learned blend gave the alternative 95% average weight. The fitted clearing-transmission coefficient dropped from 0.78 in June to 0.32 in July. Settlement error fitted on preceding dates did not reliably capture the value of the newly filled trades. Retain V3 for execution. The weaker July books also argue against increasing the blend weight automatically when a prior month looks profitable.
