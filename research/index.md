@@ -10,6 +10,7 @@
 | Which forecast providers, revisions & 15m features drive spread? | [Forecast providers, revisions, 15-minute structure and regimes](application/forecast-providers-and-renewables.md) |
 | How do 60/180 MW ladders, 15m balancing & thermal notices affect P&L? | [Day-ahead curves, 15-minute balancing mechanics and thermal outage notices](application/curves-balancing-and-thermal-notices.md) |
 | Do 24-hour day-profile & weather-front phase features add spread edge? | [24-hour synoptic day-profile and meteorological front phase-shift features](application/synoptic-day-profile-and-phase-shift.md) |
+| Which targeted features improve V5's four physical sub-models? | [V5.1 surgical per-submodel feature routing on the pure physical architecture](application/v5-surgical-submodel-routing.md) |
 | How are fills scored? | [Worked settlement example](hackathon/live-simulation.md#auction-and-settlement) |
 | How do clearing and fills change a bid’s value? | [How to evaluate a bid](application/auction-bidding-and-evaluation.md) · [How call auctions allocate orders](finance/call-auctions.md) |
 | What do commodities, outages and curves add? | [Thermal, commodities and curve impact research](application/thermal-commodities-curves-research.md) |
