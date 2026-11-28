@@ -18,8 +18,10 @@ def capture(c, model, physmodel):
     gate = day - 12 * HOUR
     dst = ROOT / f"forward-{day.date()}.parquet"
     wait = (r["submission_deadline"] - status["server_time"]).total_seconds()
-    if r["state"] != "open" or wait < 10 or dst.exists():
-        return min(35, max(2, wait + 2))
+    if r["state"] != "open":
+        return 2
+    if wait < 10 or dst.with_suffix(".json").exists():
+        return min(55, max(2, wait + 4.5))
     if r["order_limits"]["max_orders_per_side_per_product"] != 1:
         raise SystemExit("The one-row phase has ended")
     h, q = gates()
@@ -124,11 +126,16 @@ def capture(c, model, physmodel):
         },
         trail_hours=int(out.trail_hours.iloc[0]),
     )
-    dst.with_suffix(".json").write_text(json.dumps(proof, indent=2))
+    receipt = dst.with_suffix(".json")
+    temporary_receipt = receipt.with_suffix(".pending")
+    temporary_receipt.write_text(json.dumps(proof, indent=2))
+    temporary_receipt.replace(receipt)
     print("predeadline", day.date(), proof["server_after_book"], flush=True)
     return max(
         2,
-        min(45, (r["submission_deadline"] - after["server_time"]).total_seconds() + 3),
+        min(
+            55, (r["submission_deadline"] - after["server_time"]).total_seconds() + 4.5
+        ),
     )
 
 

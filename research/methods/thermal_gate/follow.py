@@ -14,7 +14,12 @@ while True:
     if not r:
         time.sleep(30)
         continue
-    end = date.fromisoformat(r) + timedelta(days=1)
+    receipts = sorted(ROOT.glob("forward-????-??-??.json"))
+    if not receipts:
+        time.sleep(25)
+        continue
+    last_capture = date.fromisoformat(receipts[-1].stem.removeprefix("forward-"))
+    end = min(date.fromisoformat(r), last_capture) + timedelta(days=1)
     if start < end:
         subprocess.run(
             [sys.executable, str(HERE / "feeds.py"), "curves", str(start), str(end)],
