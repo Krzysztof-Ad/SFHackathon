@@ -1,5 +1,26 @@
 # Can an hourly price model with a quarter-hour adjustment transfer to two other markets?
 
+## Held-out results for Austria and Belgium
+
+**The 28-day same-quarter average earned more than the frozen structural challenger in both auctions.** It earned €2,088 more in Austria and €3,155 more in Belgium at €4/MWh wear, and the advantage persisted at €12/MWh. The challenger beat five of seven active comparators in Austria and four in Belgium. Both markets contained the same 223 eligible delivery dates from the 1 April–25 November 2026 test interval. The latest delivery date included was 25 November. The models were frozen at commit `fc5ea63` before either pair of source files was retrieved. The only subsequent model fits used each zone’s preceding history, as specified. [Frozen source and protocol](https://github.com/Krzysztof-Ad/SFHackathon/commit/fc5ea63)
+
+| Daily schedule | Austria net €4 | Austria net €12 | Belgium net €4 | Belgium net €12 |
+|---|---:|---:|---:|---:|
+| No trade | €0 | €0 | €0 | €0 |
+| Fixed overnight/evening | €8,557 | €5,346 | €7,010 | €3,799 |
+| Previous day | €63,227 | €55,523 | €66,938 | €59,472 |
+| Previous week | €64,252 | €56,546 | €66,767 | €59,218 |
+| 28-day same-quarter mean | **€68,841** | **€60,943** | **€71,767** | **€64,373** |
+| 30-day same-quarter mean | €68,565 | €60,631 | €71,573 | €64,173 |
+| Direct weather-aware booster | €66,613 | €59,487 | €69,617 | €62,871 |
+| LEAR-style weather model | €66,549 | €58,178 | €66,936 | €59,109 |
+| Frozen hourly + quarter-shape blend | €66,753 | €58,991 | €68,611 | €61,046 |
+| Perfect foresight on the same grid | €80,981 | €73,303 | €81,370 | €73,886 |
+
+The Austrian challenger earned 0.31% above its €66,549 active-comparator median and captured 82.43% of oracle net cash. It bought 1,077.97 MWh, discharged 970.18 MWh and earned €70,634 before wear. Its 222 profitable days left one loss of €19.46, also its peak-to-trough daily-close drawdown. The Belgian model earned 2.50% above its €66,938 median and captured 84.32% of the oracle. It bought 1,050.69 MWh, discharged 945.62 MWh and earned €72,394 before wear. All 223 days made money and its worst day earned €9.57. The €12 column charges more wear on the €4 schedules, including the displayed oracle schedule. [Frozen replay](replay_foreign_battery.py)
+
+The 25% cash hurdle exceeded the model’s feasible upper bound in each market. At €4 wear, achieving it would require €83,186 in Austria and €83,672 in Belgium. Even seeing every clearing price before placing orders produced only 21.69% and 21.56% above the respective medians. Six wins out of seven were still required for the separate 75% rank threshold. Neither threshold changed after release. Absolute cash assumes daily price-taking execution of the entire precommitted auction schedule. These figures apply to the modeled asset and dates. [Frozen replay](replay_foreign_battery.py)
+
 ## Protocol before foreign data access
 
 Use 1 MW / 2 MWh, empty at both midnight boundaries, 90% round-trip efficiency and €4 wear per discharged MWh. Score €12 wear on the identical schedule. Reuse the Czech battery state grid and action set. Compare no trade, the fixed overnight/evening schedule, D−1 and D−7 prices, 28-day and published-style 30-day same-quarter means, direct weather-aware gradient boosting and a weather-aware LEAR-style daily model. The oracle uses actual auction prices with the same constraints.
@@ -27,3 +48,17 @@ python research/methods/replay_foreign_battery.py --price at-price.json --weathe
 ```
 
 The optional `--dates` argument restricts foreign reporting to a comma-separated date intersection while leaving model training unchanged.
+
+
+### Source receipt
+
+Downloaded 28 November 2026. The Energy-Charts API identifies bidding zone AT as Austria and BE as Belgium, with both series supplied by Bundesnetzagentur via SMARD.de under CC BY 4.0. Each returned 40,420 consecutive 900-second observations in EUR/MWh covering local 00:00 on 1 October 2025 through 23:45 on 25 November 2026. Each DWD ICON Global weather response contained 10,104 consecutive UTC hourly timestamps, covering 02:00 on the first local day through 00:00 following the last. The returned grid points were 48.25° N, 16.375° E and 50.875° N, 4.375° E respectively. [Energy-Charts API specification](https://api.energy-charts.info/openapi.json) · [Price data license](https://creativecommons.org/licenses/by/4.0/)
+
+| Exact request | SHA-256 of response |
+|---|---|
+| [AT price](https://api.energy-charts.info/price?bzn=AT&start=2025-10-01&end=2026-11-25) | `0ed1c862347a8353ac44d3617ae282a8154d777c053405117280a6bdcc3f683c` |
+| [AT weather](https://previous-runs-api.open-meteo.com/v1/forecast?latitude=48.21&longitude=16.37&start_date=2025-10-01&end_date=2026-11-25&hourly=temperature_2m_previous_day2,wind_speed_10m_previous_day2,shortwave_radiation_previous_day2&models=icon_global&timeformat=unixtime) | `9c32098ea0212c77f4bbd015a1f119281e514036a7532a6b87270daafe559fba` |
+| [BE price](https://api.energy-charts.info/price?bzn=BE&start=2025-10-01&end=2026-11-25) | `443b5df76b7fc8280549301c13cf72687c68390f957cd3a692b45a97b35df7ee` |
+| [BE weather](https://previous-runs-api.open-meteo.com/v1/forecast?latitude=50.85&longitude=4.35&start_date=2025-10-01&end_date=2026-11-25&hourly=temperature_2m_previous_day2,wind_speed_10m_previous_day2,shortwave_radiation_previous_day2&models=icon_global&timeformat=unixtime) | `df504dace879d5cdfabe5f4951a2e9319e3c93ed88302318a1984dbb0b53be96` |
+
+The weather byte hashes include a request-specific generation-time field. A later request can return identical weather values with a different byte hash.
