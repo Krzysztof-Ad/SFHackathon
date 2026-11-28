@@ -2,3 +2,5 @@
 *.swp
 *~
 .obsidian/
+.venv/
+__pycache__/
