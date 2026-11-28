@@ -25,3 +25,18 @@ The style comparison fits nonnegative weights with total weight at most one, plu
 ## Prospective attempt to trade the inferred profiles
 
 Register October 30 through November 10 inclusive. For each of the three teams, express the four signed MW coefficients estimated through September 30 as marketable hourly orders. A fourth profile trades their blockwise median (+6.84, +43.62, −4.03, +18.07 MW). These are four standalone alternatives. None receives the daily intercept fitted to public returns. Save exact SDK orders while each round is open. After settlement remove our actual book from the public curves, reconcile its reinsertion, add each alternative and re-clear. Compare cash, turnover, a €5/MWh adverse charge and equal-price allocation bounds. Compare all three actual teams, our incumbent and all four alternatives on the exact same released windows from October 30 noon through November 10 noon. Report gaps. Test whether the median beats all three on the common interval and remains profitable with the adverse charge before considering a live replication. [Executable profiles](../../src/public_pattern.py)
+
+### Could we actually earn the leaders’ returns?
+
+Using the earlier fitted positions as legal marketable orders gives a different answer from a regression with a daily intercept. We removed our book, checked that adding it back reproduced the official clearing prices and fills, and then cleared each proposed book separately. The following are cumulative euros across the same 16 noon releases, October 1–16. The physical-feature variant also uses the gate’s forecast spread and hourly clearing estimate relative to the day’s median. Each feature-conditioned hourly position is bounded by the auction cap. Its daily regression intercept is excluded from trading cash.
+
+| Profile | Actual team | Fixed six-hour profile | Profile using gate forecasts |
+|---|---:|---:|---:|
+| aLLMighty aLLMonds | +€115,393 | +€3,158 | +€56,148 |
+| gex | +€178,839 | −€51,282 | −€10,752 |
+| Els Quantre Fantàstics | +€75,455 | −€85,362 | −€47,451 |
+| Hourly median of the three | — | −€51,106 | −€7,721 |
+
+Our actual book lost €40,649 over these releases. Even the best gate-conditioned copy trailed the lowest of the three actual scores by €19,307. The best-looking static exposure by itself did not account for the leaders’ earnings. [Re-clearing method](../methods/score_public_patterns.py) · [Public training and evaluation panel](https://github.com/Krzysztof-Ad/SFHackathon/tree/6b2b726/research/methods/physical_midpoint/public_exposures)
+
+On the first six genuinely forward scoreboard releases ending October 24–29 noon, adding the 6 MW morning-buy/afternoon-sell pattern to V3 earned +€1,347, compared with −€2,480 actual. The three fixed leading teams earned +€43,812, +€92,542 and +€6,484. The price-limited morning buy earned +€511. All comparisons use the same published settlement on each product. Rival responses and changed settlement are outside this counterfactual.
