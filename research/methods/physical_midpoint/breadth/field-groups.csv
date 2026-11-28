@@ -1,0 +1,9 @@
+sample,condition,days,next_positive,next_mean_spread
+all,all,49,21,-8.977137943303035
+all,majority,35,11,-17.06579868498028
+all,three_quarters,24,9,-11.128211078632859
+all,unanimous,6,2,-5.357655188461689
+walk_forward,all,30,15,-6.512286741591068
+walk_forward,majority,20,9,-11.273318705504252
+walk_forward,three_quarters,12,7,1.6449611401032727
+walk_forward,unanimous,5,2,-2.305074645913607

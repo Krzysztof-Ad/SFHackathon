@@ -1,0 +1,9 @@
+{
+  "snapshot_file": "standings.jsonl",
+  "sha256": "62d84903428653e95c36450ab58e01ec95410abee086d3e7814683c7baa74f87",
+  "snapshot_bytes": 57987,
+  "first_snapshot": "2026-11-28 21:39:06.449908+00:00",
+  "last_snapshot": "2026-11-28 22:36:12.308017+00:00",
+  "distinct_peer_releases": 58,
+  "source": "Leaderboard server_time and public released_pnl_eur, excluding our team; official thermal receipt deadlines and released live_market hourly prices"
+}

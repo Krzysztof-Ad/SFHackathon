@@ -47,7 +47,13 @@ The sale-count estimate tracked the team's eventual short exposure (daily count 
 
 The fixed daytime midpoint earned €285,136 over 68 days, versus €159,730 for V3 and €276,344 for the full midpoint. It improved on V3 in 30 days, tied in 14 and lost in 24. Its best relative date supplied 28.7% of the total gain. Against the full midpoint, the daytime rule won 25 days, tied 14 and lost 29. Its worst paired result was −€4,798 on June 17 and its best was +€6,675 on April 20, accounting for 75.9% of the excess. The evidence for limiting midpoint to daytime is much narrower than the evidence for using it in place of V3. [Window-by-window counts, downside and best-day concentration](short-day-daytime-comparisons.csv)
 
+Two further dates, June 24 and 25, settled after the first retrospective extract. V3 had 19 and 20 forecast-sale hours. The concentration rule and fixed daytime policy both earned a combined €30,560, versus €20,301 for V3 and €34,270 for the full midpoint. Including them extends the retrospective cohort to 70 dates. [Hourly supplemental inputs and re-cleared returns](short-day-june24-25.parquet)
+
 The separate prospective daytime study starts on June 26 and registers the next 12 eligible books, with both bid and ask saved explicitly for every product and server time after the file is written. June 9–20 had predeadline full-midpoint inputs. Applying the daytime rule to those inputs remains retrospective because the specific rule was chosen later. [Daytime receipts](daytime/receipts)
+
+## Do public peer profits predict the next spread?
+
+The public breadth study found 16, 14 and 15 correct signs on 30 later days using one, three and seven releases. Adding breadth to a learned trailing-spread forecast increased absolute error in all three windows. [Methods and results](breadth/README.md)
 
 ## Reproduction
 
@@ -59,6 +65,8 @@ uv run python grade.py
 uv run python risk.py
 uv run python short_day.py
 uv run python switch_forward.py
+uv run python grade.py --daytime
+uv run python risk.py --daytime
 ```
 
 ## Could the two large solar misses have been seen at gate?
