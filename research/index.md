@@ -39,6 +39,7 @@ The same models changed rank on **2–25 November (2,304 quarters)**. The buyer�
 
 | Folder | Notes |
 |---|---|
+| Strategy experiments | [Methods by contract, market and settlement rule](methods/methods-index.md) · [Held-out evidence](application/strategy-evidence.md) |
 | Company | [Company index](company/company-index.md) · [Ownership, finances and markets](company/second-foundation.md) · [Trading technology and teams](company/trading-technology-and-teams.md) · [Operating assets and announced projects](company/business-projects.md) |
 | Events | [Event index](hackathon/hackathon-index.md) · [2026 Quant Hackathon](hackathon/sf-quant-hackathon-2026.md) · [2025 Energy Hack missions and runner-up code](hackathon/energy-hack-2025.md) · [Qminers' independent trading competition](hackathon/algo-trade-arena-2026.md) |
 | Energy trading | [Market timetable and cross-border gates](energy/czech-trading-day.md) · [Price formation, futures and PPAs](energy/price-drivers-and-spreads.md) · [Imbalance, reserves and batteries](energy/imbalance-and-flexibility.md) · [Gas and emissions markets](energy/gas-carbon-and-power.md) · [Public data and publication times](energy/public-power-data.md) |
