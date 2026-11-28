@@ -12,7 +12,7 @@ import pandas as pd
 from sfhackathon.public_pattern import EXPOSURES, plan_pattern_orders
 
 
-def score_day(day, source, result, curves, capture=None):
+def score_day(day, source, result, curves, auction, capture=None):
     """Score four standalone books and queue bounds, restoring the observed auction first."""
     hour_grid = pd.date_range(str(day), periods=24, freq="h", tz="UTC")
     constraints = source["order_constraints"]
@@ -92,6 +92,7 @@ def compare(hourly, marks, start, stop):
     gains = hourly.pivot(index="hour", columns="style", values="pnl")
     volumes = hourly.pivot(index="hour", columns="style", values="mwh")
     rows = []
+    covered = set()
     for t, mark in marks.loc[start:stop].iterrows():
         hours = pd.date_range(end=t, periods=int(mark.n * 24) + 1, freq="h")[:-1]
         if hours[0] < pd.Timestamp(start, tz="UTC") - pd.Timedelta(days=1):
@@ -99,6 +100,9 @@ def compare(hourly, marks, start, stop):
         cash = gains.reindex(hours)
         if cash.isna().any().any():
             continue
+        if covered.intersection(hours):
+            raise ValueError("Overlapping scoreboard intervals")
+        covered.update(hours)
         total = cash.sum()
         if abs(total.actual - mark["2Good2BeTrue"]) > 3:
             raise ValueError(f"Official release cash differs at {t}")
@@ -114,8 +118,17 @@ def compare(hourly, marks, start, stop):
         )
     if not rows:
         raise ValueError("No matched public windows")
-    frame = pd.DataFrame(rows).set_index("end")
-    return frame
+    expected = pd.date_range(
+        pd.Timestamp(start, tz="UTC") - pd.Timedelta(days=1),
+        pd.Timestamp(stop, tz="UTC"),
+        freq="h",
+        inclusive="left",
+    )
+    if set(expected) != covered:
+        raise ValueError(
+            f"Missing {len(set(expected) - covered)} hours of public marks"
+        )
+    return pd.DataFrame(rows).set_index("end")
 
 
 if __name__ == "__main__":
@@ -133,6 +146,9 @@ if __name__ == "__main__":
     p.add_argument("end", type=pd.Timestamp)
     p.add_argument(
         "--frozen", type=Path, help="Require exact registered SDK books for every date"
+    )
+    p.add_argument(
+        "--window-csv", type=Path, help="Write paired paper and official euros per release"
     )
     args = p.parse_args()
     sys.path.insert(0, str(args.auction_source / "research/methods"))
@@ -156,13 +172,15 @@ if __name__ == "__main__":
                 if args.frozen
                 else None
             )
-            parts.append(score_day(d, ref, json.loads(row[0]), curves, proof))
+            parts.append(score_day(d, ref, json.loads(row[0]), curves, auction, proof))
     hourly = pd.concat(parts, ignore_index=True)
     hourly.to_parquet(args.output, index=False)
     start = (args.start + pd.Timedelta(days=1, hours=12)).isoformat()
     stop = (args.end + pd.Timedelta(hours=12)).isoformat()
     marks = pd.read_csv(args.marks, index_col="end", parse_dates=["end"])
     frame = compare(hourly, marks, start, stop)
+    if args.window_csv:
+        frame.to_csv(args.window_csv, float_format="%.2f")
     print(len(frame), "matched windows", frame.index.min(), frame.index.max())
     print(frame.sum().round(2).to_string())
     print(
@@ -171,4 +189,14 @@ if __name__ == "__main__":
             s: int((frame["paper median"] > frame[f"official {s}"]).sum())
             for s in list(EXPOSURES)[:3]
         },
+    )
+    totals = frame.sum()
+    peer_max = totals[[f"official {team}" for team in list(EXPOSURES)[:3]]].max()
+    print(
+        "Median lift versus our team",
+        round(totals["paper median"] - totals["actual"], 2),
+    )
+    print(
+        "Median lift versus best of the three",
+        round(totals["paper median"] - peer_max, 2),
     )

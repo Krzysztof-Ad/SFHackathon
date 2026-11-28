@@ -15,6 +15,18 @@ Fit morning, afternoon, evening and overnight spread sensitivities using 25 earl
 
 The style comparison fits nonnegative weights with total weight at most one, plus a daily intercept, to returns per day. The candidate strategy benchmarks use their own re-cleared prices and fixed published settlement. Long, short and time-block benchmarks use the published spread at a hypothetical 60 MW. Those latter marks omit the price impact of a rival changing its book. The fit describes similarities to known exposures; it cannot determine that a rival runs our model. Sampling intervals for the leading two teams’ improvements from the time-block model include zero. [Attribution code](../methods/attribute_public_returns.py) · [Time-block estimates](https://github.com/Krzysztof-Ad/SFHackathon/tree/6b2b726/research/methods/physical_midpoint/public_exposures)
 
+## Where the gap opened
+
+Across all 41 consecutive noon releases ending October 1–November 10, the largest gap appeared when the average hourly settlement price exceeded auction clearing by more than €10/MWh. This spread is observable after delivery. It diagnoses missed upside and cannot itself trigger a bid. The table gives total euros across each group. [Daily spread and public returns](../methods/public-pattern-forward/spread-regimes.csv)
+
+| Average settlement minus clearing | Days | Our actual V3-era account | aLLMighty | gex | Els |
+|---|---:|---:|---:|---:|---:|
+| Above +€10/MWh | 16 | +€39,698 | +€163,581 | +€259,792 | +€188,031 |
+| −€10 to +€10/MWh | 14 | +€17,425 | −€34,642 | −€33,807 | −€89,468 |
+| Below −€10/MWh | 11 | −€15,651 | −€13,533 | +€24,643 | −€42,790 |
+
+gex also made money across the strongly negative intervals. A fixed morning long can explain part of the rising-market gap, but this second source of P&L is a reason to test forecast-dependent entries and limit prices.
+
 ## What we tested in our book
 
 - **Morning buys and afternoon sales.** Move one 6 MW outer rung to a marketable limit in each selected hour and leave all other orders native. Relative to V3, this lost €3,315 in July 31–August 25 and €712 in August 26–September 9. September 10–October 15 gained €7,992, falling to −€4,565 with a €5 charge per additional MWh. The winning leg switched from mornings in September to afternoons in October. The October 23–November 3 comparison was registered before those gates.
@@ -39,4 +51,22 @@ Using the earlier fitted positions as legal marketable orders gives a different 
 
 Our actual book lost €40,649 over these releases. Even the best gate-conditioned copy trailed the lowest of the three actual scores by €19,307. The best-looking static exposure by itself did not account for the leaders’ earnings. [Re-clearing method](../methods/score_public_patterns.py) · [Public training and evaluation panel](https://github.com/Krzysztof-Ad/SFHackathon/tree/6b2b726/research/methods/physical_midpoint/public_exposures)
 
-On the first six genuinely forward scoreboard releases ending October 24–29 noon, adding the 6 MW morning-buy/afternoon-sell pattern to V3 earned +€1,347, compared with −€2,480 actual. The three fixed leading teams earned +€43,812, +€92,542 and +€6,484. The price-limited morning buy earned +€511. All comparisons use the same published settlement on each product. Rival responses and changed settlement are outside this counterfactual.
+### Forward test of the 6 MW change to V3
+
+During the 11 noon-to-noon intervals from October 23 noon through November 3 noon, moving one 6 MW rung to buy in the morning and sell in the afternoon earned €29,333 on paper. V3 earned €25,576 live. Reversing the two trades earned €22,496. A morning-only bid limited by forecast fair value earned €29,015. Over those identical intervals aLLMighty earned €30,133, gex €82,315 and Els lost €35,954. The €3,758 lift over V3 closed most of the gap to aLLMighty on these dates, while gex still earned €52,982 more. [Paired release cash](../methods/public-pattern-forward/v3-adjustments.csv)
+
+The 12 complete delivery days include two half-days outside those scoreboard intervals. Over all 288 hours the morning-buy/afternoon-sell change gained €4,142 versus V3, or −€101 after charging €5 per additional MWh. The price-limited morning bid gained €4,017, kept €3,213 after that charge, and kept €2,094 after removing its best day before charges. These paper auctions hold each published settlement price fixed. The price-limited morning buy merits a further independent test as a small change to V3. [Rung replacement and preregistration](https://github.com/Krzysztof-Ad/SFHackathon/tree/0c474d4)
+
+### Standalone copies captured before all 12 gates
+
+All four books were saved before every October 30–November 10 deadline. The 11 complete noon-to-noon scoreboard intervals contained 264 matched hourly products. Across these hours the lower and upper queue-allocation bounds produced identical P&L. Each published settlement was held fixed when the auction was re-cleared. [Euros per matched release](../methods/public-pattern-forward/standalone.csv) · [Capture and gate checks](../methods/capture_public_patterns.py)
+
+| Profile | Paper cash | Actual public cash for that team | Paper cash after €5 per filled MWh |
+|---|---:|---:|---:|
+| aLLMighty | +€35,242 | +€50,218 | +€4,687 |
+| gex | +€69,538 | +€31,297 | +€36,663 |
+| Els | −€4,513 | +€49,117 | −€42,932 |
+| Median | +€40,586 | — | +€16,641 |
+| Our V3 book | — | +€71,331 | +€43,944 |
+
+The gex copy beat the returns of all three actual leaders, yet trailed V3 by €1,793. It beat V3 on five of eleven releases; its worst release lost €12,167 against €3,667 for V3. The median fell €30,745 short of V3 and €9,632 short of the best of the three actual rivals. None qualified for live promotion on the registered interval. The earlier October comparison also found a €51,282 loss for the same gex copy. Its high sensitivity to morning prices changed returns substantially between periods.
