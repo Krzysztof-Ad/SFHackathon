@@ -62,3 +62,34 @@ Apply one policy only on 06:00–17:00 UTC hours whose hour modulo four equals t
 All four calendar offsets yielded positive first-cohort midpoint equity after excluding their two strongest days, from +€4,046.88 to +€11,987.28. The fixed ordinal midpoint rotation lost €521.22 on August 10 and gained €8,369.84 on August 11. The 20 MW midpoint averaged the physical and V3 limits, including their different buffers. The genuinely submitted June 30 same-size 20 MW trial lost €1,766.90 against its simultaneously frozen V3 shadow, driven by an 08:00 UTC change from a profitable sell to a losing buy. [20 MW exact trial](https://github.com/Krzysztof-Ad/SFHackathon/blob/8fda7a7/research/application/v3-thermal-switch.md#live-check-on-june-30)
 
 The scorer can also validate a single accepted same-size rotating trial. It requires the pinned V3 reference to have been saved before submission and checked against the recorded volumes and all unchanged prices. It strips the actual 480 rows and replays the separately frozen native book. The trial's official P&L remains the reconciliation target for the accepted book.
+
+## Replication results
+
+All 12 August 12–23 books had 480 accepted rows and matching paper and curve data. The paper freeze preceded deadline by 16.07–18.46 seconds. Official fill differences from the queue lower bound were at most 0.000587 MW and queue allocation did not move the aggregate cash bounds. The twelfth comparison completed at 23:13:08.453 UTC. The SHA-256 over the 12 graded Parquets concatenated in delivery-date order is `0023f1c62929c39604157f5aa25bbfc995d939a17d9d063436c64763db0c8ccc`.
+
+| Policy | P&L EUR | Edge EUR | Edge excluding best two EUR | Worst day EUR | Drawdown EUR | Loss days | Filled MWh |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Native V3 | 109,181.23 | 0.00 | 0.00 | −9,727.75 | 9,727.75 | 2 | 5,053.38 |
+| Directional | 104,480.25 | −4,700.98 | −6,654.47 | −7,774.29 | 7,774.29 | 3 | 4,627.87 |
+| Equal offered | 89,416.30 | −19,764.94 | −23,225.70 | −7,606.37 | 7,606.37 | 2 | 4,262.49 |
+| Tight 14 | 137,366.19 | +28,184.95 | +1,002.12 | −15,320.33 | 15,320.33 | 4 | 7,496.60 |
+| Daylight midpoint | 134,378.28 | +25,197.04 | −10,177.85 | −15,516.67 | 18,287.00 | 5 | 6,046.85 |
+
+Tight 14 led on eight dates by €41,018.93 in total and trailed on four by €12,833.98. Gains on August 15 and August 14 were €19,050.54 and €8,132.30. The largest penalties were €5,592.58 on August 23 and €5,496.56 on August 21. A €5/MWh charge on every filled MWh reduced the full-span replication advantage to €15,968.83 and changed its best-two exclusion to −€9,106.68. In a separate stress we repriced both sides €5/MWh farther away and charged €5/MWh on each resulting fill. Replication edges were +€17,876.02 full span, +€22,005.32 daylight only and −€4,129.30 night only.
+
+| Replication policy | P&L EUR | Edge EUR | Edge excluding best two EUR | Worst day EUR | Filled MWh |
+|---|---:|---:|---:|---:|---:|
+| Three-hour tight 14 | 120,425.76 | +11,244.53 | −341.15 | −10,887.54 | 5,430.18 |
+| Three-hour midpoint | 114,040.40 | +4,859.16 | −6,658.00 | −9,723.10 | 5,330.62 |
+| Daylight-only tight 14 | 137,394.66 | +28,213.43 | +5,424.15 | −13,355.36 | 6,229.81 |
+| Night-only tight 14 | 109,152.76 | −28.47 | −7,350.38 | −11,692.72 | 6,320.17 |
+
+The daylight block was fixed at 06–17 UTC and the night block used the other 12 products. The block comparison was exploratory on these two cohorts. In the first cohort, daylight-only gained €44,367.92 and night-only gained €22,186.06. In replication, daylight-only gained €22,331.27 after a single €5/MWh cash charge and kept €787.55 after removing the two strongest stressed dates. Night-only lost €6,362.44 with the same charge.
+
+## Separately submitted August 27 midpoint probe
+
+The actual three-hour midpoint book earned €16,397.63 on 409.55 MWh. Exact reinsertion of its same-size pre-submit V3 audit earned €17,249.49 on 427.55 MWh, a difference of −€851.86. Per-product differences were −€2,059.33 at 06 UTC, −€1,004.24 at 10 UTC and +€2,211.70 at 14 UTC. The watchdog restored the incumbent at 23:13:42 UTC. This date sits outside both earlier cohorts. A translated center can preserve native ladder shape, so the scorer uses the explicit writer audit ahead of the generic observer's shape check. The original paper file was preserved. The direct grade is reproducible with `--trial-audit` and a one-date manifest.
+
+## Prospectively registered daylight-only cohort
+
+At 23:14:27.328 UTC on November 28, 2026, register the 12 consecutive delivery dates August 29–September 9, 2025. The first gate opens at 23:14:30 UTC with a 23:15:00 cutoff. The primary comparison replaces every native rung in the inclusive 06–17 UTC hours with the corresponding predeadline tight-14 rung, keeping native V3 rungs in every other hour. Full tight 14 is the second comparison. This deterministic combination uses two books already frozen by the same existing observer. All policies use the same 60 MW per side on all products. `daylight-60-schedule.json` and its grading directory keep this window separate. Mixed live trials use the independently frozen V3 benchmark and the released curve from which all actual rungs were removed. Their market settlement remains the observed settlement for all policies.

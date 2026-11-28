@@ -151,7 +151,32 @@ def rotating_daylight_hours(hours):
     return hours[(hours.hour >= 6) & (hours.hour <= 17) & (hours.hour % 4 == turn)]
 
 
-def grade_day(paper, payload, receipt, result, curve_frame):
+def validate_trial_scope(shadow, actual, hours, policy):
+    """Verify only audited trial quotes changed, with unchanged MW on every accepted rung."""
+    volume_keys = ["delivery_utc", "side", "volume_mw"]
+    if Counter(shadow[volume_keys].itertuples(index=False, name=None)) != Counter(
+        actual[volume_keys].itertuples(index=False, name=None)
+    ):
+        raise ValueError("Audited mixed book changed native volumes or rung counts")
+    if policy == "60mw_daylight_tight14":
+        expected = hours[(hours.hour >= 6) & (hours.hour <= 17)]
+    elif policy == "60mw_daylight_midpoint_three":
+        expected = rotating_daylight_hours(hours)
+    elif "v5" in policy.lower() and "cap5" in policy.lower():
+        by_price = ["delivery_utc", "side", "price_eur_mwh"]
+        signed = actual.sort_values(by_price).price_eur_mwh.to_numpy()
+        native = shadow.sort_values(by_price).price_eur_mwh.to_numpy()
+        moves = (signed - native).reshape(24, 20)
+        if (np.abs(moves) > 5 + PRICE_TOL).any() or (np.ptp(moves, axis=1) > 2 * PRICE_TOL).any():
+            raise ValueError("V5 cap5 changed native spacing or exceeded its quote shift limit")
+        return
+    else:
+        raise ValueError(f"No registered scope for mixed trial policy {policy!r}")
+    if keys(shadow[~shadow.delivery_utc.isin(expected)]) != keys(actual[~actual.delivery_utc.isin(expected)]):
+        raise ValueError("Audited mixed book changed quotes outside its registered hours")
+
+
+def grade_day(paper, payload, receipt, result, curve_frame, required=POLICIES[:-1]):
     """Match a final receipt and score all registered paper books on every released product."""
     if not result or result.get("voided_by") or not result["score"]["pnl_complete"]:
         return None
@@ -188,7 +213,7 @@ def grade_day(paper, payload, receipt, result, curve_frame):
         for name, data in candidate.items()
         if name in POLICIES
     }
-    if not set(POLICIES[:-1]).issubset(books):
+    if not set(required).issubset(books):
         raise ValueError("Missing a preregistered core comparison")
     caps = paper["order_constraints"]
     for name, ladder in books.items():
@@ -215,17 +240,12 @@ def grade_day(paper, payload, receipt, result, curve_frame):
     native_actual = keys(shadow) == keys(actual)
     if not native_actual:
         proof = paper["incumbent_acceptance"]
-        expected = rotating_daylight_hours(hours)
-        volume_keys = ["delivery_utc", "side", "volume_mw"]
         if (
             not proof.get("trial_shadow_sha256")
             or pd.Timestamp(proof["trial_shadow_captured"]) >= pd.Timestamp(receipt["accepted_at"])
-            or keys(shadow[~shadow.delivery_utc.isin(expected)])
-            != keys(actual[~actual.delivery_utc.isin(expected)])
-            or Counter(shadow[volume_keys].itertuples(index=False, name=None))
-            != Counter(actual[volume_keys].itertuples(index=False, name=None))
         ):
-            raise ValueError("Frozen native shadow has no matching same-size rotating trial")
+            raise ValueError("Frozen native shadow has no matching pre-submit trial audit")
+        validate_trial_scope(shadow, actual, hours, proof["trial_shadow_policy"])
     rows = []
     for i, hour in enumerate(hours):
         own = fills[fills.delivery_utc.eq(hour)]
@@ -292,7 +312,36 @@ def grade_day(paper, payload, receipt, result, curve_frame):
     return output
 
 
-def observe(ledger, papers, curves, output, seconds, schedule):
+def trial_paper(paper, audit_bytes, payload, receipt):
+    """Use the original pre-submit V3 audit to score a trial separately from ordinary papers."""
+    from paper_v3_physical_ladders import native_ladder
+
+    audit = json.loads(audit_bytes)
+    saved = pd.Timestamp(audit["captured"])
+    if (
+        not audit.get("used")
+        or audit["round_id"] != paper["round_id"]
+        or audit.get("incumbent_release") != "f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff"
+        or saved >= min(pd.Timestamp(receipt["accepted_at"]), pd.Timestamp(paper["logged_deadline"]))
+        or keys(order_frame(audit["orders"])) != keys(order_frame(payload["orders"]))
+    ):
+        raise ValueError("The pre-submit trial audit differs from the accepted round")
+    hours = pd.DatetimeIndex(pd.to_datetime(paper["delivery"], utc=True))
+    _, ladder = native_ladder(audit["full_v3"], hours, paper["order_constraints"])
+    return {
+        **paper,
+        "full_v3": audit["full_v3"],
+        "incumbent_acceptance": {
+            **paper["incumbent_acceptance"],
+            "trial_shadow_sha256": hashlib.sha256(audit_bytes).hexdigest(),
+            "trial_shadow_captured": audit["captured"],
+            "trial_shadow_policy": audit["policy"],
+        },
+        "books": {"60": {"V3_native": ladder}},
+    }
+
+
+def observe(ledger, papers, curves, output, seconds, schedule, trial_audit=None):
     """Follow the registered wider-cap dates without making API requests."""
     output.mkdir(parents=True, exist_ok=True)
     last_states = {}
@@ -328,8 +377,13 @@ def observe(ledger, papers, curves, output, seconds, schedule):
                             != hashlib.sha256(raw.encode()).hexdigest()
                         ):
                             raise ValueError("Frozen/configured accepted book identity changed")
+                        required = POLICIES[:-1]
+                        if trial_audit:
+                            paper = trial_paper(paper, trial_audit.read_bytes(), payload, receipt)
+                            required = ("V3_native",)
                         hourly = grade_day(
-                            paper, payload, receipt, json.loads(result), pd.read_parquet(curve_path)
+                            paper, payload, receipt, json.loads(result), pd.read_parquet(curve_path),
+                            required=required,
                         )
                     except (OSError, ValueError, KeyError) as error:
                         state += f", cannot validate yet ({error})"
@@ -394,9 +448,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seconds", type=int, default=1200)
     parser.add_argument("--schedule", type=Path, help="Registered cohort manifest")
+    parser.add_argument("--trial-audit", type=Path, help="Exact pre-submit audit for a one-day trial")
     args = parser.parse_args()
     schedule = args.schedule or args.papers / "first-60-schedule.json"
-    observe(args.ledger, args.papers, args.curves, args.output, args.seconds, schedule)
+    observe(args.ledger, args.papers, args.curves, args.output, args.seconds, schedule, args.trial_audit)
 
 
 if __name__ == "__main__":
