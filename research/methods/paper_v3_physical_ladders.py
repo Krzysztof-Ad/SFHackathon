@@ -75,6 +75,30 @@ def accepted_native(ledger, round_id):
     return original, evidence
 
 
+def native_reference(ledger, original, acceptance, products, caps, deadline):
+    """Recover the native book or its pinned, pre-submit trial shadow from the local ledger folder."""
+    try:
+        center, native = native_ladder(original, products, caps)
+    except ValueError as invalid:
+        for path in (ledger.parent / "trials").glob(f"*/{acceptance['round_id']}.json"):
+            raw = path.read_bytes()
+            shadow = json.loads(raw)
+            if (
+                shadow.get("round_id") != acceptance["round_id"]
+                or shadow.get("incumbent_release") != "f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff"
+                or not shadow.get("used")
+                or pd.Timestamp(shadow["captured"]) >= min(pd.Timestamp(acceptance["accepted_at"]), deadline)
+            ):
+                continue
+            original = shadow["full_v3"]
+            center, native = native_ladder(original, products, caps)
+            acceptance["trial_shadow_sha256"] = hashlib.sha256(raw).hexdigest()
+            acceptance["trial_shadow_captured"] = shadow["captured"]
+            return original, center, native
+        raise invalid
+    return original, center, native
+
+
 def phase_cap(caps):
     """Return the supported symmetric 60 or 180 MW cap for ten-rung products."""
     cap = caps["max_buy_mw_per_product"]
@@ -176,7 +200,9 @@ def capture(client, ledger, centers, output):
     if incumbent is None:
         return
     original, acceptance = incumbent
-    center, native = native_ladder(original, saved.index, caps)
+    original, center, native = native_reference(
+        ledger, original, acceptance, saved.index, caps, pd.Timestamp(receipt["deadline"])
+    )
     daylight = daylight_ladders(saved, caps, center, native)
     physical = physical_center(saved)
     lam = utilization_slope(saved.util.to_numpy())
@@ -328,7 +354,7 @@ def fallback_scheduled_phase(client, ledger, output):
         or pd.Timestamp.now(tz="UTC") >= deadline - pd.Timedelta(seconds=1)
     ):
         return
-    center, native = native_ladder(original, products, caps)
+    original, center, native = native_reference(ledger, original, acceptance, products, caps, deadline)
     direction = np.zeros(len(products))
     books = size_books(native, direction)
     span14 = 4.5 + 14 * np.linspace(0.0, 1.0, 10) ** 1.35

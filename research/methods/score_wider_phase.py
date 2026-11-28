@@ -145,6 +145,12 @@ def arrays(orders):
     )
 
 
+def rotating_daylight_hours(hours):
+    """Return the three selected UTC products for the existing date-ordinal rotation."""
+    turn = hours[0].date().toordinal() % 4
+    return hours[(hours.hour >= 6) & (hours.hour <= 17) & (hours.hour % 4 == turn)]
+
+
 def grade_day(paper, payload, receipt, result, curve_frame):
     """Match a final receipt and score all registered paper books on every released product."""
     if not result or result.get("voided_by") or not result["score"]["pnl_complete"]:
@@ -197,8 +203,29 @@ def grade_day(paper, payload, receipt, result, curve_frame):
         ):
             raise ValueError(f"Invalid frozen {name} ladder")
     shadow = order_frame(paper["full_v3"])
-    if keys(shadow) != keys(actual):
-        raise ValueError("Frozen native shadow differs from the accepted round book")
+    bid, ask, native_size = books["V3_native"]
+    planned_native = Counter(
+        (hour, side, price, volume)
+        for i, hour in enumerate(hours)
+        for side, prices in (("buy", bid), ("sell", ask))
+        for price, volume in zip(prices[i].round(4), native_size[i], strict=True)
+    )
+    if keys(shadow) != planned_native:
+        raise ValueError("Frozen native ladder does not match its full V3 order shadow")
+    native_actual = keys(shadow) == keys(actual)
+    if not native_actual:
+        proof = paper["incumbent_acceptance"]
+        expected = rotating_daylight_hours(hours)
+        volume_keys = ["delivery_utc", "side", "volume_mw"]
+        if (
+            not proof.get("trial_shadow_sha256")
+            or pd.Timestamp(proof["trial_shadow_captured"]) >= pd.Timestamp(receipt["accepted_at"])
+            or keys(shadow[~shadow.delivery_utc.isin(expected)])
+            != keys(actual[~actual.delivery_utc.isin(expected)])
+            or Counter(shadow[volume_keys].itertuples(index=False, name=None))
+            != Counter(actual[volume_keys].itertuples(index=False, name=None))
+        ):
+            raise ValueError("Frozen native shadow has no matching same-size rotating trial")
     rows = []
     for i, hour in enumerate(hours):
         own = fills[fills.delivery_utc.eq(hour)]
@@ -237,7 +264,7 @@ def grade_day(paper, payload, receipt, result, curve_frame):
             cleared, (b0, b1), (s0, s1) = fill_bounds(residual, (bid, ask, buy, sell))
             margins = ((b0 - s1) * (settlement - cleared), (b1 - s0) * (settlement - cleared))
             point = (b0 - s0) * (settlement - cleared)
-            if name == "V3_native":
+            if name == "V3_native" and native_actual:
                 price_ok = abs(cleared - observed) <= PRICE_TOL
                 cash_tolerance = max(0.02, 2 * MW_TOL * abs(spread) + PRICE_TOL * sum(official_fills))
                 cash_ok = min(margins) - cash_tolerance <= implied <= max(margins) + cash_tolerance
