@@ -23,11 +23,11 @@ def price_panels(paths):
         for sheet, column, kind in [("DAM", 4, "auction"), ("IM (EUR)", 10, "intraday")]:
             for row in workbook[sheet].iter_rows(min_row=7, max_col=column, values_only=True):
                 day, period = row[:2]
-                if isinstance(day, datetime) and datetime(2025, 10, 1) <= day < datetime(2026, 11, 1):
+                if isinstance(day, datetime) and datetime(2025, 10, 1) <= day <= datetime(2026, 11, 25):
                     records.append((day, period, kind, row[column - 1]))
         workbook.close()
     prices = pd.DataFrame(records, columns=["day", "period", "kind", "price"])
-    days = pd.date_range("2025-10-01", "2026-10-31", name="day")
+    days = pd.date_range("2025-10-01", "2026-11-25", name="day")
     panels = {}
     for kind, group in prices.groupby("kind"):
         panel = group.pivot(index="day", columns="period", values="price")
@@ -53,11 +53,11 @@ def observations(auction, intraday):
     return rows
 
 
-def forecast(rows):
-    """Refit each price-only candidate monthly using labels at least two delivery dates old."""
+def forecast(rows, first_month, last_month):
+    """Predict delivery quarters in an inclusive range of months, refitting at each month's gate."""
     features = rows.columns.difference(["day", "spread", "auction", "intraday"])
     predictions = []
-    for start in pd.date_range("2026-08-01", "2026-10-01", freq="MS"):
+    for start in pd.date_range(first_month, last_month, freq="MS"):
         train = rows[rows.day <= start - pd.Timedelta(days=2)]
         test = rows[(rows.day >= start) & (rows.day < start + pd.offsets.MonthBegin(1))]
         output = test[["day", "period", "auction", "intraday", "spread"]].copy()
@@ -127,6 +127,9 @@ def score(result):
 
 if __name__ == "__main__":
     auction, intraday = price_panels(sys.argv[1:])
-    result = forecast(observations(auction, intraday))
-    print("Scored delivery days:", result.day.nunique())
-    score(result)
+    rows = observations(auction, intraday)
+    for label, first, last in [("Primary", "2026-08-01", "2026-10-01"),
+                               ("November follow-up", "2026-11-01", "2026-11-01")]:
+        result = forecast(rows, first, last)
+        print(label, "scored delivery days:", result.day.nunique())
+        score(result)
