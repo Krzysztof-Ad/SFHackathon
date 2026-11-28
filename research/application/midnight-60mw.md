@@ -72,8 +72,8 @@ Round `cb2366db-5f9d-48ef-8d30-f2ad97383aea` accepted 480 orders with 16.1 secon
 
 ### September 16 daylight execution result
 
-The third paper window, August 29–September 9, finished with all twelve dates. Native V3 earned €38,199.87 and tightening only its 06–17 UTC rows earned approximately €66,662. The gain was €28,462, or €5,271 after dropping the two best dates. The worst day fell from −€24,424 to −€29,595. That result justified a one-book execution trial with the original V3 forecast and all 60 MW on each side. [Trial source](https://github.com/Krzysztof-Ad/SFHackathon/tree/40c2a5fd82e881c1131d558a468fded64e748d5a)
+The third paper window, August 29–September 9, finished with all twelve dates. Native V3 earned €38,199.86 and tightening only its 06–17 UTC rows earned €66,661.77. The gain was €28,462, or €5,271 after dropping the two best dates. The worst day fell from −€24,424 to −€29,595. That result justified a one-book execution trial with the original V3 forecast and all 60 MW on each side. [Trial source](https://github.com/Krzysztof-Ad/SFHackathon/tree/40c2a5fd82e881c1131d558a468fded64e748d5a)
 
 On September 16 the trial earned **€3,192.14** with 462.59 MWh filled. The saved native V3 book would have earned **€3,940.60** on 366.58 MWh, giving a **−€748.46** difference on the published settlement. The twelve night products were identical and the alternative queue bounds agreed on all changed hours. The extra 96 MWh reduced P&L. The watchdog restored V3 at 23:23:37 UTC after acceptance. Native V3 stays live. The capped physical-price adjustment from September 12 remains the leading challenger.
 
-At 00:23:39 Prague time the official standings showed fifth place with €987,689.87 through September 15 noon. This was before September 16 settlement. [Official scoreboard](https://hackathon.ana.secfo.dev/)
+At 00:23:39 Prague time the official standings showed fifth place with €987,689.87 through September 15 noon. This was before September 16 settlement. At 00:25:44 the official board showed fourth place with €996,739.85. [Official scoreboard](https://hackathon.ana.secfo.dev/)
