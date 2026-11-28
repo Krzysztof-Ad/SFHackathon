@@ -1,14 +1,13 @@
-"""Fetch and replay the frozen Slovak native-quarter holdout, caching raw OKTE responses."""
+"""Fetch and replay the frozen Slovak native-quarter holdout, caching raw OKTE JSON responses."""
 
 import argparse
 import calendar
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
-import io
 import json
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
-from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
@@ -20,7 +19,6 @@ from replay_spread_attribution import hour_pairs, within_hour
 WARMUP = "2025-10-01"
 START = "2026-01-01"
 END = "2026-10-31"
-INTRADAY_PRICE = "Weighted average price of all trades (EUR/MWh)"
 
 
 def download(cache, route, start, end, **parameters):
@@ -32,36 +30,36 @@ def download(cache, route, start, end, **parameters):
             payload = response.read()
         file.write_bytes(payload)
     payload = file.read_bytes()
-    print(file.name, len(payload), hashlib.sha256(payload).hexdigest())
+    print(f"{file.name} {len(payload)} {hashlib.sha256(payload).hexdigest()}\n", end="")
     return payload
 
 
-def load_prices(cache):
+def load_prices(cache, end=END):
     """Read OKTE final DAM and native IDM weighted prices into Bratislava day-by-quarter panels."""
-    da_frames = []
-    id_frames = []
-    days = pd.date_range(WARMUP, END, name="day")
-    for month in pd.date_range(WARMUP, END, freq="MS"):
-        start = str(month.date())
-        end = f"{month:%Y-%m}-{calendar.monthrange(month.year, month.month)[1]:02d}"
-        records = json.loads(download(cache, "dam/results", start, end))
-        prices = pd.DataFrame(records)
-        da_frames.append(prices.loc[prices.publicationStatus.eq("final"),
-                                    ["deliveryDay", "period", "price"]].rename(
-                                        columns={"deliveryDay": "day"}).assign(
-                                            day=lambda frame: pd.to_datetime(frame.day)))
-        archive = download(cache, "idm/report", start, end, lang="en-US", format="csv")
-        with ZipFile(io.BytesIO(archive)) as report:
-            prices = pd.read_csv(report.open("15 min.csv"), sep=";", encoding="utf-8-sig")
-        id_frames.append(prices.rename(columns={
-            "Delivery day": "day", "Period number": "period", INTRADAY_PRICE: "price",
-        }).assign(day=lambda frame: pd.to_datetime(frame.day, format="%d.%m.%Y"))[
-            ["day", "period", "price"]
-        ])
+    def load_range(job):
+        route, first, last = job
+        parameters = {"productType": 15} if route == "idm/results" else {}
+        return pd.DataFrame(json.loads(download(cache, route, str(first.date()),
+                                                str(last.date()), **parameters)))
+
+    days = pd.date_range(WARMUP, end, name="day")
+    auction_jobs = [("dam/results", month,
+                     min(month.replace(day=calendar.monthrange(month.year, month.month)[1]), days[-1]))
+                    for month in pd.date_range(WARMUP, end, freq="MS")]
+    intraday_jobs = [("idm/results", day, min(day + pd.Timedelta(days=4), days[-1]))
+                     for day in days[::5]]
+    with ThreadPoolExecutor(max_workers=8) as workers:
+        frames = list(workers.map(load_range, auction_jobs + intraday_jobs))
+    da_frames = [frame.loc[frame.publicationStatus.eq("final"), ["deliveryDay", "period", "price"]]
+                 for frame in frames[:len(auction_jobs)]]
+    id_frames = [frame[["deliveryDay", "period", "priceWeightedAverage"]].rename(
+                    columns={"priceWeightedAverage": "price"})
+                 for frame in frames[len(auction_jobs):]]
 
     panels = []
     for frames in (da_frames, id_frames):
-        prices = pd.concat(frames, ignore_index=True)
+        prices = pd.concat(frames, ignore_index=True).rename(columns={"deliveryDay": "day"})
+        prices["day"] = pd.to_datetime(prices.day)
         ordinary = prices.groupby("day").period.nunique().eq(96)
         prices = prices[prices.day.isin(ordinary[ordinary].index)]
         panel = prices.pivot(index="day", columns="period", values="price")
@@ -150,15 +148,15 @@ def report(cash, volume):
     print(cash.groupby(cash.index.to_period("M")).sum().round(2).to_string())
 
 
-def evaluate(auction, intraday):
+def evaluate(auction, intraday, start=START, end=END):
     """Compare policies on their common Slovak holdout and print the frozen decision result."""
     spread, signals = forecast(auction, intraday)
-    raw_matched = spread.notna().all(axis=1).loc[START:END]
+    raw_matched = spread.notna().all(axis=1).loc[start:end]
     eligible = raw_matched.copy()
     for signal in signals.values():
-        eligible &= signal.notna().all(axis=1).loc[START:END]
+        eligible &= signal.notna().all(axis=1).loc[start:end]
     ordinary = pd.Series(True, index=raw_matched.index)
-    ordinary.loc[["2026-03-29", "2026-10-25"]] = False
+    ordinary.loc[ordinary.index.intersection(pd.to_datetime(["2026-03-29", "2026-10-25"]))] = False
     coverage = pd.DataFrame({"ordinary": ordinary, "matched": raw_matched, "scored": eligible})
     print("Days by month:")
     monthly_coverage = coverage.groupby(coverage.index.to_period("M")).sum()
@@ -193,7 +191,10 @@ def evaluate(auction, intraday):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cache", type=Path, help="Directory for raw Slovak OKTE JSON and ZIP exports")
-    cache = parser.parse_args().cache
-    cache.mkdir(parents=True, exist_ok=True)
-    evaluate(*load_prices(cache))
+    parser.add_argument("cache", type=Path, help="Directory for raw Slovak OKTE JSON exports")
+    parser.add_argument("--november-replication", action="store_true",
+                        help="Score the 1–27 November 2026 replication with unchanged strategies")
+    args = parser.parse_args()
+    start, end = ("2026-11-01", "2026-11-27") if args.november_replication else (START, END)
+    args.cache.mkdir(parents=True, exist_ok=True)
+    evaluate(*load_prices(args.cache, end), start=start, end=end)
