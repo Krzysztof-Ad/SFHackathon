@@ -32,6 +32,8 @@
     "switch.py": "53a96740edd7756f5a33e51c5b1c07bfa7a8c68bffd5dca8deb7f36b342efb6f",
     "transmission.py": "015940b4f3af5a5998a6a24be309ab5fe11ae1d6ea2b5f75c28a9c777f919657",
     "transmission_grade.py": "0d52fafd7bee8e3d3163c90c5cb29e61157237cc021ff4167ed7108aed49d2d7",
+    "v5.py": "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de",
+    "v5_score.py": "526cd76f7815f293a0b00b28c2bcc5a89d54c9a6de267da1c5baca13db2c795c",
     "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c"
   },
   "private_artifact_sha256": {
@@ -45,5 +47,35 @@
   "python": "3.12.11",
   "scikit_learn": "1.6.1",
   "numpy": "2.0.2",
-  "pandas": "2.3.3"
+  "pandas": "2.3.3",
+  "v5_first_fourteen_day_fits": {
+    "2025-06-04": {
+      "end_exclusive": "2025-06-02 12:00:00+00:00",
+      "training_rows": 21204,
+      "training_sha256": "f1e128107fb7403684d5152f040b49fd9db1ad3ad8373ba46e43aead0e6d7f6e",
+      "prompt_sha256": "4a148466dc388c8a6f8725f98876ac4e0726d26b292cdd5379063cea1fdae40e",
+      "model_sha256": "80b012014a253a27197e3963ed2e48e9f9ec6c0b1d8e3586c295e9257f6c3e29"
+    },
+    "2025-06-18": {
+      "end_exclusive": "2025-06-16 12:00:00+00:00",
+      "training_rows": 21540,
+      "training_sha256": "8782f7a83df7d86d2fe6fe6f63a13016d2483a7011f36d6d984ac6b25846dbb8",
+      "prompt_sha256": "c58fdb7157e2221ba50c9d3a3a44d67ec7bd47c072afe815d8ec30c709a62e39",
+      "model_sha256": "f73c801561d4b9b62666e2c1a052129eeac57160004f224eeb5838532f0b45b3"
+    },
+    "2025-07-02": {
+      "end_exclusive": "2025-06-30 12:00:00+00:00",
+      "training_rows": 21876,
+      "training_sha256": "50465a171ef65d3ead8ac093d7f152b075d1db1f50c329161e7cd94bdd4baf5d",
+      "prompt_sha256": "0118b7af93829be2bb34cd1df883b76c94fd40c096a9022ce3a90dbb3c286275",
+      "model_sha256": "1970de697f46b4fd171f239af21f3e0dd82c6ce77b82436c6cbb29f58fc02719"
+    },
+    "2025-07-16": {
+      "end_exclusive": "2025-07-14 12:00:00+00:00",
+      "training_rows": 22212,
+      "training_sha256": "8b75997597a1c4a18617e869dd8f0120b2350d51404d8f952276d3d21ce3bc22",
+      "prompt_sha256": "a714e699b6b90cbd34cd591c3cbb63e0d7bdc978addc3da8e49a976d86531ba6",
+      "model_sha256": "5deb278b19caaa56e4abd1dbdd6ef0dc302c0fc063a32d51e9c3f66dea23affb"
+    }
+  }
 }
