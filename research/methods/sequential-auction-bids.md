@@ -9,3 +9,25 @@ Use Czechia for a retrospective diagnostic. Czech auction prices have appeared i
 A ridge estimates the mean IDA2 and IDA3 prices conditional on the first curve, quarter, clock, season and weekend. Fit the carry-through coefficient β from past paired forecast residuals. If the forecasts were €100 and €110, β = 0.5 and IDA2 cleared at €80, the estimated IDA3 value would be €100. An unexpected cheap fill carries information about the later exit. The break-even IDA2 price in this example is €120. The rule places buy/sell limits at €112/128, requiring €4/MWh forecast headroom on either side. Compare direct IDA1 limits at €2, €15 and €40, a trailing same-quarter median correction, a ridge fair-value limit that ignores carry-through, and a trailing directional market order. All use the same submission opportunity and size ceiling. The strongest rule and median refer to these six controls. A flat portfolio is reported separately.
 
 Count strictly through-limit fills at the uniform auction price. At both auctions require one whole lot to fit within 10% of published local cleared volume on our side. This is an execution proxy. Curves, allocation priority and our own price impact remain unknown. For an accepted entry lacking an eligible exit, debit €250 per MWh relative to the entry, on top of the round-trip cost. Include every such residual. Assume €2/MWh all-in and stress €10 on the same positions. Exclude clock changes with variable slot numbering. Measure euros per unit of turnover, stress, worst day, drawdown and paired seven-day block interval against the strongest control. Before seeing results, call the advantage large only if net is positive, at least 25% above a positive active median, and above at least five of six controls in **each** Slovak window. Also report the gap to the best competing rule. Market coupling makes geographic comparisons partly dependent. [Czech data archive](https://www.ote-cr.cz/en/statistics/yearly-market-report) · [OKTE December format example](https://isot.okte.sk/api/v1/ida/results?deliveryDayFrom=2025-12-15&deliveryDayTo=2025-12-15)
+
+## What the second auction actually left to close
+
+At the assumed €250/MWh loss for an unclosed position, **the strategy lost money in both countries and both windows**. In Slovakia it opened 187.975 MWh through October and the third-auction liquidity filter left 136.200 MWh unclosed. Even with a neutral residual valued back at entry, headroom above the €2 trading fee was just €250.37 on the *entire* period. A residual loss greater than **€1.84/MWh** would erase that amount. On the separate November dates the equivalent break-even residual loss was €1.70/MWh. The €250 stress is a scenario, while the dependence on an almost costless residual exit follows from the observed volumes and prices. [Replay](replay_late_auctions.py)
+
+| Market and window | Scored days | Entry MWh | Unclosed MWh | Challenger net | With €10 fee | Best active control at €2 | Active controls beaten |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Czechia, Jan–Oct | 286 | 190.700 | 26.700 | −€5,864 | −€7,389 | −€187 | 2/6 |
+| Czechia, Nov 1–25 | 25 | 20.725 | 2.025 | −€410 | −€575 | +€29 | 1/6 |
+| Slovakia, Jan–Oct | 286 | 187.975 | 136.200 | −€33,800 | −€35,303 | −€3,816 | 3/6 |
+| Slovakia, Nov 1–27 | 27 | 15.700 | 6.075 | −€1,508 | −€1,634 | −€168 | 4/6 |
+
+In all four windows the best active control simply quoted €40 away from IDA1. It incurred much less residual exposure. Cash includes the same assumed penalty for each rule. Of the 302 ordinary January–October dates, Slovakia lacked a final afternoon IDA1 reference on 16, so the strategy had no first-auction signal on those dates. No November date was omitted. The seven-day paired interval for the Slovak challenger's total gap to that control was −€34,333 to −€25,655 through October and −€1,705 to −€1,029 in November. The resampling uses circular runs of consecutive *scored observations*, which can bridge data gaps.
+
+The volume cap measures local cleared buying and selling. An ex-post absence of volume on our side does not grant us the right to cancel a submitted bid. Equally, a crossed limit does not establish the exact allocation or residual closeout available to our hypothetical participant. A later order book or a specified automatic contest settlement would change this problem materially. OTE reports MWh. OKTE reports the cleared volumes in MW, so the Slovak reader divides by four. [Slovak operational rules, §5.5.5.2](https://www.okte.sk/media/zvfaey1d/241217__final_pp_okte_od_01-01-2025_cistopis_.pdf)
+
+Reproduce with the English OTE annual workbooks and a directory for cached OKTE JSON. The Slovak run used 85 five-day or shorter responses. The SHA-256 of the concatenated binary SHA-256 digests in filename order was `f31fdabcdf883dbb6a81d540a06df75ebfe8d75e3ea3a99bb0dc4cc40a15319a`.
+
+```sh
+uv run python research/methods/replay_late_auctions.py --cz Annual_report_2025_V0_markets_RRD.xlsx Annual_report_2026_V0_markets_RRD.xlsx
+uv run python research/methods/replay_late_auctions.py --sk /tmp/sfh-late-sk
+```
