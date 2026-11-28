@@ -7,6 +7,7 @@ import time
 import numpy as np
 import pandas as pd
 from sfhackathon import connect
+from sf_hackathon_client import APIError
 from capture import accepted_v3
 from frozen import ARTIFACTS
 
@@ -47,7 +48,8 @@ def capture(folder):
         f=pd.read_parquet(source)
         expected=pd.date_range(pd.Timestamp(day,tz="UTC"),periods=24,freq="h")
         if not expected.equals(f.index) or not expected.equals(limits.index):raise ValueError("Unexpected product index")
-        if n==24 and not np.allclose(f.trail,trail,rtol=1e-10,atol=1e-9):raise ValueError("Frozen source disagrees with instrumented gate history")
+        present=f.trail.notna()
+        if n==24 and not np.allclose(f.loc[present,"trail"],trail,rtol=1e-10,atol=1e-9):raise ValueError("Frozen source disagrees with instrumented gate history")
         with connect(timeout=4,max_retries=0) as c:
             before=c.get_game_status();cur=before["current_round"]; caps=r["order_constraints"]
             if (cur["state"]!="open" or str(cur["id"])!=rid or str(before["game"]["id"])!=r["game_id"]
@@ -59,7 +61,7 @@ def capture(folder):
                 raise ValueError("Outside registered single row comparison")
             products=[]
             for t,sp4 in f.sp4.items():
-                sign=int(np.sign(sp4)) if np.isfinite(sp4) and n==24 and int(f.at[t,"trail_hours"])==24 and np.sign(sp4)==np.sign(trail) else 0
+                sign=int(np.sign(sp4)) if np.isfinite(sp4) and n==24 and f.at[t,"trail_hours"]==24 and np.isfinite(f.at[t,"trail"]) and np.sign(sp4)==np.sign(trail) else 0
                 products.append(dict(delivery_utc=str(t),sp4=float(sp4) if np.isfinite(sp4) else None,direction=sign,
                     buy_price=float(limits.at[t,"v3_buy"]),sell_price=float(limits.at[t,"v3_sell"]),
                     buy_mw=10 if sign<0 else 20,sell_mw=10 if sign>0 else 20,control_mw=15 if sign else 20))
@@ -79,5 +81,9 @@ if __name__=="__main__":
     args=parser.parse_args()
     while True:
         try:capture(args.source);break
+        except APIError as e:
+            if e.status_code not in (None,409,429,500,502,503,504):raise
+            print("Retry read",e.status_code,e.code,flush=True)
+            time.sleep(max(.3,min(2.,e.retry_after or .5)))
         except (ConnectionError,TimeoutError,OSError) as e:
             print(type(e).__name__,flush=True);time.sleep(.5)
