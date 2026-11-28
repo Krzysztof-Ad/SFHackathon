@@ -33,8 +33,8 @@ def live_outlook(ledger):
     )
 
 
-def gate_slope(outlook):
-    """Return EUR/MWh per MW slope priors from gate residual demand and thermal availability."""
+def gate_utilization(outlook):
+    """Return gate residual demand divided by announced thermal MW using auction weights."""
 
     def weighted(tech):
         values = outlook.reindex(columns=[f"{tech}_forecaster_{i}" for i in range(1, 5)]).to_numpy()
@@ -49,8 +49,12 @@ def gate_slope(outlook):
 
     residual = weighted("load") - weighted("wind") - weighted("solar")
     thermal = outlook.reindex(columns=["thermal_announced_mw"]).to_numpy().ravel()
-    util = residual / np.clip(thermal, 1.0, None)
-    return utilization_slope(util)
+    return residual / np.clip(thermal, 1.0, None)
+
+
+def gate_slope(outlook):
+    """Return EUR/MWh per MW slope priors from gate residual demand and thermal availability."""
+    return utilization_slope(gate_utilization(outlook))
 
 
 def utilization_slope(util):
