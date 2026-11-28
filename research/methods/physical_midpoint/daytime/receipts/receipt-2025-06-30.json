@@ -1,0 +1,29 @@
+{
+  "day": "2025-06-30",
+  "round_id": "944fd521-58ef-470e-ae83-5c494f3003a9",
+  "game_id": "652d07ba-9d1d-4f63-80e6-b2dd3c6cd9de",
+  "gate": "2025-06-29 12:00:00+00:00",
+  "deadline": "2026-11-28 22:30:00+00:00",
+  "server_before": "2026-11-28 22:29:12.193897+00:00",
+  "server_after_save": "2026-11-28 22:29:12.300599+00:00",
+  "history_revision": 0,
+  "book_sha256": "57d9a42cb5c08bb12817af1bacb440f2dd036602e49b1bfda327a1efa976751b",
+  "physical_sha256": "b9ae5136e2e21c8fb73ba697d0c6ca899e90bd3a1edba2b2397f7ade624d7192",
+  "v3_source": "precommit V3 shadow",
+  "v3_proof": {
+    "accepted_at": "2026-11-28 22:29:11.382197+00:00",
+    "round_id": "944fd521-58ef-470e-ae83-5c494f3003a9",
+    "captured": "2026-11-28T22:29:11.350388+00:00",
+    "shadow_sha256": "c727daba9b1285a39ec5eff7a6230539a9c572545ad855578506e43178468f12"
+  },
+  "order_constraints": {
+    "max_buy_mw_per_product": 20.0,
+    "max_sell_mw_per_product": 20.0,
+    "max_orders_per_side_per_product": 1,
+    "price_floor_eur_mwh": -500.0,
+    "price_cap_eur_mwh": 1200.0
+  },
+  "model_sha256": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
+  "phys_sha256": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f",
+  "policy": "06:00\u201317:59 UTC midpoint; all other products V3; 20 MW per side"
+}

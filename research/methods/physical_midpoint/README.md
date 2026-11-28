@@ -51,6 +51,19 @@ Two further dates, June 24 and 25, settled after the first retrospective extract
 
 The separate prospective daytime study starts on June 26 and registers the next 12 eligible books, with both bid and ask saved explicitly for every product and server time after the file is written. June 9–20 had predeadline full-midpoint inputs. Applying the daytime rule to those inputs remains retrospective because the specific rule was chosen later. [Daytime receipts](daytime/receipts)
 
+### Newly timestamped daytime policy, June 26–July 7
+
+All 12 consecutive books were saved with 46.3–50.0 seconds of server time remaining. Eleven used normal accepted V3 limits. The June 30 mixed trial used its full 20 MW V3 reference saved before the actual submission was accepted. Re-clearing that full V3 reference gives a different P&L from the official mixed position. The comparison uses matched 20 MW books for all 288 hours. [Receipts and original limits](daytime/receipts) · [Official curve and result fingerprints](daytime/source-hashes.csv)
+
+| Policy | Twelve-day P&L | Positive days | Worst day | Daily-close drawdown |
+| --- | ---: | ---: | ---: | ---: |
+| V3 | +€52,137 | 9 | −€20,632 | €20,632 |
+| Fixed 06–17 UTC midpoint | +€49,520 | 9 | −€20,632 | €20,632 |
+| Full midpoint | +€44,476 | 10 | −€20,632 | €20,632 |
+| Frozen physical | +€25,470 | 7 | −€20,632 | €25,259 |
+
+Daytime finished **€2,618 behind V3** with five improved dates, six worse dates and one tie. The worst paired day was June 30 (−€12,687), the best July 7 (+€13,337). Removing July 7 leaves −€15,955. Daytime earned **€5,043 more than full midpoint**, with six wins, four losses and two ties. July 5 alone contributed €5,075 (101% of the net gain), leaving −€32 on the other eleven dates. The worst day relative to full midpoint was June 27 (−€2,572). The three-day block interval for average daily gain was −€3,172 to +€3,063 against V3 and −€539 to +€1,486 against full midpoint. The retrospective advantage over V3 did not repeat in this short forward cohort. [Daily results](daytime/daily.csv) · [Paired downside and concentration](daytime/paired.csv) · [Positions, cash and drawdown](daytime/summary.csv)
+
 ## Do public peer profits predict the next spread?
 
 The public breadth study found 16, 14 and 15 correct signs on 30 later days using one, three and seven releases. Adding breadth to a learned trailing-spread forecast increased absolute error in all three windows. [Methods and results](breadth/README.md)
