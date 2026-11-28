@@ -60,3 +60,14 @@ On the zero-team archive the high-spread group increased *relative* thermal prof
 At larger hypothetical caps the switch traded a much wider risk range. Across 15 May days under scaled rival orders, the native 60 MW V3 ladder earned €252,382, the hard switch €360,216 and the smooth blend €321,256. Their worst days lost €34,491, €46,580 and €43,950 respectively. At 180 MW, two dates supplied €243,545 of the hard switch's €263,194 gain over V3. These simulations reweight inferred rival steps and hold settlement fixed. They do not establish a safe exposure for the real wider phase. [Books and transfer assumptions](https://github.com/Krzysztof-Ad/SFHackathon/blob/d4c6466/research/application/archive-thermal-switch.md)
 
 A concentrated sell book was also tested as an hourly allocation rule. If V3 would sell in at least 18 of 24 hours at the corrected *forecast* clearing price, use the V3/physical midpoint for 06:00–17:00 UTC. Through June 22 this triggered on 44 of 67 comparable dates. It beat V3 by €65,114 but gave up €59,328 compared with applying the same daytime blend every day. This diagnostic was designed after inspecting June’s unusually short V3 positions. One-sided exposure explains the risk, but the 18-hour trigger missed profitable blending opportunities on other days.
+
+## Where the team lost ground to fifth
+
+Between 21:39 and 22:29 UTC on November 28 the team moved from eighth (€423,262) to tenth (€616,424). The score in fifth place rose from €500,522 to €772,210. Each of the 50 changes in team score matched exactly one noon-to-noon set of 24 released hourly P&Ls in the local official results, within €0.25. The team had mixed books on some dates. The fifth-place team can change between observations.
+
+| Realised average settlement minus clearing | Noon-to-noon intervals | Our total change | Fifth-place score change | Effect on gap |
+|---|---:|---:|---:|---:|
+| Positive | 21 | −€106,271 | −€5,224 | Widened €101,047 |
+| Zero or negative | 29 | +€299,433 | +€276,911 | Narrowed €22,522 |
+
+The short bias gives a concrete research target: improve performance on prospective shortage days while preserving the gains on surplus days. This decomposition uses realised prices. It cannot select tomorrow’s policy without a separate gate-time signal. On simulated June 18 the team sold 480 MWh and lost €21,439. During June 21–25, sells earned €48,476 and buys lost €3,036. [Public leaderboard](https://hackathon.ana.secfo.dev/)
