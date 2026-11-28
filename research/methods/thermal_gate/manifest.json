@@ -21,7 +21,7 @@
     "frozen.py": "a7e4cd10d8a4ec389cd5b20fa6f6cd92fecdd40e112a676c42f9f8865c0ffef2",
     "ledger.py": "5093a8da97bc4bc6ca895db227d409858370648c2784730dbda259c873114650",
     "physical.py": "cbbe67f9e608f8064402b59b6dbdf49a4c8d6ea11b5d710b60308a103040695d",
-    "score.py": "b94223770bdcdd35b6ae9e751a525b3994cefe631f2c15ca2fb2a5d36ee4fc4e",
+    "score.py": "d129533452fb0c3f69eefa9aa9e0cd1ecc8aafbc82f772f3cbd853a581b6fffa",
     "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c"
   },
   "private_artifact_sha256": {

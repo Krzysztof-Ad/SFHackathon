@@ -52,17 +52,35 @@ def score():
     with db() as c:
         own = pd.DataFrame(
             [
-                o
-                for (s,) in c.execute("select data from results where complete=1")
-                for o in json.loads(s)["orders"]
+                dict(order, source_round=result["round_id"])
+                for (raw,) in c.execute("select data from results where complete=1")
+                for result in [json.loads(raw)]
+                for order in result["orders"]
             ]
         )
     own["time"] = pd.to_datetime(own.delivery_utc, utc=True)
-    shadow = {}
+    # A mixed probe preserves only some V3 hours. Reconstruct both policies
+    # from the full-round V3 shadow, never the mixed submitted order limits.
+    small_rounds = set(own.loc[own.volume_mw.ne(20), "source_round"])
+    mixed_rounds = set(
+        own.groupby("source_round").volume_mw.nunique().loc[lambda z: z > 1].index
+    )
+    shadows = {}
     for path in STATE.glob("trials/*/*.json"):
-        o = json.loads(path.read_text())
-        for x in o["orders"]:
-            shadow[pd.Timestamp(x["delivery_utc"]), x["side"]] = x["price_eur_mwh"]
+        receipt = json.loads(path.read_text())
+        rid = receipt.get("round_id")
+        if rid not in small_rounds:
+            continue
+        if rid in mixed_rounds:
+            orders = receipt.get("full_v3", [])
+        else:
+            orders = receipt.get("full_v3", receipt.get("orders", []))
+        levels = {
+            (pd.Timestamp(o["delivery_utc"]), o["side"]): o["price_eur_mwh"]
+            for o in orders
+        }
+        if len(orders) == len(levels) == 48:
+            shadows[rid] = levels
     curves = {}
     for path in ROOT.glob("curves-*.parquet"):
         curve = pd.read_parquet(path)
@@ -75,8 +93,9 @@ def score():
         da = b.day_ahead_price_eur_mwh
         settle = b.realised_price_eur_mwh
         inc = (b.price_eur_mwh, s.price_eur_mwh)
-        if (t, "buy") in shadow or b.volume_mw != 20:
-            if (t, "buy") not in shadow:
+        if b.source_round in small_rounds:
+            shadow = shadows.get(b.source_round)
+            if shadow is None or (t, "buy") not in shadow or (t, "sell") not in shadow:
                 continue
             inc = shadow[t, "buy"], shadow[t, "sell"]
         cand = f.loc[t]
@@ -148,7 +167,7 @@ def score():
                         pnl0=pnl0,
                         sp=settle - da,
                         da=da,
-                        official_v3=(b.volume_mw == 20),
+                        official_v3=(b.source_round not in small_rounds),
                         da4=cand.da4,
                         da2=cand.da,
                         s0=cand.sp4,
