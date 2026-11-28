@@ -16,7 +16,7 @@ import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
 from sfhackathon.trial_calibration import paired_edge
-from sfhackathon.physical_probe import POLICY, v5_centers, translated_book
+from sfhackathon.physical_probe import POLICY, v5_forecast, morning_book
 from sfhackathon import connect
 from sfhackathon.strategy import (
     CACHE,
@@ -645,6 +645,7 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             original = orders
             used = False
             forecast_evidence = {}
+            changes = []
             folder = STATE / "trials" / trial.key
             directory = Path("/private/tmp/sfh-thermal-gate/v5/forward")
             receipt = directory / f"{delivery_day}.json"
@@ -656,15 +657,18 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
                     status = client.get_game_status()
                     if str(status["current_round"]["id"]) != round_id:
                         return
-                    centers, forecast_evidence = v5_centers(status, brief, directory)
-                    orders = translated_book(brief, original, centers)
-                    orders = validate_orders(brief, orders)
-                    used = True
+                    forecast, forecast_evidence = v5_forecast(status, brief, directory)
+                    selected, changes = morning_book(brief, original, forecast)
+                    orders = validate_orders(brief, selected)
+                    if orders != selected:
+                        raise ValueError("Validation changed the morning trial book")
+                    used = bool(changes)
                 except (APIError, OSError, KeyError, ValueError, TypeError) as error:
                     log(f"Using full V3 book because the paper receipt is unavailable: {type(error).__name__}")
                     orders = original
+                    changes = []
             audit = dict(round_id=round_id, used=used, policy=POLICY, incumbent_release="f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff", captured=datetime.now(timezone.utc).isoformat(),
-                         forecast=forecast_evidence, orders=[o.to_json() for o in orders], full_v3=[o.to_json() for o in original])
+                         forecast=forecast_evidence, changes=changes, orders=[o.to_json() for o in orders], full_v3=[o.to_json() for o in original])
             target = folder / f"{round_id}.json"
             temp = target.with_suffix(".tmp")
             temp.write_text(json.dumps(audit))

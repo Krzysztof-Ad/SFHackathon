@@ -1,4 +1,4 @@
-"""Verify the round's V5 forecast and translate each native V3 ladder by at most five EUR/MWh."""
+"""Verify the round's V5 forecast and reprice one eligible morning V3 bid without crossing its native hedge."""
 
 from collections import defaultdict
 from dataclasses import replace
@@ -8,9 +8,13 @@ import json
 import numpy as np
 import pandas as pd
 
-POLICY = "60mw_v5_no_trail_native_cap5"
+POLICY = "60mw_v5_morning_limited_outer_buy"
 PRICING_SHA = "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de"
 FITS = {
+    "2025-11-19": "0854ec0009c4d9f9f61be10845a7ab92b72b3edac4055d80e7a881acc9bdd95b",
+    "2025-10-08": "83769f5a44953c150e30e74a8640277f640517a0755c1aeb1f90c882f1159d20",
+    "2025-10-22": "c192a26a7ccade1c51c0e4ab1bac6045a64d144eb845147a5248bbabfff36ed7",
+    "2025-11-05": "08ea4bfb09fc6d9ee4bc80bcd97b16f0a16b584a24e8114fa76519736b1807fd",
     "2025-09-24": "f45dc95ae601dfb1a51fd98ee8063115794111f410bd34161da485e7908b80d2",
     "2025-09-10": "b662b2e9f2e5791de00275b10975aecc6d4446855b3f30db5c517e25957d4b90",
     "2025-07-30": "a56b713e42676c3e5cfd5a47a07f97d70c741ac4add56a4b58b46bc71b5ca3c8",
@@ -19,8 +23,8 @@ FITS = {
 }
 
 
-def v5_centers(status, brief, directory):
-    """Return the verified untrailed V5 center for all 24 products and the evidence used for this round."""
+def v5_forecast(status, brief, directory):
+    """Return the signed original DA and pure physical spread for the current open 60 MW round, with audit evidence."""
     r = status["current_round"]
     now, deadline = pd.Timestamp(status["server_time"]), pd.Timestamp(
         r["submission_deadline"]
@@ -88,7 +92,6 @@ def v5_centers(status, brief, directory):
         or not np.isfinite(f.to_numpy()).all()
     ):
         raise ValueError("V5 forecast requires the complete finite hourly grid")
-    centers = f.da + (f.physical_spread / 0.45).clip(-35, 35)
     evidence = dict(
         fit=fit["block"],
         model_sha256=fit["model_sha256"],
@@ -97,40 +100,50 @@ def v5_centers(status, brief, directory):
         forecast_receipt_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
         forecast_server_after_book=receipt["server_after_book"],
     )
-    return centers, evidence
+    return f, evidence
 
 
-def translated_book(brief, original, centers):
-    """Shift both native price ladders by one bounded hourly amount and keep ordering, rung sizes and shape intact."""
+def morning_book(brief, original, forecast):
+    """Price only the least competitive 6 MW buy at 06–11 UTC if the pure V5 spread exceeds €5/MWh."""
     groups = defaultdict(list)
-    for order in original:
-        groups[order.delivery_utc, order.side].append(order)
+    for index, order in enumerate(original):
+        groups[order.delivery_utc, order.side].append(index)
     if len(original) != 480 or len(groups) != 48:
         raise ValueError("Incomplete native V3 book")
-    caps = brief["order_constraints"]
-    changes = {}
+    orders = list(original)
+    changes = []
+    ceiling = int(round(brief["order_constraints"]["price_cap_eur_mwh"] * 10000))
     for t in brief["products"]:
-        b, a = groups[t, "buy"], groups[t, "sell"]
-        if len(b) != 10 or len(a) != 10 or any(o.volume_mw != 6 for o in b + a):
-            raise ValueError("Expected native 6 MW rungs")
-        inside_b = max(o.price_eur_mwh for o in b)
-        inside_s = min(o.price_eur_mwh for o in a)
-        if abs(inside_s - inside_b - 9) > 0.00011:
-            raise ValueError("Cannot recover native center")
-        native = (inside_b + inside_s) / 2
-        shift = float(np.round(np.clip(centers.loc[t] - native, -5, 5), 4))
-        if not np.isfinite(shift):
-            raise ValueError("Invalid native price translation")
+        buys, sells = groups[t, "buy"], groups[t, "sell"]
         if (
-            min(o.price_eur_mwh for o in b) + shift < caps["price_floor_eur_mwh"]
-            or max(o.price_eur_mwh for o in a) + shift > caps["price_cap_eur_mwh"]
+            len(buys) != 10
+            or len(sells) != 10
+            or any(original[i].volume_mw != 6 for i in buys + sells)
         ):
-            raise ValueError("Native translation would violate the product bounds")
-        changes[t] = shift
-    return [
-        replace(
-            o,
-            price_eur_mwh=float(np.round(o.price_eur_mwh + changes[o.delivery_utc], 4)),
-        )
-        for o in original
-    ]
+            raise ValueError("Expected ten native 6 MW rungs on both sides")
+        row = forecast.loc[t]
+        if not 6 <= t.hour <= 11 or row.physical_spread <= 5:
+            continue
+        # Use the last original row if bound-clipped native prices tie on the outer rung.
+        i = min(buys, key=lambda j: (original[j].price_eur_mwh, -j))
+        old = int(np.rint(original[i].price_eur_mwh * 10000))
+        ask = int(np.rint(min(original[j].price_eur_mwh for j in sells) * 10000))
+        best_bid = int(np.rint(max(original[j].price_eur_mwh for j in buys) * 10000))
+        if best_bid >= ask:
+            raise ValueError("Native V3 sides already cross")
+        target = int(np.rint((row.da + row.physical_spread - 5) * 10000))
+        new = max(old, min(target, ask - 1, ceiling))
+        if new > old:
+            orders[i] = replace(original[i], price_eur_mwh=new / 10000)
+            changes.append(
+                dict(
+                    hour_utc=t.hour,
+                    original_index=i,
+                    da=float(row.da),
+                    physical_spread=float(row.physical_spread),
+                    old_bid=old / 10000,
+                    new_bid=new / 10000,
+                    native_best_ask=ask / 10000,
+                )
+            )
+    return orders, changes
