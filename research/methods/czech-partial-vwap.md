@@ -1,5 +1,44 @@
 # Can a 09:55 Czech bid use the portion of its settlement VWAP already observed?
 
+**The frozen 09:55 rule ranked first against all six active controls on both new sets of 16 dates.** Primary net was €93.68 against the strongest control’s €65.21. Replication was €117.42 against €115.27. The rule cleared the prespecified 25% advantage over the positive control median in the primary cohort (+534%). Its replication advantage was +14.94%, below the threshold. Both intervals for the paired advantage over the strongest control include zero. [Frozen rule and controls](https://github.com/Krzysztof-Ad/SFHackathon/commit/7dbc6c4) · [Replay](replay_partial_vwap.py)
+
+## Held-out results
+
+| Settlement and costs | Primary rule | Primary best / median control | Advantage over best / median | Replication rule | Replication best / median control | Advantage over best / median |
+|---|---:|---:|---:|---:|---:|---:|
+| Whole native VWAP, €2/MWh | €93.68 | €65.21 / €14.78 | +€28.47 / +€78.89 | €117.42 | €115.27 / €102.16 | +€2.15 / +€15.26 |
+| Post-10:00 native VWAP, €2/MWh | €73.83 | €35.26 / −€16.76 | +€38.57 / +€90.59 | €73.84 | €75.60 / €62.96 | −€1.76 / +€10.88 |
+| Whole native VWAP, €10/MWh | −€20.72 | −€41.10 / −€76.29 | +€20.38 / +€55.57 | €1.42 | €50.87 / −€5.60 | −€49.45 / +€7.02 |
+
+The same frozen bids generate every row. The mandatory €2/MWh fee and identical comparator fee are included in the first two rows. The active controls also keep their own independently selected development widths. Flat earns €0. Primary and replication had pre-gate trades on 764/768 and 765/768 eligible quarters. Respectively, **17.20% and 19.40%** of final tape MWh had traded before 09:55; the medians across quarters were 15.03% and 17.33%. All 1,536 quarters had both a whole-session and a post-gate settlement mark. On the challenger’s identical fills, excluding pre-10:00 prints reduced net by **€19.84 and €43.58**. It also removes trades in the five-minute bid-to-gate gap. A contest using only post-gate trades would give the challenger first place in primary and second in replication. [Replay](replay_partial_vwap.py)
+
+| Control or challenger at €2/MWh | Frozen half-width | Primary whole / post-gate net | Replication whole / post-gate net |
+|---|---:|---:|---:|
+| DA | €6 | −€21.40 / −€51.86 | €95.61 / €70.59 |
+| IDA2 | €2 | −€7.18 / −€41.71 | €87.58 / €46.49 |
+| Observed VWAP | €2 | €24.75 / −€17.03 | €106.40 / €54.65 |
+| Half IDA2, half observed | €12 | €18.30 / −€14.93 | €115.27 / €75.60 |
+| Half recent, half observed | €2 | €65.21 / €35.26 | €113.40 / €66.65 |
+| Historical basis | €12 | €11.27 / −€16.49 | €97.92 / €59.27 |
+| **Volume forecast** | **€2** | **€93.68 / €73.83** | **€117.42 / €73.84** |
+
+| Whole-session risk and activity | Primary | Replication |
+|---|---:|---:|
+| Auction buys / sells (MWh) | 7.825 / 6.475 | 9.575 / 4.925 |
+| Net per accepted MWh | €6.55 | €8.10 |
+| Positive dates | 13/16 | 12/16 |
+| Dates beating strongest control in that cohort | 8/16 | 7/16 |
+| Worst day / maximum drawdown | −€4.66 / €4.66 | −€6.93 / €12.49 |
+| Best day as share of total net | 43% | 44% |
+| August / September / October / November net € | −0.94 / 16.60 / 12.60 / 65.41 | −0.81 / 71.34 / 41.93 / 4.96 |
+| Paired difference vs strongest, 95% total € | [−3.64, 73.14] | [−35.05, 37.98] |
+
+Pooling all 32 days after the separate tests gives €211.10 against €178.61 for the single strongest fixed control, half recent and half observed. That is a €32.49 advantage, about 18.2%. Each 16-date interval resamples the paired daily difference within delivery month and conditions on the chosen comparator. The two cohorts share calendar months and market regimes. Event-time stamps establish which trades occurred before bidding. The retrospective end-of-day workbooks cannot establish when a contestant would have received them. To apply this rule the contest must provide those trades before the gate, accept the modeled auction orders, and define the stated settlement. [Primary sample tape](https://www.ote-cr.cz/pubweb/attachments/27/2026/month08/day02/IM_STANDARD_TRADE_02_08_2026_EN.xlsx) · [Replication sample tape](https://www.ote-cr.cz/pubweb/attachments/27/2026/month08/day05/IM_STANDARD_TRADE_05_08_2026_EN.xlsx)
+
+Both sets of 16 workbooks were first retrieved after the rule freeze at 12:34:28 UTC on 28 November 2026. All 32 were absent from the earlier Czech caches. For each set, hash each workbook and build lines in date order as lowercase SHA-256 hex, two spaces, YYYY-MM-DD.xlsx, newline. The SHA-256 of those lines was `67e0dc5a58ff12b538b2f32a94fc7fe16c1d85e888a00fe7d1b53d9aabbc37be` for primary and `02837954b2814cd7944d97e8070736cab3d468e3ca4af1b62f139ed6a416385e` for replication.
+
+
+
 ## Protocol before development scoring
 
 Assume a contest lets the trader submit two-sided, price-taking IDA3 bids for the 48 afternoon delivery quarters and automatically cash-settles at the whole-contract native quarter-hour continuous VWAP. This specified settlement rule is essential. At 09:55 local freeze all bids, which precedes the Czech 10:00 gate. Accept strictly through-limit orders at the IDA3 clearing price, cap each quarter at 0.1 MW (0.025 MWh) and require at least 0.25 MWh of publicly cleared same-side local volume. Each accepted lot pays €2/MWh round trip, with a €10/MWh stress on unchanged orders. Debit €250/MWh gross for an entered position with no settlement mark. Apply the exact same fills to a second settlement comprising only prints timestamped at or after 10:00. Prints from 09:55 to 10:00 enter the whole-session payoff but are unavailable to the decision. Tape trades and reported volumes after 09:55 enter no features.
