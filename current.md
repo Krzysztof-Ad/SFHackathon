@@ -1,5 +1,7 @@
 # Current trading strategy
 
+V3 release `f0b3bba` is the live baseline and default fallback. The seven-day quote correction is an offline research candidate. Its later gains were small and its adverse-entry drawdown increased. [V3 calibration replay](research/application/auction-challengers.md#can-released-errors-improve-the-pinned-v3-book)
+
 ## Live deployment as of 20:38 UTC on 28 November
 
 The single writer restored V3 release `f0b3bba` at its 20 MW per-product, per-side cap. V4's 1 MW trial triggered its €250 cumulative released-loss guard on simulated March 10. Its partial mark was −€490.24 when the watchdog acted, and its completed day earned −€530.62. V4 earned +€500.81 across the preceding two trial days. These releases traded at different sizes. Compare identical hourly books at 1 MW to assess model quality. The outage and blended-limit challengers are paper strategies. [Results and comparisons](research/application/auction-challengers.md)

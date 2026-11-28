@@ -62,6 +62,49 @@ We froze another paper book for March 27 at 20:54:20 UTC, 39 seconds before clea
 
 These four comparisons use strict fills and hold the observed market prices fixed, including any impact of the official V3 orders. All four have complete 24-hour settlement. The outage feature trailed plain V4 by €172.58 gross and €162.18 under stress. The live writer continued running V3.
 
+## Can released errors improve the pinned V3 book?
+
+Keep `f0b3bba` as the live baseline and fallback. In the 35 fully settled simulated days from March 11 to April 14, 2025, V3 earned **€344,273** at the 20 MW per-side cap, with 26 winning days and a €28,716 maximum daily drawdown. Sells earned €368,628 and buys lost €24,354. Two March days accounted for €20,480 of the buy losses, and buys earned €1,594 from April 1–14. These figures are sums of released, non-voided official order results in the local ledger. Spread signs used in attribution become known after delivery. [Gate and release rules](../../task/data-and-timing.md)
+
+### Recenter both limits using earlier forecasting errors
+
+For each previous hour, subtract the midpoint of the original V3 limits from realised settlement. Take the median error over the 168 hours ending at the simulated gate, multiply by one half and clip to ±€15/MWh. Add this offset to both limits for the coming day. Use zero with fewer than 24 eligible hourly observations. This prices a correction to V3's own fair value across all quoted hours, including unfilled ones. The paper calculation assumes prior settlement arrives on the organizer's release schedule. A prospective implementation would have to use the values actually received at its gate. [Offline implementation](../../src/replay_v3_calibration.py)
+
+| 20 MW curve insertion, settlement fixed | V3 | Recentered |
+|---|---:|---:|
+| January–June 2024, 4,368 historical hours | €656,532 | €741,085 |
+| July–December 2024, 4,404 released historical hours | €349,348 | €840,337 |
+| March 11–21 and March 27–29, 2025, 336 hours with cached live curves | €95,375 | €112,931 |
+
+The archive uses V3 reconstructed from the pinned source with one fit per half-year. The second half includes the 12 released hours of December 31. For the 14 competition days, removing and reinserting V3's actual orders recovered its official aggregate within €0.01. Other teams' orders and settlement stay fixed. This can reproduce V3 while overstating or understating what a different position would earn. The dates are determined by local curve coverage. [Historical reconstruction](../methods/replay_model_combination.py)
+
+On March 30–April 15 we had V3's actual submitted limits and official marks. Reprice both books at **1 MW**, using strict fills, including unfilled hours and withholding all later results from the correction. Adverse entry moves clearing against the order, then recomputes both eligibility and cash at that price. These are retrospective paper results.
+
+| 17-day comparison | V3 | Recentered |
+|---|---:|---:|
+| Gross P&L | €10,644.96 | €10,810.16 |
+| Positive days | 14 | 13 |
+| Gross filled MWh | 379 | 394 |
+| Gross maximum drawdown | €156.34 | €132.93 |
+| P&L with €5/MWh adverse entry | €8,040.49 | €9,079.62 |
+| P&L with €15/MWh adverse entry | €4,956.54 | €4,913.67 |
+| Maximum drawdown with €15/MWh adverse entry | €532.62 | €798.02 |
+
+The correction beat V3 on four days, lost on five and tied on eight. Across the wider March 11–April 15 block, the worst gross day worsened from −€1,435.79 to −€1,697.73 at 1 MW. The next released day, April 16, tied at +€157.33 gross. The €165 gain over the later 17-day period is too small to justify trading the additional exposure. Consecutive predeadline paper books against V3 would give a stronger comparison.
+
+### Two simpler alternatives
+
+- **Widen both quotes by €3/MWh.** On 18 complete V3 days from March 28–April 14, strict fills at 1 MW gave up €48.76 gross and €477.31 under a €5 adverse entry. Seven buys replaced ten, gaining €132, but 19 fewer sells cost €181. The pinned strategy's separate historical replay, with full gate-eligible lag inputs, also lost gross in both halves of 2024.
+- **Halve a side's volume after seven losing days in aggregate.** Use the original V3 side's total P&L over D−8 through D−2. With fewer than seven complete days keep both sizes at full cap. At 20 MW on historical curves this added €13,363 in H1 and €46,849 in H2, excluding the partial December 31. On actual March 11–31 fills, scaling each side's recorded cash and volume added €9,616. On April 1–14 it cost €702 and left maximum drawdown unchanged. This live-data sizing sensitivity assumes proportional fills and fixed prices. July and April each retain their preceding history for warm-up.
+
+Run the normalized price-taking comparison locally against the 20 MW single-row V3 deployment interval. The ledger records order books but does not identify the strategy source, so confirm the release interval against the writer log before extending the dates.
+
+```sh
+uv run --locked python -m sfhackathon.replay_v3_calibration \
+  --ledger "$HOME/.local/state/sfhackathon/live/ledger.sqlite3" \
+  --start 2025-03-11 --score-from 2025-03-30 --end 2025-04-15
+```
+
 ## Reproduce the comparisons
 
 Run from the checkout with the organizer archive extracted. The V4 replay takes its model from the pinned trial release. Supply the local ledger and exclusive live end date to add the simulated 2025 period. This option makes read-only requests for published outage notices.
