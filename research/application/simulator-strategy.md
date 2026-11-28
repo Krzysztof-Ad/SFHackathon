@@ -22,6 +22,10 @@ Selecting the winner by first-half P&L alone would have chosen always selling an
 
 The settlement strategy earned €3.68 and €10.08 per filled MWh across the two halves. In a stress case that moved the hypothetical entry price €5/MWh against each side, recomputed fills and held settlement fixed, it returned **−€2,981** and **+€19,335**. The historical curves and prices exclude teams. This replay assumes full interior fills at 1 MW and leaves settlement unchanged. Larger size needs an auction-curve replay and live evidence of how other teams affect settlement. [Organizer market description](../../task/sf-hackathon-competition-0.4.9/02_game-description.md)
 
+For a season closer to the January opening, the January–February 2024 subset covers 1,440 hours. With training frozen at the December 31, 2023 gate, the settlement rule filled 1,187 MWh and earned €6,751. Its worst day lost €1,648. The directional spread rule filled 1,113 MWh and earned €8,516, with a €975 worst-day loss. This is a subset of the first evaluation period. The live opening brief supplied all four providers for load, wind and solar in all 24 hours.
+
+For these 1,440 hours we also inserted the model’s actual 1 MW bid and ask into each archived price grid. Add 1 MW demand at and below the bid and 1 MW supply at and above the ask, then recompute the organizer's crossing. Setting both orders to zero on the augmented grid reproduced all 1,440 official clearing prices. With orders included, 25 prices moved (18 up, seven down, from −€1.34 to +€2.10/MWh). We estimated 1,186 full hourly fills and one marginal sale of 0.888 MW, using eligible residual demand at our ask. Holding historical settlement fixed, P&L fell from €6,751.29 to €6,732.59. This measures the pilot’s own auction impact at 1 MW. Competing teams and settlement feedback remain the main unmeasured differences. [Curve definitions](../../task/sf-hackathon-competition-0.4.9/05_data-reference.md#day-ahead-curves)
+
 ## From preview to trading
 
 Run these from the repository root. The commands use the saved credential, verify the active game's private archive in the local user cache and issue only reads.
@@ -32,4 +36,4 @@ uv run --locked python -m sfhackathon.strategy replay
 uv run --locked python -m sfhackathon.strategy preview
 ```
 
-For a round writer, load and fit once before the trading loop. For each open round score the published products, apply the active price and volume limits, and recheck the server deadline. Persist the full order list, round ID, submission UUID and expected revision before submitting. Read back the accepted revision. Once results release, track fills, realised spread per filled MWh and official P&L against the directional challenger on the same hours. Keep volume at the pilot size until those comparisons support an increase. The preview currently refits from the historical archive each invocation. [Order operations and recovery](../../task/order-operations.md)
+The team runs the settlement pilot with the single-writer loop documented in the [current strategy](../../current.md). The preview refits from the historical archive each invocation. The live process reuses its fitted model across rounds. Keep the spread rule as a paper challenger for the same delivery hours. [Order operations and recovery](../../task/order-operations.md)
