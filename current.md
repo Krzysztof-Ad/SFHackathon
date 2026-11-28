@@ -12,6 +12,8 @@ The development candidate quotes a day-ahead auction using a separate forecast f
 
 In a 1 MW replay with coefficients fitted at the opening 2024 gate, the old V3 rule earned €74,945. Changing the limits alone earned €80,560. Combining the limits with the trailing spread earned €95,656. Under €15/MWh adverse entry with fills recalculated, those figures were +€3,132, −€4,596, and +€7,029 respectively. The archive contains zero teams. The provider weights were inferred using both archive years. These are retrospective policy comparisons, and live settlement can move when teams trade. [Research and live observations](research/application/simulator-strategy.md#conditional-limits-and-released-spreads)
 
+An offline spread-persistence challenger combines D−2 to D−8 same-hour spreads with the 24 spreads ending by the gate, including D−1 morning. It fits nonnegative weights on archive data and selects a side only above €5/MWh predicted edge. In 2024 the marketable variant earned €43,375 versus €95,656 for V3 conditional. Across complete live days through March 10 it earned €19,879 versus €21,378, and €4,219 versus €3,386 under €15/MWh stress. The previous-day and V3 clearing anchors both reduced gross EUR relative to marketable orders. The replay assumes fixed market prices apart from the stated execution stress. [Challenger](src/strategy_regime.py) · [Offline replay](research/methods/replay_regime_spread.py)
+
 ## Running the trader
 
 - Replay the verified archive with `uv run --locked python -m sfhackathon.strategy replay`. Use `uv run --locked python -m sfhackathon.strategy preview` for a read-only example book. The preview fits on the archive; the writer also fits on released live rows. [Live runner](src/live.py)
