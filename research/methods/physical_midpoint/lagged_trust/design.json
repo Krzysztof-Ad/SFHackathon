@@ -1,0 +1,8 @@
+{
+  "rule": "At the delivery D gate, sum fixed-settlement daily P&L of the frozen no-trail V5 using native 10-rung widths minus equivalent native V3 for D-8 through D-4 inclusive. All five daily scores must have 24 released hourly comparisons at 60 MW. If strictly positive, use the no-trail V5 midpoint adjustment capped at 5 EUR/MWh with native V3 widths for all 24 hours. Otherwise use V3. Missing required inputs default to V3. No learned thresholds or exceptions.",
+  "labels": ["v3_native","v5_no_trail_native","v5_no_trail_native_cap5"],
+  "controls": ["Always native V3","Always capped V5","Always uncapped no-trail V5 with native widths","Inverted choice between native V3 and capped V5"],
+  "validation_start": "2025-10-14",
+  "validation_end_inclusive": "2025-10-25",
+  "evaluation": "Report all twelve held-out dates, cash, drawdown, gross and opportunity cost against both static books, first/second half and without best two days. Earlier same-size replays are retrospective. Average realised spread below -10 EUR/MWh defines selloff dates descriptively, with no role in live-day selection. No trades."
+}
