@@ -58,3 +58,19 @@ The learned rule recommended an upward translation on 536 and downward on 245 ou
 The October 23 weekly fit was frozen live at 23:42:14.839 UTC, 15.16 seconds before the deadline, from 82 released training days through October 20. Its SHA-256 is `0ee3bbfa4fcc58c6e2bf5560aa12b02e54d1942f7a785431cbeffd1790074142`. The first prospective book, October 25, froze at 23:43:14.381 UTC, 15.62 seconds before deadline. It moved five products up and three down and kept 16 native. Its SHA-256 is `235c9b6f8c3035b9c097d1718e68e55e2e815b5ba8938576af582f53ee7b3b7f`.
 
 The October 30 fit was frozen at 23:45:47.270 UTC, 12.73 seconds before deadline, from 89 released training days through October 27. Its SHA-256 is `aff0dc20ee0ab396114ea925350956d4d0e5e8f93f7ed744ac8f94a138685af6`. Re-run the observer command with `--score-frozen` in place of `--seconds 1500` to verify every stored model hash, per-hour quote and raw input proof before grading.
+
+### October 25–November 5 results
+
+All 12 registered books froze before deadline, with 11.11–18.95 seconds remaining. The independent verifier matched both weekly model digests, the raw input digests and every frozen per-product quote to the evaluated ladders. There were 142 upward, 58 downward and 88 native decisions over 288 products. Final grading used published settlement and reconstructed clearing for all papers.
+
+| Policy | Cash EUR | Edge to native EUR | Gross edge excluding best two EUR | €5/MWh edge EUR | €5/MWh edge excluding best two EUR | Worst day EUR | Filled MWh |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Native V3 | 80,344.34 | 0.00 | 0.00 | 0.00 | 0.00 | −11,000.91 | 5,663.45 |
+| Learned €5 | 98,394.92 | +18,050.58 | +2,063.80 | +13,303.75 | −1,176.20 | −15,835.78 | 6,612.81 |
+| Capped V5 | 89,622.06 | +9,277.72 | −4,409.77 | +5,865.36 | −6,585.30 | −15,514.80 | 6,345.92 |
+| Static −€5 | 54,559.56 | −25,784.78 | −37,917.62 | −29,818.58 | −39,930.73 | −11,703.63 | 6,470.21 |
+| Static +€5 | 97,556.98 | +17,212.64 | −187.76 | +16,803.04 | +1,419.47 | −10,993.40 | 5,745.37 |
+
+The learner beat V3 on six dates. October 27 and 29 contributed €8,488.52 and €7,498.26. The learned paired gross three-day interval was +€4,407 to +€34,047 over these twelve dates. The learner led static up by €837.94 gross and trailed by €3,499.29 under the fill charge. Its earlier 45-date holdout lost €19,904.76 against native. The different outcomes and concentration make the forward gross lead insufficient evidence for replacing either price rule.
+
+Artifact SHA-256 digests are `a646f64d1b3f23c27cfae3924f38caa237dc4f3bac62b681b274b35a5908a85e` for the 12-row prospective results, `aee9bbba77d6afa995ba28a9d0404b15903bc894cfc97ea54c03e574255cd154` for the 58 evaluated historical days and `a89861f6498f18fccc9570390f153cd4caee76a069745f2f2f91c244c9a99f08` for the 2,064 dated historical hourly labels including warm-up.
