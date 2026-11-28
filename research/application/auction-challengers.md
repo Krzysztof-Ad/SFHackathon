@@ -36,6 +36,8 @@ Against V4, this rule gained €2,891 gross and €2,115 under €5 stress over 
 
 For simulated March 17 we froze the two books while the organizer still showed the round open at 20:44:29 UTC, 30.6 seconds before its deadline. No product had a positive extension estimate. V4 and the selective policy therefore both earned €1,455.31 in paper fills. This verifies fallback behavior on an unaffected day. The exact pre-auction JSON has SHA-256 `d2a44c8f1497d55d813008667da3c8b354015e1b222f002bfe01506c9e632e84`.
 
+March 18 and 19 also had no qualifying exposure. On **March 20**, a pre-clearing capture at 20:47:46.988 UTC, 13.01 seconds before the deadline, identified ten affected delivery hours at 14:00–23:00 UTC, peaking at 613 MW. The selective strategy earned **€394.55 versus €420.95 for V4**. At €5 adverse it earned €248.67 versus €270.07. At €15 adverse it earned €63.88 versus €54.93. Its first affected forward day cost €26.40 gross. These forward results support keeping the strategy in paper trading. The exact capture has SHA-256 `c145b7320933bf3e4d66cd639733b0d74a5b20ea4010586df8c45d7e7ff53ce8`. [Capture future books](../methods/paper_v4_outage.py) · [Score a capture](../methods/score_paper_outage.py)
+
 ## Alternatives on identical auction prices
 
 - **Average V3 and V4 limits.** At 1 MW on 8,772 released 2024 hours, V4 earned €84,151 gross and €47,366 under €5 adverse entry. Equal-weight limits earned €75,808 and €39,326. Skipping hours where the models would take opposite sides at their mean predicted clearing price earned €72,763 and €38,522. The blend did win on February 13–28, but over January 1–March 10 replays it earned €15,397 gross versus V4's €17,418. This study reproduces model refits during 2025, so its totals differ from the frozen-fit outage study. [Blend replay](../methods/replay_model_combination.py)
@@ -56,4 +58,12 @@ uv run --locked python research/methods/replay_v4_extensions.py "$ARCHIVE_DIR" \
 uv run --locked python -m sfhackathon.strategy_scenarios "$ARCHIVE_DIR" \
   --v4-source /tmp/sfh-v4-ebce618.py
 uv run --locked python research/methods/replay_model_combination.py 2024-01-01 2024-12-31
+```
+
+For a pre-clearing paper comparison, point `V4_RELEASE` to the pinned V4 checkout containing both `src/strategy.py` and `src/live.py`. The command verifies the same open round before and after planning. After all 24 settlement prices release, pass its saved round JSON to the scorer.
+
+```sh
+uv run --locked python research/methods/paper_v4_outage.py --archive "$ARCHIVE_DIR" \
+  --v4-release "$V4_RELEASE" --ledger "$LEDGER_PATH" --output-dir "$PAPER_DIR"
+uv run --locked python research/methods/score_paper_outage.py "$PAPER_DIR/$ROUND_ID.json"
 ```
