@@ -2,7 +2,7 @@
 
 Public announcement and registration materials reviewed 28 November 2026.
 
-For the team's on-site account of the shared market, the one-minute trading day and the 20:00 briefing, see [[live-simulation]]. The announcement below is the organizer's earlier public description.
+See [[live-simulation]] for the official kit’s auction, settlement and schedule. The announcement below is the organizer’s earlier public description.
 
 ## Confirmed by Second Foundation
 

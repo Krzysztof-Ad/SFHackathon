@@ -1,6 +1,6 @@
 # Which financial trading ideas transfer to electricity?
 
-**Relative value and execution go together in the live simulation.** Trade a price difference only when the rules allow both legs and there is a plausible way to finish the simulated day flat. Value the expected margin at the prices and volumes each leg can execute. Matched order sizes can leave inventory if the fills differ. [[live-simulation]]
+**The live game trades the gap between the hourly day-ahead auction and realised prices.** Value each bid using the clearing price and volume it can receive and the realised price at automatic settlement. [[live-simulation]]
 
 ## Match the strategy to the rights the team has
 
@@ -28,4 +28,4 @@ The financial mechanisms and original evidence are in [[classical-trading-strate
 | Does the same news predict the next price change? | Hirsch and Ziel found that fundamental updates added little to the conditional **mean** of German intraday returns at their prediction horizon, but found volatility related to the merit-order regime, time to delivery and cross-border closure. Past price changes and trading activity mattered most for the tails. This is a different target from the preceding study's trading payoff. [Hirsch and Ziel, published 2024](https://arxiv.org/abs/2211.13002) | Test a second use for forecasts. Even if a revision does little for direction, it might justify a smaller position in a high-risk interval. Compare equal-size and risk-scaled bids at the same opportunity set. |
 | Does a bigger position scale profit proportionally? | Narajewski and Ziel examined consecutive German hourly and quarter-hourly auctions using empirical auction curves. For the large volumes studied, reducing the trader's own price impact was more valuable than maximizing the apparent price difference. [2022 study](https://arxiv.org/abs/2104.14204) | If team demand helps set clearing prices, replay the proposed order against the residual curve or vary the assumed impact. Scaling a small historical trade by ten also changes what that trade could clear. |
 
-See [[auction-bidding-and-evaluation]] for comparing paired orders and [[strategy-evidence]] for the Czech trade-window and price evidence.
+See [[auction-bidding-and-evaluation]] for comparing limit bids against realised settlement prices and [[strategy-evidence]] for the Czech trade-window and price evidence.

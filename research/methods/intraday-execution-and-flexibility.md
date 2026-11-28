@@ -1,8 +1,8 @@
 # What can intraday trades and order books tell us about closing a position?
 
-The team’s 28 November 2026 update requires equal energy bought and sold during each one-minute simulated day. Track filled volume and time left to close. If trade prints are visible before bidding, use the latest trade price, its age and recent volume as baselines. If live quotes show available depth, estimate how much can close at each price. [[live-simulation|Live simulation floor notes]]
+This note studies real continuous intraday markets. The live game uses a day-ahead auction and automatic settlement at realised prices. [[live-simulation]]
 
-For an empirical comparison of early and late offsets under a volume cap, see the [[czech-trade-windows|Czech trade-window replay]]. Its windows are measured in real Czech market time. The simulator clock and its participants will determine when liquidity is available here.
+For an empirical comparison of early and late offsets under a volume cap in real Czech market time, see the [[czech-trade-windows|Czech trade-window replay]].
 
 ## What will trade before gate closure?
 
@@ -18,7 +18,7 @@ Serafin, Marcjasz and Weron used lasso, quantile regression and a copula to mode
 
 OrderFusion, published in November 2026, encodes interactions between the buy and sell sides and outputs non-crossing quantiles for intraday price indices. The authors tested it across German and Austrian liquidity conditions and report improvements over conventional forecasting baselines. Its information advantage requires timestamped order-book data. For a comparable small model, fit quantiles using lagged midpoint, spread and depth imbalance (bid depth minus ask depth, divided by their sum for a fixed number of levels), and report pinball loss and interval coverage by time-to-gate. Comparing these with trade-only features measures the incremental value of the book. [Yu et al., Advanced Engineering Informatics, 2026](https://doi.org/10.1016/j.aei.2026.105131)
 
-## What can a team reproduce from the supplied feed?
+## What can a team reproduce from different market feeds?
 
 | Data and mandate | First decision model | What to report |
 |---|---|---|

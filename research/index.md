@@ -1,15 +1,14 @@
 # Second Foundation hackathon research
 
-**Prague, 28 November 2026.** The team reports a shared energy market with one simulated day per real minute. Buy and sell equal quantities within the day. The briefing is at **20:00** and order entry opens at **20:30** local time. Trade visibility and the scoring formula still need confirmation. [Live simulation note and briefing questions](hackathon/live-simulation.md)
+**Prague, 28 November 2026.** The official kit describes hourly day-ahead auctions with automatic settlement at realised prices. The opening round runs **20:00–20:30 CET**. [Task guide](../task/README.md) · [Live simulation notes](hackathon/live-simulation.md)
 
 ## At the trading desk
 
 | Decision | Where to look |
 |---|---|
-| What should we confirm at 20:00 and try first at 20:30? | [Reported rules, worked round trip and a test of competitor flow](hackathon/live-simulation.md) |
-| How much time should we leave for the second leg? | [Evidence from historical execution windows](application/strategy-evidence.md) |
-| How does the matching rule change the bid? | [How to evaluate a bid](application/auction-bidding-and-evaluation.md) and [how call auctions allocate orders](finance/call-auctions.md) |
-| What can we learn from the feed if trades or quotes are visible? | [Trade timing, executable depth and order flow](methods/intraday-execution-and-flexibility.md) |
+| How are fills scored? | [Worked settlement example](hackathon/live-simulation.md#auction-and-settlement) |
+| How do clearing and fills change a bid’s value? | [How to evaluate a bid](application/auction-bidding-and-evaluation.md) · [How call auctions allocate orders](finance/call-auctions.md) |
+| What did the Czech market replays find? | [Historical strategy evidence](application/strategy-evidence.md) |
 
 ## Background
 
