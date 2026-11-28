@@ -275,18 +275,21 @@ def track_first_phase(client, output, scheduled):
     print("First verified 60 MW round", content, flush=True)
 
 
-def fallback_first_phase(client, ledger, output):
-    """Freeze native-only controls if the current thermal proof is still unavailable late in round."""
-    path = output / "first-60-schedule.json"
-    if not path.exists():
+def fallback_scheduled_phase(client, ledger, output):
+    """Freeze native-only controls late in the round for dates in a registered 60 MW cohort."""
+    schedules = [json.loads(path.read_text()) for path in output.glob("*-60-schedule.json")]
+    if not schedules:
         return
-    schedule = json.loads(path.read_text())
+    game_id = schedules[0]["game_id"]
+    days = {
+        day for schedule in schedules if schedule["game_id"] == game_id for day in schedule["delivery_days"]
+    }
     with sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True) as db:
         row = db.execute(
             """SELECT rounds.round_id, payload, evidence FROM rounds
             WHERE state='accepted' AND json_extract(evidence,'$.game_id')=?
             ORDER BY json_extract(evidence,'$.accepted_at') DESC LIMIT 1""",
-            (schedule["game_id"],),
+            (game_id,),
         ).fetchone()
     if row is None:
         return
@@ -301,7 +304,7 @@ def fallback_first_phase(client, ledger, output):
         return
     day = str(products[0].date())
     destination = output / f"ladders-{day}.json"
-    if day not in schedule["delivery_days"] or destination.exists():
+    if day not in days or destination.exists():
         return
     status = client.get_game_status()
     r = status.get("current_round")
@@ -309,7 +312,7 @@ def fallback_first_phase(client, ledger, output):
         not r
         or str(r["id"]) != rid
         or r["state"] != "open"
-        or str(status["game"]["id"]) != schedule["game_id"]
+        or str(status["game"]["id"]) != game_id
     ):
         return
     checked = pd.Timestamp(status["server_time"])
@@ -335,7 +338,7 @@ def fallback_first_phase(client, ledger, output):
     acceptance["book_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
     receipt = {
         "round_id": rid,
-        "game_id": schedule["game_id"],
+        "game_id": game_id,
         "gate": str(brief["simulated_gate_at"]),
     }
     write_capture(
@@ -363,7 +366,7 @@ def main():
                     track_first_phase(client, args.output, args.track_first_60)
                 capture(client, args.ledger, args.centers, args.output)
                 if args.track_first_60 is not None:
-                    fallback_first_phase(client, args.ledger, args.output)
+                    fallback_scheduled_phase(client, args.ledger, args.output)
             except (APIError, OSError, ValueError) as error:
                 print(f"No paper capture on this poll ({error})", flush=True)
             time.sleep(2)

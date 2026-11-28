@@ -30,3 +30,7 @@ uv run python research/methods/score_wider_phase.py --papers "$PAPERS" \
 ```
 
 [Phase rules](../../task/README.md#competition-clock-and-caps) · [Paper observer](../methods/paper_v3_physical_ladders.py) · [Reclear scorer](../methods/score_wider_phase.py)
+
+## Independent replication
+
+The next 12 consecutive 60 MW delivery dates, August 12–23, 2025, form the reserved replication cohort. Register the dates in `replication-60-schedule.json` while the first cohort is still running. The two primary policies are unchanged native V3 and tight 14. Pair each day on the same released curve and report the same EUR and downside measures in a separate output. The existing paper observer continues to capture both policies on the same clock and uses its fallback when the physical input is unavailable. Pass `--schedule "$PAPERS/replication-60-schedule.json"` and a separate `--output` to the local scorer.

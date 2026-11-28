@@ -175,7 +175,13 @@ def grade_day(paper, payload, receipt, result, curve_frame):
         or set(curve_frame.delivery_utc) != set(hours)
     ):
         raise ValueError("Frozen, accepted and released products differ")
-    books = {name: np.asarray(data) for name, data in paper["books"]["60"].items() if name in POLICIES}
+    books = {
+        name: np.asarray(data)
+        for cap, candidate in paper["books"].items()
+        if float(cap) == 60
+        for name, data in candidate.items()
+        if name in POLICIES
+    }
     if not set(POLICIES[:-1]).issubset(books):
         raise ValueError("Missing a preregistered core comparison")
     caps = paper["order_constraints"]
@@ -259,10 +265,9 @@ def grade_day(paper, payload, receipt, result, curve_frame):
     return output
 
 
-def observe(ledger, papers, curves, output, seconds):
-    """Follow exactly the first registered 12 wider-cap dates without making API requests."""
+def observe(ledger, papers, curves, output, seconds, schedule):
+    """Follow the registered wider-cap dates without making API requests."""
     output.mkdir(parents=True, exist_ok=True)
-    schedule = papers / "first-60-schedule.json"
     last_states = {}
     stop = time.monotonic() + seconds
     while time.monotonic() < stop:
@@ -361,8 +366,10 @@ def main():
     parser.add_argument("--curves", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seconds", type=int, default=1200)
+    parser.add_argument("--schedule", type=Path, help="Registered cohort manifest")
     args = parser.parse_args()
-    observe(args.ledger, args.papers, args.curves, args.output, args.seconds)
+    schedule = args.schedule or args.papers / "first-60-schedule.json"
+    observe(args.ledger, args.papers, args.curves, args.output, args.seconds, schedule)
 
 
 if __name__ == "__main__":
