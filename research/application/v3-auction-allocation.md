@@ -120,3 +120,5 @@ uv run --locked python research/methods/paper_v3_physical_ladders.py --ledger "$
 ```
 
 [[auction-challengers]] · [[auction-bidding-and-evaluation]] · [[thermal-selection-gates]] · [[archive-thermal-switch]] · [[daylight-midpoint-ladders]] · [[directional-size-ladders]] · [[synoptic-live-replay]]
+
+The [first 60 MW auction cohort](first-wider-phase-grading.md) registers native, directional, equal-offered, tighter native, and daylight midpoint papers before release and validates their benchmark against official 480-rung results.

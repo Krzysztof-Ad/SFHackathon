@@ -13,6 +13,7 @@ import pandas as pd
 from replay_v3_allocation import LEDGER
 from replay_v3_directional_size import confirmed_direction, size_books
 from replay_v3_physical_ladders import (
+    around_center,
     cross_books,
     daylight_books,
     physical_center,
@@ -184,6 +185,8 @@ def capture(client, ledger, centers, output):
     books.update(daylight)
     direction = confirmed_direction(saved)
     books.update(size_books(native, direction))
+    span14 = 4.5 + 14 * np.linspace(0.0, 1.0, 10) ** 1.35
+    books["tight14"] = around_center(center, span14, split_kw(cap, 10), floor, ceiling)
     books["V3_native"] = native
     if any(not np.isfinite(book).all() or not (book[0] < book[1]).all() for book in books.values()):
         raise ValueError("Candidate books contain invalid or crossed price levels")
@@ -196,6 +199,25 @@ def capture(client, ledger, centers, output):
         return
     checked = pd.Timestamp(status["server_time"])
     deadline = pd.Timestamp(status["current_round"]["submission_deadline"])
+    write_capture(
+        destination,
+        receipt,
+        caps,
+        original,
+        acceptance,
+        checked,
+        deadline,
+        saved.index,
+        books,
+        direction,
+    )
+
+
+def write_capture(
+    destination, receipt, caps, original, acceptance, checked, deadline, products, books, direction
+):
+    """Freeze one predeadline output, retaining exact V3 orders and source provenance."""
+    cap = phase_cap(caps)
     content = json.dumps(
         {
             "round_id": receipt["round_id"],
@@ -208,16 +230,117 @@ def capture(client, ledger, centers, output):
             "incumbent_acceptance": acceptance,
             "full_v3": original,
             "size_rule_direction": direction.tolist(),
-            "physical_price_sha256": receipt["price_sha256"],
-            "physical_model_sha256": receipt["phys_sha256"],
-            "delivery": [product.isoformat() for product in saved.index],
+            "physical_price_sha256": receipt.get("price_sha256"),
+            "physical_model_sha256": receipt.get("phys_sha256"),
+            "delivery": [product.isoformat() for product in products],
             "books": {str(cap): {name: book.tolist() for name, book in books.items()}},
         },
         sort_keys=True,
     )
-    with destination.open("x") as file:
-        file.write(content)
+    scratch = destination.with_suffix(".tmp")
+    scratch.write_text(content)
+    scratch.rename(destination)
     print(destination, hashlib.sha256(content.encode()).hexdigest(), flush=True)
+
+
+def track_first_phase(client, output, scheduled):
+    """Register exactly 12 expected delivery dates from the first verified open 60 MW status."""
+    path = output / "first-60-schedule.json"
+    if path.exists() or pd.Timestamp.now(tz="UTC") < scheduled:
+        return
+    status = client.get_game_status()
+    r = status.get("current_round")
+    if not r or r["state"] != "open" or pd.Timestamp(status["server_time"]) < scheduled:
+        return
+    caps = r.get("order_limits") or {}
+    if (
+        caps.get("max_buy_mw_per_product") != 60
+        or caps.get("max_sell_mw_per_product") != 60
+        or caps.get("max_orders_per_side_per_product") != 10
+    ):
+        return
+    first = pd.Timestamp(r["delivery_day"], tz="UTC")
+    payload = {
+        "game_id": str(status["game"]["id"]),
+        "scheduled_utc": str(scheduled),
+        "first_seen_at": str(status["server_time"]),
+        "first_round_id": str(r["id"]),
+        "first_deadline": str(r["submission_deadline"]),
+        "delivery_days": [str(day.date()) for day in pd.date_range(first, periods=12, freq="D")],
+    }
+    content = json.dumps(payload, sort_keys=True)
+    scratch = path.with_suffix(".tmp")
+    scratch.write_text(content)
+    scratch.rename(path)
+    print("First verified 60 MW round", content, flush=True)
+
+
+def fallback_first_phase(client, ledger, output):
+    """Freeze native-only controls if the current thermal proof is still unavailable late in round."""
+    path = output / "first-60-schedule.json"
+    if not path.exists():
+        return
+    schedule = json.loads(path.read_text())
+    with sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        row = db.execute(
+            """SELECT rounds.round_id, payload, evidence FROM rounds
+            WHERE state='accepted' AND json_extract(evidence,'$.game_id')=?
+            ORDER BY json_extract(evidence,'$.accepted_at') DESC LIMIT 1""",
+            (schedule["game_id"],),
+        ).fetchone()
+    if row is None:
+        return
+    rid, raw, evidence = row
+    acceptance = json.loads(evidence)
+    age = (pd.Timestamp.now(tz="UTC") - pd.Timestamp(acceptance["accepted_at"])).total_seconds()
+    if not 16 <= age <= 27:
+        return
+    original = json.loads(raw)["orders"]
+    products = pd.DatetimeIndex(sorted({pd.Timestamp(order["delivery_utc"]) for order in original}))
+    if len(products) != 24:
+        return
+    day = str(products[0].date())
+    destination = output / f"ladders-{day}.json"
+    if day not in schedule["delivery_days"] or destination.exists():
+        return
+    status = client.get_game_status()
+    r = status.get("current_round")
+    if (
+        not r
+        or str(r["id"]) != rid
+        or r["state"] != "open"
+        or str(status["game"]["id"]) != schedule["game_id"]
+    ):
+        return
+    checked = pd.Timestamp(status["server_time"])
+    deadline = pd.Timestamp(r["submission_deadline"])
+    if not 2.5 < (deadline - checked).total_seconds() <= 8.0:
+        return
+    brief = client.get_round_brief(rid)
+    caps = brief["order_constraints"]
+    cap = phase_cap(caps)
+    if (
+        cap != 60
+        or not pd.DatetimeIndex(pd.to_datetime(brief["products"], utc=True)).equals(products)
+        or pd.Timestamp.now(tz="UTC") >= deadline - pd.Timedelta(seconds=1)
+    ):
+        return
+    center, native = native_ladder(original, products, caps)
+    direction = np.zeros(len(products))
+    books = size_books(native, direction)
+    span14 = 4.5 + 14 * np.linspace(0.0, 1.0, 10) ** 1.35
+    books["tight14"] = around_center(
+        center, span14, split_kw(cap, 10), caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"]
+    )
+    acceptance["book_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+    receipt = {
+        "round_id": rid,
+        "game_id": schedule["game_id"],
+        "gate": str(brief["simulated_gate_at"]),
+    }
+    write_capture(
+        destination, receipt, caps, original, acceptance, checked, deadline, products, books, direction
+    )
 
 
 def main():
@@ -226,6 +349,9 @@ def main():
     parser.add_argument("--centers", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seconds", type=int, default=900)
+    parser.add_argument(
+        "--track-first-60", type=pd.Timestamp, help="Scheduled real UTC start for the first 60 MW cohort"
+    )
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     stop = time.monotonic() + args.seconds
@@ -233,7 +359,11 @@ def main():
     with connect(timeout=3, max_retries=0) as client:
         while time.monotonic() < stop:
             try:
+                if args.track_first_60 is not None:
+                    track_first_phase(client, args.output, args.track_first_60)
                 capture(client, args.ledger, args.centers, args.output)
+                if args.track_first_60 is not None:
+                    fallback_first_phase(client, args.ledger, args.output)
             except (APIError, OSError, ValueError) as error:
                 print(f"No paper capture on this poll ({error})", flush=True)
             time.sleep(2)
