@@ -16,7 +16,7 @@ import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
 from sfhackathon.trial_calibration import paired_edge
-from sfhackathon.physical_probe import physical_orders, mixed_probe
+from sfhackathon.physical_probe import PROBE_MW, physical_orders, mixed_probe
 from sfhackathon import connect
 from sfhackathon.strategy import (
     CACHE,
@@ -656,7 +656,7 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
                     status = client.get_game_status()
                     if str(status["current_round"]["id"]) != round_id:
                         return
-                    physical = physical_orders(status, brief, directory, 1.)
+                    physical = physical_orders(status, brief, directory, PROBE_MW)
                     orders, shadow = mixed_probe(brief, original, physical)
                     orders = validate_orders(brief, orders)
                     used = True

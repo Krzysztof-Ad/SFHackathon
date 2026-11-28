@@ -6,6 +6,9 @@ import json
 import numpy as np
 import pandas as pd
 from sf_hackathon_client import Order
+
+
+PROBE_MW = 5.0
 ARTIFACTS = {
     "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
     "physical.pkl": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f",
@@ -81,18 +84,23 @@ def physical_orders(status, brief, directory, mw):
 
 
 def mixed_probe(brief, original, candidate):
-    """Apply the 1 MW candidate on six rotating hours and return its matched-size V3 shadow."""
+    """Apply the fixed-size candidate on six rotating hours and return its matched-size V3 shadow."""
     from dataclasses import replace
 
     cohort = brief["products"][0].date().toordinal() % 4
     physical = {(o.delivery_utc, o.side): o for o in candidate}
-    if len(original) != 48 or len(physical) != 48 or any(o.volume_mw != 20 for o in original):
+    if (
+        len(original) != 48
+        or len(physical) != 48
+        or any(o.volume_mw != 20 for o in original)
+        or any(o.volume_mw != PROBE_MW for o in candidate)
+    ):
         raise ValueError("Expected a complete 20 MW V3 book and 24 paired candidate products")
     trial, shadow = [], []
     for o in original:
         selected = o.delivery_utc.hour % 4 == cohort
         trial.append(physical[(o.delivery_utc, o.side)] if selected else o)
-        shadow.append(replace(o, volume_mw=1.) if selected else o)
-    if sum(o.volume_mw == 1. for o in trial) != 12:
+        shadow.append(replace(o, volume_mw=PROBE_MW) if selected else o)
+    if sum(o.volume_mw == PROBE_MW for o in trial) != 12:
         raise ValueError("Candidate exposure differs from the six-hour protocol")
     return trial, shadow
