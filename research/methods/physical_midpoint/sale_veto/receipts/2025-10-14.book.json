@@ -1,0 +1,3640 @@
+{
+  "day": "2025-10-14",
+  "round_id": "5f0c1893-8f51-425c-9847-5ec701269309",
+  "game_id": "652d07ba-9d1d-4f63-80e6-b2dd3c6cd9de",
+  "gate": "2025-10-13 12:00:00+00:00",
+  "deadline": "2026-11-28 23:38:00+00:00",
+  "design_sha256": "334ab29c97e3c5d0eb8156f0c10cfccfb712d982cdf31dc0ac31f28ba450b9a0",
+  "source_sha256": "cf65f1365e9f48ee8d80a0f6b4197b951fa0c39d1763c0164ec8a77ba1714c46",
+  "source_receipt_sha256": "5e39f3311a5a80ced819f7f4640d206fcca68e110a7fa4492204d9a4dedb0a0c",
+  "native_sha256": "e044289125fa6144bdf6d142c42b3abdb5fa13092b1993934704a0f709cd2552",
+  "server_before": "2026-11-28 23:37:42.991733+00:00",
+  "full_v3": [
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 49.5576,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 47.987,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 45.5539,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 42.6364,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 39.3517,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 35.7639,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 31.9145,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 27.8329,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 23.5414,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 19.0576,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 58.5576,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 60.1283,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 62.5614,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 65.4789,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 68.7636,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 72.3514,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 76.2008,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 80.2824,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 84.5738,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T00:00:00+00:00",
+      "price_eur_mwh": 89.0576,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 49.2751,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 47.7045,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 45.2714,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 42.3538,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 39.0691,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 35.4813,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 31.6319,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 27.5503,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 23.2589,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 18.7751,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 58.2751,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 59.8457,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 62.2788,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 65.1964,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 68.481,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 72.0688,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 75.9183,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 79.9998,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 84.2913,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T01:00:00+00:00",
+      "price_eur_mwh": 88.7751,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 48.3826,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 46.812,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 44.3789,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 41.4613,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 38.1766,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 34.5888,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 30.7394,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 26.6578,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 22.3664,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 17.8826,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 57.3826,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 58.9532,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 61.3863,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 64.3039,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 67.5885,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 71.1763,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 75.0258,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 79.1073,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 83.3988,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T02:00:00+00:00",
+      "price_eur_mwh": 87.8826,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 48.0497,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 46.4791,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 44.046,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 41.1284,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 37.8437,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 34.2559,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 30.4065,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 26.3249,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 22.0335,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 17.5497,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 57.0497,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 58.6203,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 61.0534,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 63.971,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 67.2556,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 70.8434,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 74.6928,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 78.7744,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 83.0659,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T03:00:00+00:00",
+      "price_eur_mwh": 87.5497,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 51.1714,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 49.6008,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 47.1677,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 44.2502,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 40.9655,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 37.3777,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 33.5283,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 29.4467,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 25.1552,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 20.6714,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 60.1714,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 61.7421,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 64.1751,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 67.0927,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 70.3774,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 73.9652,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 77.8146,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 81.8962,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 86.1876,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T04:00:00+00:00",
+      "price_eur_mwh": 90.6714,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 57.5902,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 56.0195,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 53.5864,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 50.6689,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 47.3842,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 43.7964,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 39.947,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 35.8654,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 31.5739,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 27.0902,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 66.5902,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 68.1608,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 70.5939,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 73.5114,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 76.7961,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 80.3839,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 84.2333,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 88.3149,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 92.6064,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T05:00:00+00:00",
+      "price_eur_mwh": 97.0902,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 98.2888,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 96.7181,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 94.285,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 91.3675,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 88.0828,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 84.495,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 80.6456,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 76.564,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 72.2725,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 67.7888,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 107.2888,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 108.8594,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 111.2925,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 114.21,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 117.4947,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 121.0825,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 124.9319,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 129.0135,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 133.305,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T06:00:00+00:00",
+      "price_eur_mwh": 137.7888,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 113.1808,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 111.6102,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 109.1771,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 106.2596,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 102.9749,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 99.3871,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 95.5377,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 91.4561,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 87.1646,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 82.6808,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 122.1808,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 123.7515,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 126.1845,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 129.1021,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 132.3868,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 135.9746,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 139.824,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 143.9056,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 148.197,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T07:00:00+00:00",
+      "price_eur_mwh": 152.6808,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 110.0807,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 108.5101,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 106.077,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 103.1594,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 99.8747,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 96.287,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 92.4375,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 88.3559,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 84.0645,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 79.5807,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 119.0807,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 120.6513,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 123.0844,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 126.002,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 129.2866,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 132.8744,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 136.7239,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 140.8054,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 145.0969,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T08:00:00+00:00",
+      "price_eur_mwh": 149.5807,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 67.0349,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 65.4643,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 63.0312,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 60.1136,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 56.829,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 53.2412,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 49.3918,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 45.3102,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 41.0187,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 36.5349,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 76.0349,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 77.6055,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 80.0386,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 82.9562,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 86.2409,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 89.8287,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 93.6781,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 97.7597,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 102.0511,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T09:00:00+00:00",
+      "price_eur_mwh": 106.5349,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 54.5659,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 52.9952,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 50.5621,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 47.6446,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 44.3599,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 40.7721,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 36.9227,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 32.8411,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 28.5497,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 24.0659,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 63.5659,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 65.1365,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 67.5696,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 70.4871,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 73.7718,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 77.3596,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 81.209,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 85.2906,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 89.5821,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T10:00:00+00:00",
+      "price_eur_mwh": 94.0659,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 39.1446,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 37.574,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 35.1409,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 32.2234,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 28.9387,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 25.3509,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 21.5015,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 17.4199,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 13.1284,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 8.6446,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 48.1446,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 49.7153,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 52.1484,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 55.0659,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 58.3506,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 61.9384,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 65.7878,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 69.8694,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 74.1608,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T11:00:00+00:00",
+      "price_eur_mwh": 78.6446,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 46.4399,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 44.8693,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 42.4362,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 39.5186,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 36.2339,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 32.6461,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 28.7967,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 24.7151,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 20.4237,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 15.9399,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 55.4399,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 57.0105,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 59.4436,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 62.3612,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 65.6458,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 69.2336,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 73.0831,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 77.1646,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 81.4561,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T12:00:00+00:00",
+      "price_eur_mwh": 85.9399,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 50.8039,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 49.2333,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 46.8002,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 43.8826,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 40.5979,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 37.0102,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 33.1607,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 29.0791,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 24.7877,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 20.3039,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 59.8039,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 61.3745,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 63.8076,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 66.7252,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 70.0098,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 73.5976,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 77.4471,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 81.5286,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 85.8201,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T13:00:00+00:00",
+      "price_eur_mwh": 90.3039,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 54.4039,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 52.8333,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 50.4002,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 47.4827,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 44.198,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 40.6102,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 36.7608,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 32.6792,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 28.3877,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 23.9039,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 63.4039,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 64.9746,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 67.4077,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 70.3252,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 73.6099,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 77.1977,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 81.0471,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 85.1287,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 89.4201,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T14:00:00+00:00",
+      "price_eur_mwh": 93.9039,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 57.1971,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 55.6265,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 53.1934,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 50.2758,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 46.9912,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 43.4034,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 39.5539,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 35.4724,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 31.1809,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 26.6971,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 66.1971,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 67.7677,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 70.2008,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 73.1184,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 76.4031,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 79.9908,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 83.8403,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 87.9219,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 92.2133,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T15:00:00+00:00",
+      "price_eur_mwh": 96.6971,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 64.355,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 62.7844,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 60.3513,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 57.4337,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 54.1491,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 50.5613,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 46.7118,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 42.6303,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 38.3388,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 33.855,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 73.355,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 74.9256,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 77.3587,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 80.2763,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 83.561,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 87.1487,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 90.9982,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 95.0798,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 99.3712,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T16:00:00+00:00",
+      "price_eur_mwh": 103.855,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 97.2819,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 95.7113,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 93.2782,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 90.3606,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 87.076,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 83.4882,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 79.6387,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 75.5572,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 71.2657,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 66.7819,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 106.2819,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 107.8525,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 110.2856,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 113.2032,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 116.4879,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 120.0756,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 123.9251,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 128.0067,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 132.2981,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T17:00:00+00:00",
+      "price_eur_mwh": 136.7819,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 96.3303,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 94.7597,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 92.3266,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 89.409,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 86.1244,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 82.5366,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 78.6872,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 74.6056,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 70.3141,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 65.8303,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 105.3303,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 106.9009,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 109.334,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 112.2516,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 115.5363,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 119.1241,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 122.9735,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 127.0551,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 131.3465,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T18:00:00+00:00",
+      "price_eur_mwh": 135.8303,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 74.149,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 72.5784,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 70.1453,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 67.2277,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 63.943,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 60.3552,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 56.5058,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 52.4242,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 48.1328,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 43.649,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 83.149,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 84.7196,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 87.1527,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 90.0703,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 93.3549,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 96.9427,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 100.7921,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 104.8737,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 109.1652,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T19:00:00+00:00",
+      "price_eur_mwh": 113.649,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 58.4454,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 56.8747,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 54.4416,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 51.5241,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 48.2394,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 44.6516,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 40.8022,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 36.7206,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 32.4292,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 27.9454,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 67.4454,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 69.016,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 71.4491,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 74.3666,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 77.6513,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 81.2391,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 85.0885,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 89.1701,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 93.4616,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T20:00:00+00:00",
+      "price_eur_mwh": 97.9454,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 47.8243,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 46.2537,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 43.8206,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 40.903,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 37.6184,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 34.0306,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 30.1811,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 26.0996,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 21.8081,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 17.3243,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 56.8243,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 58.3949,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 60.828,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 63.7456,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 67.0303,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 70.6181,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 74.4675,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 78.5491,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 82.8405,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T21:00:00+00:00",
+      "price_eur_mwh": 87.3243,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 39.9157,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 38.3451,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 35.912,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 32.9944,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 29.7098,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 26.122,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 22.2725,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 18.191,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 13.8995,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 9.4157,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 48.9157,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 50.4863,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 52.9194,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 55.837,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 59.1217,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 62.7094,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 66.5589,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 70.6405,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 74.9319,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T22:00:00+00:00",
+      "price_eur_mwh": 79.4157,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 34.6591,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 33.0885,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 30.6554,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 27.7378,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 24.4532,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 20.8654,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 17.0159,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 12.9344,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 8.6429,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 4.1591,
+      "side": "buy",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 43.6591,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 45.2297,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 47.6628,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 50.5804,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 53.8651,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 57.4528,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 61.3023,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 65.3839,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 69.6753,
+      "side": "sell",
+      "volume_mw": 6.0
+    },
+    {
+      "delivery_utc": "2025-10-14T23:00:00+00:00",
+      "price_eur_mwh": 74.1591,
+      "side": "sell",
+      "volume_mw": 6.0
+    }
+  ],
+  "decisions": [
+    {
+      "utc": "2025-10-14 00:00:00+00:00",
+      "gate_da": 53.703872999773914,
+      "sp4": 9.54040499973297,
+      "sp2physical": 13.537910336841682,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 01:00:00+00:00",
+      "gate_da": 53.2625016314204,
+      "sp4": 10.691343963647608,
+      "sp2physical": 18.174224957909583,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 02:00:00+00:00",
+      "gate_da": 52.82570715524476,
+      "sp4": 11.89249768558313,
+      "sp2physical": 18.235894163683053,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 03:00:00+00:00",
+      "gate_da": 52.69859572014111,
+      "sp4": 11.543466819545113,
+      "sp2physical": 21.230691375544854,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 04:00:00+00:00",
+      "gate_da": 50.934460769300735,
+      "sp4": 18.995986187794493,
+      "sp2physical": 29.49669897106308,
+      "predicted_signed_mwh": 6,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 05:00:00+00:00",
+      "gate_da": 57.453402261920964,
+      "sp4": 21.111936508705515,
+      "sp2physical": 35.14316307881232,
+      "predicted_signed_mwh": 6,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 06:00:00+00:00",
+      "gate_da": 91.75662124957353,
+      "sp4": 24.361182910603933,
+      "sp2physical": 35.410145379238955,
+      "predicted_signed_mwh": 18,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 07:00:00+00:00",
+      "gate_da": 102.24891152545109,
+      "sp4": 31.23554905184752,
+      "sp2physical": 49.06010328888564,
+      "predicted_signed_mwh": 30,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 08:00:00+00:00",
+      "gate_da": 91.95111534161694,
+      "sp4": 34.55792300411626,
+      "sp2physical": 48.87912985647138,
+      "predicted_signed_mwh": 42,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 09:00:00+00:00",
+      "gate_da": 56.29295976824934,
+      "sp4": 32.003408567075155,
+      "sp2physical": 43.85928618400309,
+      "predicted_signed_mwh": 30,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 10:00:00+00:00",
+      "gate_da": 56.59700535416856,
+      "sp4": 22.09719098884169,
+      "sp2physical": 33.75897665865313,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 11:00:00+00:00",
+      "gate_da": 48.076350220768305,
+      "sp4": 22.155362705104903,
+      "sp2physical": 42.19398703076064,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 12:00:00+00:00",
+      "gate_da": 51.493923530692705,
+      "sp4": 24.271659828549204,
+      "sp2physical": 53.252538067310866,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 13:00:00+00:00",
+      "gate_da": 54.42159147069033,
+      "sp4": 26.07999097215847,
+      "sp2physical": 48.113469458482975,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 14:00:00+00:00",
+      "gate_da": 53.9556306877047,
+      "sp4": 22.63244941844252,
+      "sp2physical": 37.582099421679374,
+      "predicted_signed_mwh": 6,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 15:00:00+00:00",
+      "gate_da": 63.60296918044917,
+      "sp4": 15.555632676748054,
+      "sp2physical": 28.538765260466946,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 16:00:00+00:00",
+      "gate_da": 71.05137073050248,
+      "sp4": 10.584329637000232,
+      "sp2physical": 14.764964538289236,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 17:00:00+00:00",
+      "gate_da": 104.26457518794926,
+      "sp4": 9.210654622344599,
+      "sp2physical": 13.899332497238111,
+      "predicted_signed_mwh": 0,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 18:00:00+00:00",
+      "gate_da": 108.55696219193025,
+      "sp4": 6.34831686645125,
+      "sp2physical": 10.197508032537728,
+      "predicted_signed_mwh": -12,
+      "active": true,
+      "buy": 6,
+      "sell": 3,
+      "control": 4.5,
+      "reverse_buy": 3,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        3
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        4.5,
+        4.5
+      ],
+      "sale_inverted": [
+        3,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 19:00:00+00:00",
+      "gate_da": 89.42315705234239,
+      "sp4": -0.5880659615288772,
+      "sp2physical": -0.08682114442300626,
+      "predicted_signed_mwh": -18,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 20:00:00+00:00",
+      "gate_da": 71.63966463174698,
+      "sp4": -0.298519429005907,
+      "sp2physical": -1.337903754240647,
+      "predicted_signed_mwh": -18,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 21:00:00+00:00",
+      "gate_da": 59.20247181671117,
+      "sp4": 1.5610023200024274,
+      "sp2physical": 2.965192387563548,
+      "predicted_signed_mwh": -12,
+      "active": true,
+      "buy": 6,
+      "sell": 3,
+      "control": 4.5,
+      "reverse_buy": 3,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        3
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        4.5,
+        4.5
+      ],
+      "sale_inverted": [
+        3,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 22:00:00+00:00",
+      "gate_da": 54.07043513092053,
+      "sp4": -0.09115801041868377,
+      "sp2physical": 0.3075648914842344,
+      "predicted_signed_mwh": -18,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    },
+    {
+      "utc": "2025-10-14 23:00:00+00:00",
+      "gate_da": 52.03802372674773,
+      "sp4": -3.2433152818540667,
+      "sp2physical": -1.5253804468010956,
+      "predicted_signed_mwh": -24,
+      "active": false,
+      "buy": 6,
+      "sell": 6,
+      "control": 6,
+      "reverse_buy": 6,
+      "reverse_sell": 6,
+      "half": 3,
+      "full": 6,
+      "sale_only": [
+        6,
+        6
+      ],
+      "buy_only": [
+        6,
+        6
+      ],
+      "sale_balanced": [
+        6,
+        6
+      ],
+      "sale_inverted": [
+        6,
+        6
+      ]
+    }
+  ]
+}

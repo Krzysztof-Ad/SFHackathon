@@ -99,3 +99,7 @@ Using the top decile of historical provider dispersion as an alarm for a top-dec
 ## 60 MW native ladder studies
 
 The August study separates day-ahead and spread forecast errors and records the frozen September 10–21 prospective one-sided sizing experiment. A different September 12 live trial shifted all original V3 limits by at most €5/MWh and added €2,203 on the same round. [One-sided sizing study](position_veto/README.md) · [September 12 live trial](v5-sep12/README.md)
+
+## Public standings and October strategy studies
+
+The top-three analysis estimates effective exposure to four six-hour spread blocks and checks the coefficients against October marks. The two registered October paper studies assess sale-only size reduction and whether a trailing relative-cash signal can choose between native and capped V5. [Public exposure estimates](public_exposures/README.md) · [October sizing result](sale_veto/README.md) · [Lagged trust rule](lagged_trust/design.json)
