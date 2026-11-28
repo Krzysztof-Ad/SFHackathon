@@ -1,10 +1,13 @@
 """Replay pre-submitted IDA2 limit bids and the offsetting IDA3 auction order."""
 
 import argparse
+import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import urlopen
 
 import numpy as np
 import pandas as pd
@@ -13,7 +16,18 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from replay_external_spreads import download
+
+def download(cache, route, start, end, **parameters):
+    """Return cached OKTE bytes for inclusive date bounds, logging each response hash."""
+    query = urlencode(dict(deliveryDayFrom=start, deliveryDayTo=end, **parameters))
+    file = cache / f"{route.replace('/', '-')}-{start}-{end}"
+    if not file.exists():
+        with urlopen(f"https://isot.okte.sk/api/v1/{route}?{query}", timeout=45) as response:
+            payload = response.read()
+        file.write_bytes(payload)
+    payload = file.read_bytes()
+    print(f"{file.name} {len(payload)} {hashlib.sha256(payload).hexdigest()}\n", end="")
+    return payload
 
 
 def czech(paths):

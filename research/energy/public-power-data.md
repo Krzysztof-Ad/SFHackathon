@@ -1,5 +1,7 @@
 # Which public data can reconstruct a Czech trading decision?
 
+These sources document real Czech and European power markets. For the competition feed and timing, see [[live-simulation]].
+
 | Source | What it provides | What to preserve |
 |---|---|---|
 | [OTE day-ahead results](https://www.ote-cr.cz/en/short-term-markets/electricity/day-ahead-market/) | Czech quarter-hour clearing price (EUR/MWh), MWh volumes, net balance, import/export, hourly price reference. | Distinguish the clearing price from the hourly reference and the daily baseload index. Auction results become features only after publication. |
@@ -8,7 +10,7 @@
 | [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) | Bidding-zone demand, generation by fuel, load and wind/solar forecasts, outages, flows and prices where reported. | Record bidding zone, series definition, forecast vintage, publication time, units and resolution. Physical flows and scheduled commercial exchanges represent different quantities. |
 | [ECMWF Open Data](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Operational weather forecasts with initialization, forecast lead and valid time. | Retain the model cycle and actual release time. The ECMWF portal describes a rolling archive of 12 runs. Historical training may require a separate archive with suitable coverage. |
 
-OTE daily pages offer a starting point without a Transparency Platform API token. ENTSO-E's January 2026 instructions require registration, an emailed access request and confirmation, with a stated turnaround of up to three working days. A weekend project depending on a new token therefore needs a fallback such as OTE downloads. [ENTSO-E API access](https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188-How-to-get-security-token)
+OTE daily pages offer downloads without a Transparency Platform API token. ENTSO-E's January 2026 instructions require registration, an emailed access request and confirmation, with a stated turnaround of up to three working days. [ENTSO-E API access](https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188-How-to-get-security-token)
 
 ## Where to get the weather forecast a trader could have seen
 
@@ -22,4 +24,4 @@ For a Czech bid submitted at 11:55 Prague time on D−1 for 18:00–18:15 on D, 
 
 Use UTC interval starts for joins and Europe/Prague for market gates. A full local day has 92, 96 or 100 quarter hours through daylight-saving changes. An hourly average MW can be split into assumed flat MW. For energy in MWh, distribute the hourly total across quarters using weights summing to one. A missing trade implies no observed execution, whereas a trade at €0/MWh is a genuine price. An intraday volume-weighted average price (VWAP) uses all included trades, including those later than the model decision. A model evaluated against that label estimates an index. A trading profit and loss calculation (P&L) also requires a fill assumption at the time of action.
 
-For venue codes, instrument maturities and live release channels, see [[market-watchlist]]. For market mechanics see [[czech-trading-day]], [[price-drivers-and-spreads]] and [[imbalance-and-flexibility]].
+For venue codes and publication times, see [[market-watchlist]]. For market mechanics see [[czech-trading-day]], [[price-drivers-and-spreads]] and [[imbalance-and-flexibility]].

@@ -1,15 +1,10 @@
-# Strategy experiments by contract
+# Trading methods and historical replays
 
-Each empirical note links its replay and market data. Start with the [strategy scorecard](../application/strategy-evidence.md) for the conclusions, or choose the contract below to inspect the original experiments.
+Start with [[live-simulation|the live simulation notes]] for the shared market and same-day balance rule. See [[strategy-evidence|the strategy scorecard]] for historical results. Each replay describes its own fill, price and timing assumptions.
 
-| Contract or question | Research notes |
+| Question | Research notes |
 |---|---|
-| Czech day-ahead bid marked at an intraday index | [Model comparison](czech-spread-model-comparison.md) · [Market and weather inputs](czech-market-inputs.md) · [Portfolio selection](czech-adaptive-strategies.md) · [Attribution by quarter](czech-spread-attribution.md) |
-| Generalization and selection bias | [Earlier hourly auctions](czech-hourly-history.md) · [Monthly selection, uncertainty and prospective paper orders](czech-strategy-selection.md) |
-| Other European index settlements | [Slovak external test](external-market-transfer.md) · [Missing-price sensitivity](slovak-missing-marks.md) · [Spain and Portugal](iberian-native-spreads.md) |
-| Pay-as-clear limit orders | [Auction curves and joint scenarios](auction-curves-and-joint-scenarios.md) · [Czech day-ahead limit tests](czech-limit-bid-results.md) · [Four possible exit marks](czech-settlement-sensitivity.md) |
-| Late auction marked at a continuous index | [Czech 09:55 partial-volume VWAP bids](czech-partial-vwap.md) |
-| Successive intraday auctions | [Czech and Slovak entry and exit auctions](sequential-auction-bids.md) · [Iberian replication](iberian-sequential-auctions.md) |
-| US virtual demand or supply with automatic real-time settlement | [ISO New England conditional bids](isone-virtual-bidding.md) |
-| Continuous execution and physical residuals | [Microstructure and execution research](intraday-execution-and-flexibility.md) · [Execution windows](czech-trade-windows.md) · [Unclosed energy at imbalance settlement](czech-residual-imbalance.md) · [Independent Czech tape cohorts](czech-native-challenger.md) |
-| Price forecasts and constrained storage | [Classical and neural forecasting literature](forecasting-and-neural-networks.md) · [Czech battery dispatch](czech-battery-dispatch.md) · [Austrian and Belgian transfer](foreign-battery-challenger.md) |
+| What can we close before the day ends? | [Trade feeds and execution](intraday-execution-and-flexibility.md) · [Czech exit windows and depth](czech-trade-windows.md) · [Independent Czech tape cohorts](czech-native-challenger.md) |
+| How are limits accepted and priced? | [Auction curves and joint scenarios](auction-curves-and-joint-scenarios.md) · [Czech day-ahead limit tests](czech-limit-bid-results.md) · [Entry and exit in successive auctions](sequential-auction-bids.md) |
+| If scoring uses an index, which prices enter it? | [Sensitivity to the settlement mark](czech-settlement-sensitivity.md) · [Czech bids using pre-auction trades in the settlement average](czech-partial-vwap.md) |
+| Which historical price and volume baselines are worth comparing? | [Price-only models](czech-spread-model-comparison.md) · [Daily matched buys and sells](czech-adaptive-strategies.md) · [Attribution by quarter](czech-spread-attribution.md) · [Market and weather inputs](czech-market-inputs.md) · [Forecasting studies](forecasting-and-neural-networks.md) |
