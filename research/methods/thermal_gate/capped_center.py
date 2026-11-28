@@ -13,6 +13,7 @@ from sf_hackathon_client import Order
 
 from connection import connect
 from frozen import DATA, REPO
+from native_shadow import trial_shadow
 
 NATIVE = (
     Path.home()
@@ -74,6 +75,10 @@ def capture(client):
         or pd.Timestamp(base["server_verified_at"]) >= deadline
     ):
         raise ValueError("Native baseline differs from forecast round")
+    audited_native = trial_shadow(
+        r["round_id"], base["incumbent_acceptance"]["accepted_at"], deadline
+    )
+    original = audited_native or base["full_v3"]
     fit = r["model"]
     model_path = DATA / "v5/fits" / fit["block"] / "model.pkl"
     if hashlib.sha256(model_path.read_bytes()).hexdigest() != fit["model_sha256"]:
@@ -100,11 +105,11 @@ def capture(client):
             o["price_eur_mwh"],
             o["volume_mw"],
         )
-        for o in base["full_v3"]
+        for o in original
     ]
     resulting = policy.translated_book(brief, native_orders, centers)
     raw = json.dumps(
-        dict(full_v3=base["full_v3"], orders=[o.to_json() for o in resulting]),
+        dict(full_v3=original, orders=[o.to_json() for o in resulting]),
         separators=(",", ":"),
     ).encode()
     (OUT / f"orders-{day}.json").write_bytes(raw)
@@ -129,6 +134,7 @@ def capture(client):
                 book_sha256=hashlib.sha256(raw).hexdigest(),
                 server_after_book=str(after["server_time"]),
                 policy=policy.POLICY,
+                native_reference="trial full_v3" if audited_native else "accepted V3",
                 source=RULE,
                 forecast=evidence,
             ),

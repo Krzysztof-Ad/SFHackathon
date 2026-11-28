@@ -14,9 +14,11 @@
     "auction.py": "ba68f4c347116cc58d86b1be2b055f10b6f40e683d7d48124f4a56172e73d2d4",
     "book.py": "bf31c70ef824d6d6f7f991db255539b93244af7d4623fdbf0f12ff2c7edc48cf",
     "candidate.py": "6e835fd704af8c5216f8a7c89a8bcb98df1202c38a6e2a15af1240148c402cb4",
-    "capped_center.py": "ecc0c210e2fbea4375a06c98962645e8d9bd5974e26125988eb7c290a48dd40c",
+    "capped_center.py": "50725abebafcf8f11bb193b8293488d9e101366b11e0214ab3ac2a6a80868b97",
     "capped_score.py": "1f4a78d49bbae6bd6dac71cf07458dc86bad8178742300d1693eab1d8c0d4719",
     "connection.py": "cf9d913eb69413eb4ce04bd610ce0ae2060c3f130b3d818b929964c419232d79",
+    "dose.py": "b3e56e2ce1b031c26ffb5f79ee9713824b39a1004e8ea35258e064c24359b0a0",
+    "dose_asymmetric.py": "96114daaacd24da579a219c928b9d147c19cc6048d59e142455ef5acfe1b1230",
     "explain.py": "4c37d80c984120a7d8a48147c35b17eb8d3e818d1f22d9fccc57d3f5d743d8a7",
     "feeds.py": "256407b0c9da9d5073f8538c0cafda6413e26e08a28cef9d5c354252d602572f",
     "follow.py": "70c381aedd6e60d5664cff77d75defcb67334c8d22ac15f53851fee5cd31a32f",
@@ -36,6 +38,8 @@
     "shortage.py": "f4ac85f510fa422b0cf8de900097ae6bff6eaf9e61e74acb13eaa07815d86513",
     "shortage_grade.py": "1afc238a3846773f527052b9af113931e5ec2c36f29083230f9b3956d353c635",
     "shortage_physical.py": "64549a44afc59d4e3f84539781d57223380bd56f3fd64e84a6a0ee19e94a9b49",
+    "solar_tail.py": "eee6a2240ce88c92f6b812166b6c56241cc5d010f931b5a022fd9916b80ec65a",
+    "solar_tail_watch.py": "a75b6de7516cf75a4a432abd3ca74b2af3d80243949e85429fe3ff81692b50af",
     "spike_audit.py": "6ddfbaa5b0f110e0f01a296c7d02a32ebf2089c484df3c156137e80e428482eb",
     "switch.py": "53a96740edd7756f5a33e51c5b1c07bfa7a8c68bffd5dca8deb7f36b342efb6f",
     "transmission.py": "015940b4f3af5a5998a6a24be309ab5fe11ae1d6ea2b5f75c28a9c777f919657",
@@ -43,9 +47,7 @@
     "v5.py": "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de",
     "v5_score.py": "79c0e4d4b52779060e80552d0b4070e210adddef331ea2c2f642474f4522b038",
     "v5_verify.py": "a0a239e99ce2a9f9c892d0115ff2e0ac8251c54136a006f3cc46ca95bae0d225",
-    "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c",
-    "dose.py": "b3e56e2ce1b031c26ffb5f79ee9713824b39a1004e8ea35258e064c24359b0a0",
-    "dose_asymmetric.py": "96114daaacd24da579a219c928b9d147c19cc6048d59e142455ef5acfe1b1230"
+    "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c"
   },
   "private_artifact_sha256": {
     "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
@@ -124,5 +126,31 @@
     "model_sha256": "faf1871db79b97299c130a95b474c13c026309eec317a3d1ca757f2146d2da63",
     "train_sha256": "de6e83ce8c4cd121fd6d3d64c00305c85082733bc6b83a49974645a56e7ddd5f",
     "thermal_law_eur_per_mw": -0.010772875731631023
+  },
+  "solar_tail_fit": {
+    "first": "2023-01-01 06:00:00+00:00",
+    "last_mean": "2024-05-30 11:00:00+00:00",
+    "last_calibration": "2024-09-29 11:00:00+00:00",
+    "last_price": "2025-03-30 11:00:00+00:00",
+    "n": [
+      3096,
+      726,
+      1086
+    ],
+    "alpha": 0.2,
+    "threshold_gw": 3.263176567730257,
+    "quantile_split_cf": 0.2984915591917653,
+    "adjustments": {
+      "0": [
+        -0.007559064937137261,
+        -0.03708505924299638
+      ],
+      "1": [
+        -0.039815456741303656,
+        -0.08178641479716087
+      ]
+    },
+    "model_sha256": "bc42f10c479f3a11e9a5e0edaa7c5decfc912b360e250145f78af7074b507ca7",
+    "train_sha256": "26f4efb955bd48be2c2b2f3fc3590cd2e45761de49a73181d2f7ab6a8a1cd875"
   }
 }
