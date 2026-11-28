@@ -8,7 +8,8 @@ import pandas as pd
 from sf_hackathon_client import Order
 
 
-PROBE_MW = 5.0
+PROBE_MW = 20.0
+POLICY = "daytime_midpoint_three_v1"
 ARTIFACTS = {
     "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
     "physical.pkl": "e6d0dbfd89b8279ddfa8b84beba66e6d255a2324183cc90bd40c6d73b4406d1f",
@@ -84,23 +85,34 @@ def physical_orders(status, brief, directory, mw):
 
 
 def mixed_probe(brief, original, candidate):
-    """Apply the fixed-size candidate on six rotating hours and return its matched-size V3 shadow."""
+    """Replace three daytime limits per side with V3/physical midpoints at the original 20 MW."""
     from dataclasses import replace
 
-    cohort = brief["products"][0].date().toordinal() % 4
+    grid = set(brief["products"])
     physical = {(o.delivery_utc, o.side): o for o in candidate}
+    expected = {(product, side) for product in grid for side in ("buy", "sell")}
     if (
-        len(original) != 48
+        len(grid) != 24
         or len(physical) != 48
-        or any(o.volume_mw != 20 for o in original)
-        or any(o.volume_mw != PROBE_MW for o in candidate)
+        or set(physical) != expected
+        or len(original) != 48
+        or {(o.delivery_utc, o.side) for o in original} != expected
+        or any(o.volume_mw != PROBE_MW for o in (*candidate, *original))
     ):
-        raise ValueError("Expected a complete 20 MW V3 book and 24 paired candidate products")
-    trial, shadow = [], []
-    for o in original:
-        selected = o.delivery_utc.hour % 4 == cohort
-        trial.append(physical[(o.delivery_utc, o.side)] if selected else o)
-        shadow.append(replace(o, volume_mw=PROBE_MW) if selected else o)
-    if sum(o.volume_mw == PROBE_MW for o in trial) != 12:
-        raise ValueError("Candidate exposure differs from the six-hour protocol")
-    return trial, shadow
+        raise ValueError(
+            "Expected 24 hourly products with one full-size order per side"
+        )
+    cohort = brief["products"][0].date().toordinal() % 4
+    selected = {p for p in grid if 6 <= p.hour <= 17 and p.hour % 4 == cohort}
+    if len(selected) != 3:
+        raise ValueError(
+            "The rotating daytime trial needs exactly three selected products"
+        )
+    trial = []
+    for order in original:
+        if order.delivery_utc in selected:
+            other = physical[order.delivery_utc, order.side]
+            price = float(np.round((order.price_eur_mwh + other.price_eur_mwh) / 2, 4))
+            order = replace(order, price_eur_mwh=price)
+        trial.append(order)
+    return trial, original
