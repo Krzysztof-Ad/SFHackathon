@@ -1,6 +1,6 @@
 # Czech evidence for same-day trading
 
-These Czech replays compared manual exit windows and hypothetical settlement marks. For the live game, evaluate hourly auction fills against the organiser’s realised price using data available at the gate. [[live-simulation]]
+These Czech replays compared manual exit windows and hypothetical settlement marks. For the live game, use gate-time data to choose bids and evaluate filled orders at the realised hourly settlement price. [[live-simulation]]
 
 - **The earlier window covered more volume.** A 33-day replay allocated up to 10% of each public print against 764 MWh of planned exits. The window 90–30 minutes before delivery covered 735.64 MWh. The final window, 30–5 minutes before delivery, covered 223.12 MWh. The final window looked more profitable when each exit received the window's average price weighted by volume. Applying the cap left 540.88 MWh to price elsewhere. Those allocations use other traders' prints as a proxy for fills. [Czech trade-window replay](../methods/czech-trade-windows.md)
 - **Simple entry controls were competitive.** A native-tape adjustment to hour-neutral entry pairs beat six of eight equal-volume controls in one 16-day cohort and five in another. It trailed the best control in each cohort. Pooled across both, it gained €0.07/MWh over the strongest fixed control. The replay assumed terminal prices for residuals of 4.13 and 2.56 MWh. [Czech native challenger](../methods/czech-native-challenger.md)

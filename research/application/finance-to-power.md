@@ -2,7 +2,7 @@
 
 **The live game trades the gap between the hourly day-ahead auction and realised prices.** Value each bid using the clearing price and volume it can receive and the realised price at automatic settlement. [[live-simulation]]
 
-## Match the strategy to the rights the team has
+## Match the strategy to the market’s rules
 
 | Financial trading idea | Electricity decision it suggests | First comparison and condition that can defeat it |
 |---|---|---|
