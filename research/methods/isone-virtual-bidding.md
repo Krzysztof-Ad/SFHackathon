@@ -81,3 +81,36 @@ Use the same model specification selected in 2024 (capped target and alpha 20), 
 ```sh
 python3 research/methods/replay_isone_virtuals.py /tmp/sfh-isone --regime-stress
 ```
+
+### Earlier regime results
+
+**2022 met the frozen bar. 2021 fell just short.** The candidate led all seven competitive and all three participation controls by total cash in both earlier years, with zero ties. Across all four ISO New England windows it led every competitive control by total cash in three and met the full bar in two. The evidence shows sensitivity to the year and costs.
+
+| Rule | 2021 net $ | 2021 MWh | 2022 net $ | 2022 MWh |
+|---|---:|---:|---:|---:|
+| **Price-conditional model** | **4,873.23** | 3,863 | **17,535.64** | 7,061 |
+| Same-slot spread mean, 28 days | −3,965.54 | 7,181 | 10,423.75 | 7,862 |
+| Same-slot spread median, 28 days | 2,343.39 | 7,131 | 15,364.07 | 7,894 |
+| Same-slot spread mean, 84 days | −3,191.80 | 6,276 | 16,318.35 | 7,410 |
+| Same slot last week | −1,991.70 | 7,884 | −8,237.02 | 8,204 |
+| 28-day real-time median limits | −4,559.91 | 7,233 | −13,926.73 | 8,009 |
+| 84-day real-time mean limits | −6,092.44 | 7,592 | −22,716.03 | 8,228 |
+| Prior auction plus median spread limits | −511.09 | 7,246 | −15,418.04 | 7,794 |
+| Wide buy | −22,139.71 | 8,544 | −18,049.77 | 8,568 |
+| Wide sell | 4,539.07 | 8,544 | 399.69 | 8,568 |
+| Flat | 0.00 | 0 | 0.00 | 0 |
+
+- **2021, 356 of 363 ordinary days (98.1%).** The candidate netted $1.26/MWh and beat the competitive median by **$8,065.03**, or +$22.65/day. The central 95% block interval was **−$0.72 to +$44.52/day**. The candidate led the best competitive rule by **$2,529.84 (+108.0%)** with an interval of **−$9.03 to +$24.93/day**. Wide sell was the strongest of all controls, trailing the candidate by $334.16 (7.4%). October and December contributed $4,480.70 (91.9% of candidate net). The candidate cleared 3,863 MWh on 16,827 submissions. Its drawdown was $2,654.08.
+- **2022, 357 of 363 ordinary days (98.3%).** The candidate netted $2.48/MWh and beat the competitive median by **$25,772.66**, or +$72.19/day, with a 95% block interval of **+$0.99 to +$150.86/day**. The candidate led the best competitive rule by **$1,217.29 (+7.5%)** with an interval of **−$64.59 to +$54.87/day**. September, February and December contributed $13,644.24 (77.8% of candidate net). The candidate cleared 7,061 MWh on 14,892 submissions. Its drawdown was $4,991.92.
+
+| Scenario | Candidate 2021 net $ | Gap to best competitive $ | Candidate 2022 net $ | Gap to best competitive $ |
+|---|---:|---:|---:|---:|
+| $1 both sides, strict through | 4,873.23 | +2,529.84 | 17,535.64 | +1,217.29 |
+| $3 both sides, strict through | −2,852.77 | +9,065.84 | 3,413.64 | +1,915.29 |
+| $7 both sides, strict through | −18,304.77 | +22,137.84 | −24,830.36 | +3,311.29 |
+| $3 buy / $5 sell, $1/MWh cushion | −9,975.83 | +12,047.13 | −9,612.07 | −1,720.42 |
+| $5 buy / $3 sell, $1/MWh cushion | −3,305.83 | +10,256.78 | 3,577.93 | +7,095.86 |
+
+The 23–27 December 2022 storm contributed **+$2,302.36**, 13.1% of the candidate's year. The full-year best 84-day spread mean contributed +$3,726.77 during the storm and stayed behind the candidate on the rest of the year ($12,591.58 vs $15,233.28). In the descriptive ranking that excludes the storm, the 28-day spread median leads with **$22,104.99**, ahead of the candidate by **$6,871.71**. This comparison preserves the historical orders and removes realized cash for those dates. The model's conditional slope reached the preset 0.95 cap for both older holdouts, compared with 0.806 in the later fit. This widened its entry band around the no-spread reference. [Elliott market conditions](https://www.iso-ne.com/static-assets/documents/2023/06/2022-annual-markets-report.pdf) · [Reproduction script](replay_isone_virtuals.py)
+
+The earlier-regime lock is commit `63e409f`. Input SHA-256 prefixes are `f48acf50ba334679` (2019), `0d18655baa42ba87` (2020), `e54535a1f9d95541` (2021) and `051d0cbdc55e5b8a` (2022). [2019 SMD](https://www.iso-ne.com/static-assets/documents/2019/02/2019_smd_hourly.xlsx) · [2020 SMD](https://www.iso-ne.com/static-assets/documents/2020/02/2020_smd_hourly.xlsx) · [2021 SMD](https://www.iso-ne.com/static-assets/documents/2021/02/2021_smd_hourly.xlsx) · [2022 SMD](https://www.iso-ne.com/static-assets/documents/2022/02/2022_smd_hourly.xlsx)
