@@ -25,6 +25,21 @@ The live rule, for both the 60 and 180 MW caps:
 
 Independent reviewers reproduced the ladder and midday results and found no gate leakage. The tilt alone is weaker (t = 1.87 at 60 MW, most of its gain in the first half), which is why it runs at half strength with a clip. Shifting the center toward recent clearing, following or fading rival pressure, and walk-forward conditional tables added nothing after verification. [Reviewer scripts](../methods/live-highs/)
 
+## Stronger tilt with a blended forecast (live since 02:11 UTC)
+
+The leaders earned €400–630k over simulated May 25 to July 24 while we earned €170k. The first profile used only a small part of the forecast: the sign of Ŝ alone is worth about €5/MWh on a filled MWh. Three changes followed, all graded on 349 days including 52 the first study never saw. [Strength and directional tests](../methods/live-highs/directional.py) · [k, clip and span grid](../methods/live-highs/k2_grid.py) · [Blend test](../methods/live-highs/blend.py)
+
+| Setting, change versus native V3 | 60 MW Δ | t | 180 MW proxy Δ | t | 180 MW at 2× feedback |
+|---|---:|---:|---:|---:|---:|
+| First profile: hourly Ŝ, k 0.5, clip 10 | +€758k | 4.6 | +€1,598k | 3.3 | +€945k |
+| Hourly Ŝ, k 1, clip 20 | +€1,065k | 4.0 | +€1,972k | 2.7 | +€1,105k |
+| Blend, k 1, clip 20 | +€1,376k | 4.3 | +€2,852k | 3.2 | +€1,845k |
+| Blend, k 1.5, clip 30 (live at 60 MW) | +€1,573k | 3.8 | n/a | | |
+
+The blend is Ŝ = hourly forecast + 0.5 × (day-level forecast − the hourly forecast's day mean). The day-level model is a ridge on daily and three-block means of the same gate features plus weekday. An independent reviewer found no look-ahead in it. Used alone it beats the hourly model only in the first half of the sample (paired t = 1.3), which is why it enters at half weight: the blend improves every quarter of the hourly model at 60 MW. The 180 MW entry uses k = 1, clip 20 and span 18. Pure directional books (the whole cap on the forecast side) lose at 180 MW because our own position moves settlement by €3.3/MWh at full size. A day-level model with thermal, calendar or trailing-error features did not beat the blend. [Day-level model](../methods/live-highs/pred2_search.py) · [Deployed day coefficients](../methods/live-highs/day_coef.json) · [Reviewer script](../methods/live-highs/v2_skeptic.py)
+
+The first promotion attempt of the release that supports the blend timed out under CPU load from research jobs and rolled back automatically. The rounds at 02:06:05 and 02:06:35 UTC went without a book. Research scripts now run through `run.sh` on one low-priority thread.
+
 ## Checks on days the study never saw
 
 The study data ended on 2026-05-25. On the following 37 delivery days (May 26 to July 1, all native books) the same rule earned €84k more than native at 60 MW and €184k more on the 180 MW proxy. Native lost €30k and €115k over those days: clearing averaged €15 above V3's center, the book was short every day, and clearing minus center no longer predicted the spread. The midday sell pull-back carried most of that gain. On the first 11 delivery days traded with the profile (July 1 to 11), the accepted books earned €116k against €91k for the native ladder re-cleared at the same centers. [Recent-period grading](../methods/live-highs/recent.py) · [Profile-era replay](../methods/live-highs/harness2.py)
