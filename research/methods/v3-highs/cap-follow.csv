@@ -1,0 +1,13 @@
+day,rule,side,names,native,edge,feedback,changed_mwh,stress5
+2025-11-27,follow,1,"gex, Els Quantre Fantàstics",-1436.4847,854.7012,813.5654,108.0000,273.5654
+2025-11-27,reverse,1,"gex, Els Quantre Fantàstics",-1436.4847,-1266.7111,-1285.2886,84.0000,-1705.2886
+2025-12-03,follow,1,"gex, Els Quantre Fantàstics",5641.5254,2929.1375,2894.0866,92.6230,2430.9716
+2025-12-03,reverse,1,"gex, Els Quantre Fantàstics",5641.5254,-1508.5426,-1533.7548,84.0000,-1953.7548
+2026-02-02,follow,-1,"gex, Els Quantre Fantàstics, aLLMighty aLLMonds",-21518.4788,0.0000,0.0000,0.0000,0.0000
+2026-02-02,reverse,-1,"gex, Els Quantre Fantàstics, aLLMighty aLLMonds",-21518.4788,-879.6821,-969.9515,125.2800,-1596.3515
+2026-03-03,follow,-1,"gex, Els Quantre Fantàstics",-3066.1776,-1413.6851,-1470.0809,132.0000,-2130.0809
+2026-03-03,reverse,-1,"gex, Els Quantre Fantàstics",-3066.1776,1501.8400,1495.2052,30.0000,1345.2052
+2026-03-04,follow,-1,"gex, Els Quantre Fantàstics",-12214.4261,-1052.7689,-1093.9047,138.0000,-1783.9047
+2026-03-04,reverse,-1,"gex, Els Quantre Fantàstics",-12214.4261,-729.5459,-738.8346,60.0000,-1038.8346
+2026-03-08,follow,-1,"Els Quantre Fantàstics, aLLMighty aLLMonds",-20403.9615,-7402.8817,-7439.3731,108.0000,-7979.3731
+2026-03-08,reverse,-1,"Els Quantre Fantàstics, aLLMighty aLLMonds",-20403.9615,2742.1963,2728.2632,84.0000,2308.2632

@@ -1,0 +1,5 @@
+# Full V5 when native V3 forecasts no fill
+
+Registered before the nine March 23–31 delivery auctions. When priced at V5's pre-gate estimate of the day-ahead clearing price, choose the complete original untrailed V5 hourly book if native V3 would fill exactly zero net MW and the absolute V5 fill would be at least 30 MW. Use the whole native book in every other hour. The comparator prices and volumes are already captured before deadline by the registered agreement experiment. Take the date as missing unless the source orders, forecast, hourly proxy positions, and selection mask can be verified.
+
+Score against the two static parents by independently re-clearing their hourly books against the same rival orders, at the released shared settlement. Report signed settlement feedback at 0.01843 per additional MW, EUR 5 per changed MWh, and excess cash excluding the two best days. The historical investigation also measures opposite-sign and same-sign hours to locate the economic difference. Those are descriptive comparisons.
