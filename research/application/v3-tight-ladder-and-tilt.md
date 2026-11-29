@@ -25,6 +25,12 @@ The live rule, for both the 60 and 180 MW caps:
 
 Independent reviewers reproduced the ladder and midday results and found no gate leakage. The tilt alone is weaker (t = 1.87 at 60 MW, most of its gain in the first half), which is why it runs at half strength with a clip. Shifting the center toward recent clearing, following or fading rival pressure, and walk-forward conditional tables added nothing after verification. [Reviewer scripts](../methods/live-highs/)
 
+## Checks on days the study never saw
+
+The study data ended on 2026-05-25. On the following 37 delivery days (May 26 to July 1, all native books) the same rule earned €84k more than native at 60 MW and €184k more on the 180 MW proxy. Native lost €30k and €115k over those days: clearing averaged €15 above V3's center, the book was short every day, and clearing minus center no longer predicted the spread. The midday sell pull-back carried most of that gain. On the first 11 delivery days traded with the profile (July 1 to 11), the accepted books earned €116k against €91k for the native ladder re-cleared at the same centers. [Recent-period grading](../methods/live-highs/recent.py) · [Profile-era replay](../methods/live-highs/harness2.py)
+
+Shifting the center toward recent clearing or recent settlement (EWMA half-lives of 3 and 10 days, λ of 0.25 to 1) moved profit from low-spread to high-spread days without adding to the total, including over those 37 days, so it stays off.
+
 ## Caveats
 
 - Ladder constants were chosen in-sample from a neighbourhood that is positive in every quarter at 60 MW. The third quarter (December–February) is the weakest for every variant and is slightly negative at 180 MW with the tilt.
