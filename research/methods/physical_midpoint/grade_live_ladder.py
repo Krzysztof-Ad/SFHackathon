@@ -81,6 +81,26 @@ def grade(record,folder,dest,a):
                 rebuilt.loc[sel,"price_eur_mwh"]=(orig.price_eur_mwh+shift).round(4)
             if a.keys(rebuilt)!=a.keys(actual):raise ValueError("VM shift, price or rung size differs from frozen V5 rule")
             provenance=dict(v5_forecast_sha256=proof["forecast_sha256"],v5_receipt_sha256=digest(manifest.read_bytes()))
+    if audit["policy"]=="60mw_evening_original_untrailed_v5":
+        scheduled=[t for t in grid if t.hour>=18]
+        if not audit["used"] and selected:
+            raise ValueError("Evening fallback changed V3")
+        if audit["used"]:
+            source=folder/"v5"/"forward";ds=str(day.date())
+            manifest=source/f"{ds}.json";proof=json.loads(manifest.read_bytes())
+            paper=source/f"orders-no-trail-{ds}.parquet"
+            if (proof["round_id"]!=rid or digest(paper.read_bytes())!=proof["no_trail_sha256"]
+                or audit["forecast"]["physical_orders_sha256"]!=proof["no_trail_sha256"]
+                or pd.Timestamp(proof["server_after_book"])>pd.Timestamp(audit["captured"])
+                or pd.Timestamp(rec["accepted_at"])>=pd.Timestamp(proof["deadline"])):
+                raise ValueError("Unverified evening V5 gate receipt")
+            rungs=pd.read_parquet(paper)
+            v5orders=[dict(delivery_utc=t,side=side,price_eur_mwh=row[side],volume_mw=row.mw)
+                      for (t,_),row in rungs.iterrows() if t.hour>=18 for side in ("buy","sell")]
+            expected=pd.concat([v3[v3.delivery_utc.dt.hour<18],a.order_frame(v5orders)],ignore_index=True)
+            if len(v5orders)!=120 or a.keys(expected)!=a.keys(actual) or selected!=scheduled:
+                raise ValueError("Actual order limits, tapered quantities or eligible evening hours differ")
+            provenance=dict(v5_orders_sha256=proof["no_trail_sha256"],v5_receipt_sha256=digest(manifest.read_bytes()))
     info=dict(**provenance,round_id=rid,trial_id=trial,day=str(day.date()),policy=audit["policy"],used=audit["used"],accepted_at=rec["accepted_at"],audit_captured=audit["captured"],
               selected_utc=[h.hour for h in scheduled],changed_utc=[h.hour for h in selected],auction_sha256=digest(Path(a.__file__).read_bytes()),audit_sha256=digest(path.read_bytes()),payload_sha256=digest(raw.encode()),
               incumbent=audit["incumbent_release"],revision=rec["revision"])
