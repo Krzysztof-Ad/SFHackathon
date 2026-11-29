@@ -1,4 +1,4 @@
-"""Verify the round's V5 forecast and reprice one eligible morning V3 bid without crossing its native hedge."""
+"""Verify the signed V5 source and blend its volume-quantile prices into native V3."""
 
 from collections import defaultdict
 from dataclasses import replace
@@ -8,9 +8,12 @@ import json
 import numpy as np
 import pandas as pd
 
-POLICY = "60mw_v5_morning_limited_outer_buy"
+POLICY = "60mw_v5_quantile25"
 PRICING_SHA = "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de"
 FITS = {
+    "2026-01-14": "d7fc88ae3aadb0fcdfeb0b822f7c1fa2ef66823e0ee308f5973570d53b7d150e",
+    "2025-12-31": "dcefc2699735c76bf60cdc37cc3f72e1ee4548e37a8cc2e5ddb5fe25b792fd98",
+    "2025-12-17": "921b7a5a4904bd06bb76fea5a8578d6d4a2310413cb1f7226ff1a9d1f915e41a",
     "2025-12-03": "3b682e6eb08e388121182b02c35926a04d188cbc7e1df92b9c556d1c42019fe8",
     "2025-11-19": "0854ec0009c4d9f9f61be10845a7ab92b72b3edac4055d80e7a881acc9bdd95b",
     "2025-10-08": "83769f5a44953c150e30e74a8640277f640517a0755c1aeb1f90c882f1159d20",
@@ -24,8 +27,8 @@ FITS = {
 }
 
 
-def v5_forecast(status, brief, directory):
-    """Return the signed original DA and pure physical spread for the current open 60 MW round, with audit evidence."""
+def v5_orders(status, brief, directory):
+    """Return the signed original untrailed V5 ladder and proof for the current open 60 MW round."""
     r = status["current_round"]
     now, deadline = pd.Timestamp(status["server_time"]), pd.Timestamp(
         r["submission_deadline"]
@@ -76,75 +79,74 @@ def v5_forecast(status, brief, directory):
     fitted = path.parent.parent / "fits" / fit["block"] / "model.pkl"
     if hashlib.sha256(fitted.read_bytes()).hexdigest() != FITS[fit["block"]]:
         raise ValueError("V5 model artifact digest mismatch")
-    prices_path = path.with_name(f"forecast-{day}.parquet")
+    prices_path = path.with_name(f"orders-no-trail-{day}.parquet")
     raw = prices_path.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != receipt["forecast_sha256"]:
-        raise ValueError("V5 forecast digest mismatch")
+    if hashlib.sha256(raw).hexdigest() != receipt["no_trail_sha256"]:
+        raise ValueError("Original untrailed V5 book digest mismatch")
     from io import BytesIO
 
-    f = pd.read_parquet(BytesIO(raw), columns=["da", "physical_spread"])
+    f = pd.read_parquet(BytesIO(raw), columns=["buy", "sell", "mw"])
     grid = pd.DatetimeIndex(pd.to_datetime(brief["products"], utc=True))
+    index = pd.MultiIndex.from_product([grid, range(10)], names=["delivery_utc", "rung"])
     if (
         len(grid) != 24
         or not grid.equals(
             pd.date_range(pd.Timestamp(day, tz="UTC"), periods=24, freq="h")
         )
-        or not f.index.equals(grid)
+        or not f.index.equals(index)
         or not np.isfinite(f.to_numpy()).all()
     ):
-        raise ValueError("V5 forecast requires the complete finite hourly grid")
+        raise ValueError("V5 source requires all ten finite rungs for every delivery hour")
     evidence = dict(
         fit=fit["block"],
         model_sha256=fit["model_sha256"],
         pricing_sha256=PRICING_SHA,
-        forecast_sha256=receipt["forecast_sha256"],
+        no_trail_sha256=receipt["no_trail_sha256"],
         forecast_receipt_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
         forecast_server_after_book=receipt["server_after_book"],
     )
     return f, evidence
 
 
-def morning_book(brief, original, forecast):
-    """Price only the least competitive 6 MW buy at 06–11 UTC if the pure V5 spread exceeds €5/MWh."""
+def quantile_book(brief, original, source):
+    """Keep native 6 MW rungs and blend limits at the tapered source's 3,9,…57 MW points."""
     groups = defaultdict(list)
     for index, order in enumerate(original):
         groups[order.delivery_utc, order.side].append(index)
     if len(original) != 480 or len(groups) != 48:
         raise ValueError("Incomplete native V3 book")
+    caps = brief["order_constraints"]
+    floor, ceiling = caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"]
     orders = list(original)
     changes = []
-    ceiling = int(round(brief["order_constraints"]["price_cap_eur_mwh"] * 10000))
-    for t in brief["products"]:
-        buys, sells = groups[t, "buy"], groups[t, "sell"]
+    for product in brief["products"]:
+        grid = source.loc[product]
+        volume = grid.mw.to_numpy()
+        pure_buy, pure_sell = grid.buy.to_numpy(), grid.sell.to_numpy()
         if (
-            len(buys) != 10
-            or len(sells) != 10
-            or any(original[i].volume_mw != 6 for i in buys + sells)
+            (volume <= 0).any() or not np.isclose(volume.sum(), 60, rtol=0, atol=.001)
+            or (np.diff(pure_buy) > 0).any() or (np.diff(pure_sell) < 0).any()
+            or pure_buy.max() >= pure_sell.min()
         ):
-            raise ValueError("Expected ten native 6 MW rungs on both sides")
-        row = forecast.loc[t]
-        if not 6 <= t.hour <= 11 or row.physical_spread <= 5:
-            continue
-        # Use the last original row if bound-clipped native prices tie on the outer rung.
-        i = min(buys, key=lambda j: (original[j].price_eur_mwh, -j))
-        old = int(np.rint(original[i].price_eur_mwh * 10000))
-        ask = int(np.rint(min(original[j].price_eur_mwh for j in sells) * 10000))
-        best_bid = int(np.rint(max(original[j].price_eur_mwh for j in buys) * 10000))
-        if best_bid >= ask:
-            raise ValueError("Native V3 sides already cross")
-        target = int(np.rint((row.da + row.physical_spread - 5) * 10000))
-        new = max(old, min(target, ask - 1, ceiling))
-        if new > old:
-            orders[i] = replace(original[i], price_eur_mwh=new / 10000)
-            changes.append(
-                dict(
-                    hour_utc=t.hour,
-                    original_index=i,
-                    da=float(row.da),
-                    physical_spread=float(row.physical_spread),
-                    old_bid=old / 10000,
-                    new_bid=new / 10000,
-                    native_best_ask=ask / 10000,
-                )
-            )
+            raise ValueError("Invalid original V5 volume ladder")
+        ranks = np.searchsorted(volume.cumsum(), np.arange(3, 60, 6), side="left")
+        prices = {}
+        for side, pure in (("buy", pure_buy), ("sell", pure_sell)):
+            idx = sorted(groups[product, side], key=lambda i: original[i].price_eur_mwh,
+                         reverse=side == "buy")
+            if len(idx) != 10 or any(original[i].volume_mw != 6 for i in idx):
+                raise ValueError("Expected ten native 6 MW rungs per side")
+            old = np.array([original[i].price_eur_mwh for i in idx])
+            blended = np.round(.75 * old + .25 * pure[ranks], 4)
+            prices[side] = blended
+            for i, before, after in zip(idx,old,blended,strict=True):
+                if before != after:
+                    orders[i] = replace(original[i], price_eur_mwh=float(after))
+                    changes.append({"hour_utc": product.hour, "index": i, "old": float(before),
+                                    "new": float(after)})
+        if (
+            prices["buy"].max() >= prices["sell"].min()
+            or any((v < floor).any() or (v > ceiling).any() for v in prices.values())
+        ):
+            raise ValueError("Rounded blend would self-cross or exceed the active price bounds")
     return orders, changes

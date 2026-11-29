@@ -19,6 +19,7 @@ from deploy_live import (
     release_plist, resolve_release, run, save_plist, switch_service, writer_pid,
 )
 
+PINNED_INCUMBENT = "f0b3bba366e74a8fed5c0f0d91f2ba6b3863e7ff"
 WATCH_LABEL = "dev.sfhackathon.live.trial"
 HEARTBEAT_TIMEOUT = 45
 
@@ -205,14 +206,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("commit", help="Reviewed candidate commit SHA or tag")
     parser.add_argument("--incumbent", required=True, help="Expected full SHA of the currently pinned release")
-    parser.add_argument("--rounds", default=2, type=int, help="Maximum distinct attempted rounds (default 2)")
+    parser.add_argument("--rounds", default=1, type=int, help="Maximum distinct attempted rounds (1–3, default 1)")
     parser.add_argument("--minutes", default=4, type=int, help="Maximum wall-clock minutes (default 4)")
     parser.add_argument("--loss-eur", default=250.0, type=float, help="Early fallback after this released loss (default 250)")
     args = parser.parse_args()
-    if len(args.incumbent) != 40 or any(char not in "0123456789abcdef" for char in args.incumbent):
-        parser.error("--incumbent requires a full lowercase commit SHA")
-    if args.rounds < 1 or args.minutes < 1 or not math.isfinite(args.loss_eur) or args.loss_eur <= 0:
-        parser.error("--rounds, --minutes and --loss-eur must be positive")
+    if args.incumbent != PINNED_INCUMBENT:
+        parser.error("--incumbent must identify the pinned V3 release")
+    if not 1 <= args.rounds <= 3 or args.minutes < 1 or not math.isfinite(args.loss_eur) or args.loss_eur <= 0:
+        parser.error("Use one to three rounds and positive values for minutes and loss")
     start(args)
 
 

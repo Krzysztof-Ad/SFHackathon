@@ -63,18 +63,23 @@ def corrected_orders(db, folder, brief, original, recent, game_id, round_id):
 
 
 def paired_edge(result, shadow):
-    """Return released candidate EUR minus same-size V3 marked at strict price improvement."""
-    limits = {(datetime.fromisoformat(o["delivery_utc"]), o["side"]): o for o in shadow["orders"]}
-    advantage = 0.
-    for o in result["orders"]:
-        if not o["pnl_available"]:
+    """Mark the frozen native ladder once per released product for the watchdog's early loss check."""
+    observed = {}
+    actual = 0.
+    for order in result["orders"]:
+        if not order["pnl_available"]:
             continue
-        stamp = o["delivery_utc"]
+        stamp = order["delivery_utc"]
         if isinstance(stamp, str):
             stamp = datetime.fromisoformat(stamp)
-        base = limits[(stamp, o["side"])]
-        price, signed = o["day_ahead_price_eur_mwh"], 1 if o["side"] == "buy" else -1
-        advantage += o["pnl_eur"] or 0.
-        if price is not None and o["realised_price_eur_mwh"] is not None and signed*(base["price_eur_mwh"] - price) > 0:
-            advantage -= signed*base["volume_mw"]*(o["realised_price_eur_mwh"] - price)
-    return advantage
+        observed[stamp] = (order["day_ahead_price_eur_mwh"], order["realised_price_eur_mwh"])
+        actual += order["pnl_eur"] or 0.
+    for order in shadow["full_v3"]:
+        stamp = datetime.fromisoformat(order["delivery_utc"])
+        price, settlement = observed.get(stamp, (None, None))
+        if price is None or settlement is None:
+            continue
+        sign = 1 if order["side"] == "buy" else -1
+        if sign * (order["price_eur_mwh"] - price) > 0:
+            actual -= sign * order["volume_mw"] * (settlement - price)
+    return actual

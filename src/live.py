@@ -16,7 +16,7 @@ import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
 from sfhackathon.trial_calibration import paired_edge
-from sfhackathon.physical_probe import POLICY, v5_forecast, morning_book
+from sfhackathon.physical_probe import POLICY, v5_orders, quantile_book
 from sfhackathon import connect
 from sfhackathon.strategy import (
     CACHE,
@@ -521,7 +521,7 @@ class Trial:
         if not any(name in os.environ for name in names):
             return None
         trial = cls(str(UUID(os.environ[names[0]])), int(os.environ[names[1]]), int(os.environ[names[2]]))
-        if trial.max_rounds < 1 or trial.expires_at <= 0:
+        if not 1 <= trial.max_rounds <= 3 or trial.expires_at <= 0:
             raise ValueError("Invalid trial bounds")
         return trial
 
@@ -535,47 +535,23 @@ class Trial:
         count, = db.execute("SELECT count(*) FROM trial_rounds WHERE trial_id=?", (self.key,)).fetchone()
         return count < self.max_rounds
 
-    def check_previous_loss(self, db, client, current_round):
-        """Recheck released trial P&L before reserving another round; fail closed on missing results."""
-        # Historic scores come from the local results collector. Refresh only the newest
-        # previous receipt at the next gate, keeping market API work constant per decision.
-        previous = db.execute("""
-            SELECT t.round_id, r.evidence FROM trial_rounds t JOIN rounds r USING(round_id)
-            WHERE t.trial_id=? AND t.round_id != ? AND r.state='accepted'
-            ORDER BY t.rowid DESC LIMIT 1
-        """, (self.key, current_round)).fetchone()
-        if previous is None:
-            return True
-        prior_id, evidence = previous
-        cash, = db.execute("""
-            SELECT COALESCE(SUM(json_extract(s.data,'$.score.released_pnl_eur')),0.0)
+    def check_previous_loss(self, db):
+        """Apply loss guards to currently released local marks without consuming gate API budget."""
+        released = db.execute("""SELECT r.round_id, s.data
             FROM trial_rounds t JOIN rounds r USING(round_id) JOIN results s USING(round_id)
-            WHERE t.trial_id=? AND t.round_id NOT IN (?, ?) AND r.state='accepted'
+            WHERE t.trial_id=? AND r.state='accepted'
               AND json_extract(s.data,'$.voided_by') IS NULL
-              AND json_extract(s.data,'$.revision')=json_extract(r.evidence,'$.revision')
-        """, (self.key, current_round, prior_id)).fetchone()
-        result = client.get_team_results(prior_id)
-        if not result.get("voided_by"):
-            score = result.get("score") or {}
-            if score.get("released_pnl_eur") is None or result.get("revision") != json.loads(evidence)["revision"]:
-                return False
-            cash += float(score["released_pnl_eur"])
+              AND json_extract(s.data,'$.revision')=json_extract(r.evidence,'$.revision')""",
+            (self.key,))
         folder = STATE / "trials" / self.key
-        prior_results = db.execute("""SELECT t.round_id,s.data FROM trial_rounds t JOIN results s USING(round_id)
-              JOIN rounds r USING(round_id) WHERE t.trial_id=? AND t.round_id != ? AND r.state='accepted'
-              AND json_extract(s.data,'$.revision')=json_extract(r.evidence,'$.revision')""", (self.key, prior_id))
-        edge = 0.
-        scored = [(rid, json.loads(raw)) for rid, raw in prior_results]
-        scored.append((prior_id, result))
-        for rid, data in scored:
-            if not data.get("voided_by"):
-                edge += paired_edge(data, json.loads((folder / f"{rid}.json").read_text()))
-        if edge <= -150:
-            (folder / "stop").write_text(f"Candidate trails equal-size V3 by {-edge:.2f} EUR")
-            return False
+        cash = edge = 0.
+        for rid, raw in released:
+            result = json.loads(raw)
+            cash += float(result["score"].get("released_pnl_eur") or 0)
+            edge += paired_edge(result, json.loads((folder / f"{rid}.json").read_text()))
         threshold = float(os.environ.get("SF_HACKATHON_TRIAL_LOSS_EUR", "250"))
-        if not 0 < threshold < float("inf") or not cash > -threshold:
-            (STATE / "trials" / self.key / "stop").write_text(f"Released trial P&L {cash:.2f} EUR")
+        if not 0 < threshold < float("inf") or cash <= -threshold or edge <= -150:
+            (folder / "stop").write_text(f"Released P&L {cash:.2f} EUR; native marked edge {edge:.2f} EUR")
             return False
         return True
 
@@ -632,10 +608,8 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             return
 
         if trial:
-            if not trial.check_previous_loss(db, client, round_id):
+            if not trial.check_previous_loss(db):
                 return
-            if trial.max_rounds != 1:
-                raise ValueError("This release permits one book per supervised trial")
         model, commodities, context = store.snapshot()
         try:
             orders = validate_orders(
@@ -657,11 +631,11 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
                     status = client.get_game_status()
                     if str(status["current_round"]["id"]) != round_id:
                         return
-                    forecast, forecast_evidence = v5_forecast(status, brief, directory)
-                    selected, changes = morning_book(brief, original, forecast)
+                    forecast, forecast_evidence = v5_orders(status, brief, directory)
+                    selected, changes = quantile_book(brief, original, forecast)
                     orders = validate_orders(brief, selected)
                     if orders != selected:
-                        raise ValueError("Validation changed the morning trial book")
+                        raise ValueError("Validation changed the quantile trial book")
                     used = bool(changes)
                 except (APIError, OSError, KeyError, ValueError, TypeError) as error:
                     log(f"Using full V3 book because the paper receipt is unavailable: {type(error).__name__}")
