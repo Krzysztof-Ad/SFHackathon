@@ -85,6 +85,8 @@ RESID_SPECS: tuple[tuple[float, float, float], ...] = (
     (25.0, 0.20, 0.25),
 )
 LAM_DAY = 0.90  # Weight on day-level crowd bias relative to within-day intraday crowd shape.
+# Anti-crowd scale on Engine 1 (strongest uncrowded signal in Summer-Autumn 2028).
+CROWD_SCALE = 1.25
 # Slow lag-2 diurnal physical bias E[phys | hour] recovery (captures summer +12 EUR midday / -8 EUR night bias).
 DIURNAL_PHYS_HALFLIFE = 30.0
 DIURNAL_PHYS_SMOOTH = 0.35
@@ -93,7 +95,7 @@ DIURNAL_PHYS_WEIGHT = 0.75
 # Seasonal-analog cosine kernel floor: keeps same-season 180 MW days (Summer 2027) at 1.0x vs opposite season 0.25x.
 SEASON_WEIGHT_FLOOR = 0.25
 
-# Hourly uncrowded physical edge model (zero-intercept seasonal-weighted Ridge on spread - crowd_base).
+# Hourly uncrowded physical edge model (zero-intercept seasonal-weighted Ridge on spread_pure - crowd_eff).
 ORTH_COLS: tuple[str, ...] = (
     "wind_std", "res_gap", "load_ramp_1h", "wind_front_6h", "m_erl_pm", "util_hi45", "eve_solar_drop",
 )
@@ -101,7 +103,7 @@ ORTH_HALFLIFE_DAYS = 240.0
 ORTH_ALPHA = 900.0
 ORTH_TARGET_CLIP = 140.0
 ORTH_PRED_CLIP = 25.0
-ORTH_SCALE = 0.85
+ORTH_SCALE = 0.47
 
 # Capped daily synoptic edge model (fitted on daily means, zero-intercept seasonal-weighted Ridge).
 DAY_ORTH_COLS: tuple[str, ...] = ("day_mean_res_gap", "day_mean_dW4", "dm2_eth", "day_min_util")
@@ -109,9 +111,9 @@ DAY_ORTH_HALFLIFE_DAYS = 240.0
 DAY_ORTH_ALPHA = 250.0
 DAY_ORTH_TARGET_CLIP = 100.0
 DAY_ORTH_PRED_CLIP = 6.0
-DAY_ORTH_SCALE = 0.75
+DAY_ORTH_SCALE = 0.42
 
-# Pre-gate forecast revision engine (coalesced f1+f2 + legacy so all 150-300+ live rev days train seasonally).
+# Pre-gate forecast revision engine (disabled for final 30m: inverted in live May-Aug 2028, r=-0.16).
 REV_ORTH_COLS: tuple[str, ...] = (
     "rev_load_1_17", "rev_wind_1_17", "rev_solar_1_17", "rev_da_res_1_9",
     "day_rev_da_res_1_9", "day_rev_da_res_1_17",
@@ -123,7 +125,7 @@ V8_REV_ORTH_COLS: tuple[str, ...] = (
 REV_ORTH_ALPHA = 600.0
 REV_ORTH_HALFLIFE_DAYS = 240.0
 REV_PRED_CLIP = 22.0
-REV_SCALE = 0.25
+REV_SCALE = 0.0
 REV_OUT_CLIP = 9.0
 REV_PRIOR_WEIGHT = 0.60
 REV_PRIOR_LOAD = 0.015
@@ -154,12 +156,12 @@ DA_COLS: tuple[str, ...] = DA_BASE_COLS + tuple(f"h{h}" for h in range(24))
 DA_HALFLIFE_DAYS = 90.0
 DA_ALPHA = 30.0
 
-# Exact-impact smooth linear Kelly sizing + 1.2x solar-floor liquidity boost (util < 0.25) and limit guard.
-SIZE_C_AT_180 = 16.0
+# V11 High-Conviction Sniper Sizing: skips <3 EUR noise (-409k live bleed), hammers full 180 MW on A+ setups.
+SIZE_C_AT_180 = 24.0
 SIZE_SOLAR_FLOOR_MULT = 1.20
 SIZE_SOLAR_FLOOR_UTIL = 0.25
 SIZE_POWER = 1.0
-DEADZONE_EUR = 1.0
+DEADZONE_EUR = 3.0
 LIMIT_GUARD_EUR = 45.0
 MIN_TRADE_MW_LARGE_CAP = 1.0
 
@@ -805,7 +807,7 @@ def predict_components(
     x_da = full[list(DA_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
     pred_da = model.da_model.predict(x_da)
 
-    pred_sp = full["crowd_base"].to_numpy(dtype=float) * full["crowd_health"].to_numpy(dtype=float)
+    pred_sp = CROWD_SCALE * full["crowd_base"].to_numpy(dtype=float) * full["crowd_health"].to_numpy(dtype=float)
     if model.orth_model is not None:
         x_orth = full[list(ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
         orth_hat = np.clip(model.orth_model.predict(x_orth), -ORTH_PRED_CLIP, ORTH_PRED_CLIP)
@@ -815,25 +817,25 @@ def predict_components(
         day_hat = np.clip(model.day_orth_model.predict(x_day), -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
         pred_sp = pred_sp + DAY_ORTH_SCALE * day_hat
 
-    # Engine 4: Coalesced seasonal pre-gate forecast revisions (60% provider-clean prior + 40% seasonal live Ridge).
-    rev_df = attach_revisions(pd.DataFrame(index=full.index), revisions) if revisions is not None else attach_revisions(outlook, None)
-    rev_sub = rev_df.reindex(full.index)
-    x_rev, has_rev = _coalesce_rev_frame(rev_sub)
-    if has_rev.any():
-        rl, rw, rs, _, d9, d17 = (x_rev[:, i] for i in range(6))
-        rev_prior = np.clip(
-            REV_PRIOR_LOAD * rl + REV_PRIOR_WIND * rw + REV_PRIOR_SOLAR * rs
-            + REV_PRIOR_DAY17 * d17 + REV_PRIOR_DAY9 * d9,
-            -REV_PRED_CLIP, REV_PRED_CLIP,
-        )
-        if model.rev_model is not None:
-            rev_wf = np.clip(model.rev_model.predict(x_rev), -REV_PRED_CLIP, REV_PRED_CLIP)
-            rev_hat = REV_PRIOR_WEIGHT * rev_prior + (1.0 - REV_PRIOR_WEIGHT) * rev_wf
-        else:
-            rev_hat = rev_prior
-        # Variance-balance Engine 4 with V9.5 base (+811k over 528d, +953k in Spring 2028, t=+3.70).
-        rev_scaled = np.clip(REV_SCALE * rev_hat, -REV_OUT_CLIP, REV_OUT_CLIP)
-        pred_sp = pred_sp + np.where(has_rev, rev_scaled, 0.0)
+    # Engine 4: Coalesced seasonal pre-gate forecast revisions (skipped when REV_SCALE == 0.0).
+    if REV_SCALE > 0.0:
+        rev_df = attach_revisions(pd.DataFrame(index=full.index), revisions) if revisions is not None else attach_revisions(outlook, None)
+        rev_sub = rev_df.reindex(full.index)
+        x_rev, has_rev = _coalesce_rev_frame(rev_sub)
+        if has_rev.any():
+            rl, rw, rs, _, d9, d17 = (x_rev[:, i] for i in range(6))
+            rev_prior = np.clip(
+                REV_PRIOR_LOAD * rl + REV_PRIOR_WIND * rw + REV_PRIOR_SOLAR * rs
+                + REV_PRIOR_DAY17 * d17 + REV_PRIOR_DAY9 * d9,
+                -REV_PRED_CLIP, REV_PRED_CLIP,
+            )
+            if model.rev_model is not None:
+                rev_wf = np.clip(model.rev_model.predict(x_rev), -REV_PRED_CLIP, REV_PRED_CLIP)
+                rev_hat = REV_PRIOR_WEIGHT * rev_prior + (1.0 - REV_PRIOR_WEIGHT) * rev_wf
+            else:
+                rev_hat = rev_prior
+            rev_scaled = np.clip(REV_SCALE * rev_hat, -REV_OUT_CLIP, REV_OUT_CLIP)
+            pred_sp = pred_sp + np.where(has_rev, rev_scaled, 0.0)
 
     # Engine 5: Calibrated thermal outage extension overhang (strictly PIT <= gate_utc).
     if outage_notices:
