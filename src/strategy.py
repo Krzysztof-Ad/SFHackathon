@@ -1,22 +1,23 @@
-"""V7 Aggressive Recency-Physical + V3 Meta-Turbo Switcher strategy (branch 'tomek').
+"""V7 El Primo Mega Turbo Switcher — Phase 4 (04:00 CET, 180 MW + 3x rival crowding) strategy (branch 'tomek').
 
-Combines:
+Built specifically for the 04:00 CET Phase 4 cap tripling (60 MW -> 180 MW, 10 rows/side, 20s rounds)
+where both our own self-impact (~4.87 EUR/MWh at 180 MW) and collective rival crowding triple:
 1. Lean Ridge+HGB DA clearing model (immune to rival-drift overfitting).
-2. V7 Aggressive Spread Engine (120-day exponential recency weighting):
-   - Path A: Decomposed physical forecast-error sub-models (load_err, wind_err 80R/20H;
-     solar_err, th_gap 50R/50H with regularized HGB) mapped via the learned linear balancing law.
-   - Path B: Enhanced direct spread ensemble (40% Ridge + 30% Huber + 30% regularized HGB)
-     with zero-API daily context, curtailment/scarcity kinks, weather-scarcity interactions,
-     and thermal availability jumps.
-3. Selective No-Handbrake Execution (Phase-aware for 20 / 60 / 180 MW):
-   - Protective base ladder (back-loaded + 1.30x slope shading at 180 MW to control quadratic
-     self-impact on noisy hours).
-   - High-conviction (|S_hat| >= 14 EUR/MWh) and Same-Sign Pre-Gate Trend acceleration
-     (sign(pregate_sp24) == sign(S_hat) & |pregate_sp24| >= 8): cuts aligned margin to 1.4-1.8,
-     boosts beta (+0.06), widens opposite margin (7.5-8.5) and tapers opposite cap (0.70x).
-4. Strictly Out-of-Fold Regime-Switching Meta-Model (V3 Safe Anchor <-> V7 Aggressive):
-   - Regularized logistic classifier trained on internal time-ordered OOF daily counterfactuals,
-     producing continuous allocation w_agg in [0.50, 1.00] between Safe V3 and Aggressive V7.
+2. V7 Recency-Physical Spread Engine (120-day exponential half-life):
+   - 50% Decomposed physical forecast-error sub-models (load/wind 80R/20H, solar/th_gap 50/50
+     with regularized HGB) -> learned linear balancing law.
+   - 50% Enhanced direct ensemble (40% Ridge + 30% Huber + 30% regHGB) with zero-API daily
+     context, scarcity/curtailment kinks, weather-scarcity interactions, and thermal jumps.
+3. El Primo 180 MW Crowding-Aware Execution:
+   - Crowding shield on weak/flat hours (|S_hat| < 5) and V3/V7 disagreement hours at 180 MW:
+     wider margin (5.8-7.0), steeper curve-slope shading (1.65x), back-loaded weights [0.55..1.65],
+     and 65-70% cap trim to slash quadratic self-impact bleed.
+   - El Primo Mega Turbo on Same-Sign Trend, High Conviction (|S_hat| >= 13), and Triple Agreement
+     (V7 + V3 + pre-gate trend): full 180 MW aligned deployment, tight 1.35-2.0 margin, boosted beta
+     (0.58-0.61), ±65 EUR/MWh reach, and 50% cap / 9-10 EUR/MWh opposite-side pullback.
+4. Crowding-Stressed OOF Meta-Turbo Switcher (Safe V3 <-> V7 El Primo):
+   - Internal time-ordered OOF logistic meta-model trained at 180 MW under 1.5x crowding feedback
+     (0.02765 EUR/MWh/MW), blending El Primo and Safe V3 continuously with w_agg in [0.55, 1.00].
 """
 
 from __future__ import annotations
@@ -44,35 +45,45 @@ SETTLE = "realised_price_eur_mwh"
 CACHE = Path("/home/tpodl/hackathon/history")
 COMMODITIES = ("gas", "coal", "co2")
 
-# V7 Aggressive + Meta-Turbo execution parameters (walk-forward validated on 549d hist + 80d live 2025)
+# V7 El Primo Mega Turbo Switcher parameters (Phase 4 180 MW + 3x rival crowding calibrated)
 RECENCY_HALF_LIFE_DAYS = 120.0
-BETA_EFF = 0.52
-BETA_BOOST = 0.06
-MARGIN = 4.5
-REACH_CAP = 60.0
+BETA_EFF = 0.50
+BETA_BOOST = 0.08
+TRIPLE_AGREE_BETA_BOOST = 0.03
+MARGIN = 4.5  # Base margin for <= 60 MW phases
+MARGIN_180_CROWD = 5.8  # Crowding-shielded base margin at 180 MW
+FLAT_THRESH = 5.0
+FLAT_CAP_FRAC_180 = 0.70  # Trim flat-hour 180 MW cap to slash quadratic self-impact (-51% bleed)
+DISAGREE_V3_THRESH = 4.0
+DISAGREE_MARGIN = 7.0
+DISAGREE_CAP_FRAC_180 = 0.65
+K_SCALE_180 = 1.65  # Steeper curve-slope shading at 180 MW cliffs
+REACH_CAP = 65.0
 IMPACT_BETA = 0.50
+CROWDING_OOF_FB = 0.02765  # 1.5x virtual balancing feedback for 180 MW crowding-aware meta-switcher
 SPREAD_CLIP = 120.0
 MAX_LADDER_RUNGS = 10
 MIN_ORDER_MW = 0.001  # 1 kW API volume resolution.
 NATIVE_V3_OFFSETS = 4.5 + 30.5 * np.linspace(0.0, 1.0, MAX_LADDER_RUNGS) ** 1.35
 
-# Selective no-handbrake triggers
+# El Primo selective mega-turbo triggers
 TREND_THRESH = 8.0
 TREND_SP_MIN = 4.0
-TREND_MARGIN = 1.4
-TREND_OPP_MARGIN = 8.5
-TREND_K_SCALE = 0.60
+TREND_MARGIN = 1.6
+TRIPLE_TREND_MARGIN = 1.35
+TREND_OPP_MARGIN = 10.0
+TREND_K_SCALE = 0.70
 
-CONV_THRESH = 14.0
-CONV_MARGIN = 1.8
-CONV_OPP_MARGIN = 7.5
-CONV_K_SCALE = 0.70
-OPP_CAP_FRAC = 0.70
+CONV_THRESH = 13.0
+CONV_MARGIN = 2.0
+CONV_OPP_MARGIN = 9.0
+CONV_K_SCALE = 0.75
+OPP_CAP_FRAC = 0.50  # Cut counter-trend side to 50% MW during high-conviction / trend runs
 
-# Meta-switcher floor/ceiling (Meta_Turbo keeps [0.50..1.00] aggressive weight)
-META_MIN_WEIGHT = 0.50
+# Crowding-aware Meta-Turbo switcher floor/ceiling
+META_MIN_WEIGHT = 0.55
 META_MAX_WEIGHT = 1.00
-DEFAULT_MODE = "meta_turbo"  # "meta_turbo" | "aggressive" | "safe_v3"
+DEFAULT_MODE = "el_primo_mega_turbo"  # "el_primo_mega_turbo" ("meta_turbo") | "el_primo" ("aggressive") | "safe_v3"
 
 # Empirically identified exact day-ahead auction forecaster weights (R^2 = 0.99999 across 2023-2024).
 DA_WEIGHTS: dict[str, dict[str, float]] = {
@@ -693,11 +704,12 @@ def _fit_oof_meta_switcher(
     v3_h.fit(xs_tr[v3_cols], np.clip(y_sp_tr, -SPREAD_CLIP, SPREAD_CLIP))
     sp_v3_val = 0.50 * v3_r.predict(xs_val[v3_cols]) + 0.50 * v3_h.predict(xs_val[v3_cols])
 
-    # Proxy OOF hourly P&L comparison at 180 MW with quadratic feedback (0.01843 EUR/MWh/MW)
+    # Proxy OOF hourly P&L comparison at 180 MW under 1.5x crowding feedback (0.02765 EUR/MWh/MW)
     pre_val = compute_pit_pregate_signals(clean_val.index, clean)
     util_val = xs_val["util"].to_numpy(dtype=float)
     bid_v7, buy_v7, ask_v7, sell_v7 = _build_v7_arrays(
-        da_val_hat, sp_v7_val, util_val, pre_val["pregate_sp24"].to_numpy(dtype=float), cap_mw=180.0
+        da_val_hat, sp_v7_val, util_val, pre_val["pregate_sp24"].to_numpy(dtype=float),
+        cap_mw=180.0, pred_sp_v3=sp_v3_val,
     )
     bid_v3, buy_v3, ask_v3, sell_v3 = _build_v3_arrays(da_val_hat, sp_v3_val, cap_mw=180.0)
 
@@ -705,8 +717,8 @@ def _fit_oof_meta_switcher(
     sp_obs = (clean_val[SETTLE].to_numpy(dtype=float) - clean_val[CLEAR].to_numpy(dtype=float))
     net_v7 = (buy_v7 * (bid_v7 > da_obs)).sum(axis=1) - (sell_v7 * (ask_v7 < da_obs)).sum(axis=1)
     net_v3 = (buy_v3 * (bid_v3 > da_obs)).sum(axis=1) - (sell_v3 * (ask_v3 < da_obs)).sum(axis=1)
-    pnl_v7 = net_v7 * (sp_obs - 0.01843 * net_v7)
-    pnl_v3 = net_v3 * (sp_obs - 0.01843 * net_v3)
+    pnl_v7 = net_v7 * (sp_obs - CROWDING_OOF_FB * net_v7)
+    pnl_v3 = net_v3 * (sp_obs - CROWDING_OOF_FB * net_v3)
 
     d_key = clean_val.index.normalize()
     d_diff = pd.Series(pnl_v7 - pnl_v3, index=clean_val.index).groupby(d_key).sum()
@@ -831,9 +843,9 @@ def _rung_weights(profile: str, n: int) -> np.ndarray:
     if profile == "equal":
         w = np.ones(n, dtype=float)
     elif profile == "front":
-        w = np.linspace(1.6, 0.4, n, dtype=float)
+        w = np.linspace(1.5, 0.5, n, dtype=float)
     elif profile == "back":
-        w = np.linspace(0.6, 1.5, n, dtype=float)
+        w = np.linspace(0.55, 1.65, n, dtype=float)
     else:
         raise ValueError(f"Unknown weight profile: {profile}")
     return w / w.sum()
@@ -862,13 +874,16 @@ def _build_v7_arrays(
     pregate_sp24: np.ndarray,
     cap_mw: float,
     n_rungs: int = MAX_LADDER_RUNGS,
+    pred_sp_v3: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Build V7 Aggressive selective no-handbrake limit and volume arrays of shape (H, n_rungs)."""
+    """Build V7 El Primo 180 MW crowding-aware limit and volume arrays of shape (H, n_rungs)."""
     n = len(pred_da)
-    high_cap = cap_mw > 90.0  # Phase 4 (180 MW): protect against quadratic self-impact on flat hours
-    k_base_scale = 1.30 if high_cap else 1.00
+    high_cap = cap_mw > 90.0  # Phase 4 (180 MW): 3x self-impact + 3x rival crowding shield
+    k_base_scale = K_SCALE_180 if high_cap else 1.05
+    base_margin = MARGIN_180_CROWD if high_cap else MARGIN
     w_base = _rung_weights("back" if high_cap else "equal", n_rungs)
-    w_trend = _rung_weights("equal" if high_cap else "front", n_rungs)
+    w_turbo = _rung_weights("equal" if high_cap else "front", n_rungs)
+    sp_v3_arr = pred_sp if pred_sp_v3 is None else np.asarray(pred_sp_v3, dtype=float)
 
     bid = np.empty((n, n_rungs), dtype=float)
     ask = np.empty((n, n_rungs), dtype=float)
@@ -878,6 +893,7 @@ def _build_v7_arrays(
     for i in range(n):
         c_da = float(pred_da[i])
         s_i = float(pred_sp[i])
+        s3_i = float(sp_v3_arr[i])
         u_i = float(util[i]) if np.isfinite(util[i]) else np.nan
         p_i = float(pregate_sp24[i]) if np.isfinite(pregate_sp24[i]) else np.nan
 
@@ -887,38 +903,56 @@ def _build_v7_arrays(
             and np.sign(p_i) == np.sign(s_i)
         )
         trig_conv = np.isfinite(s_i) and abs(s_i) >= CONV_THRESH
+        trig_triple = trig_trend and np.isfinite(s3_i) and (np.sign(s3_i) == np.sign(s_i))
+        disagree = (
+            np.isfinite(s_i) and np.isfinite(s3_i)
+            and (np.sign(s_i) != np.sign(s3_i)) and (abs(s3_i) > DISAGREE_V3_THRESH)
+        )
+        is_flat = np.isfinite(s_i) and (abs(s_i) < FLAT_THRESH)
 
-        beta_i = BETA_EFF + (BETA_BOOST if (trig_trend or trig_conv) else 0.0)
+        beta_i = (
+            BETA_EFF
+            + (BETA_BOOST if (trig_trend or trig_conv) else 0.0)
+            + (TRIPLE_AGREE_BETA_BOOST if trig_triple else 0.0)
+        )
         denom = max(0.15, 1.0 - beta_i)
         p_be = c_da + float(np.clip(s_i / denom, -REACH_CAP, REACH_CAP))
         lam = _regime_lambda(u_i)
         k_base = lam * (2.0 * (1.0 + IMPACT_BETA) / denom - 1.0) * k_base_scale
 
-        mb = MARGIN / denom
-        ms = MARGIN / denom
+        mb = base_margin / denom
+        ms = base_margin / denom
         kb = k_base
         ks = k_base
-        wb = w_base * cap_mw
-        ws = w_base * cap_mw
+        base_frac = FLAT_CAP_FRAC_180 if (is_flat and high_cap) else 1.0
+        wb = w_base * (cap_mw * base_frac)
+        ws = w_base * (cap_mw * base_frac)
 
-        if trig_trend:
+        if disagree and not trig_trend:
+            mb = DISAGREE_MARGIN / denom
+            ms = DISAGREE_MARGIN / denom
+            d_frac = DISAGREE_CAP_FRAC_180 if high_cap else 0.85
+            wb = w_base * (cap_mw * d_frac)
+            ws = w_base * (cap_mw * d_frac)
+        elif trig_trend:
+            m_use = TRIPLE_TREND_MARGIN if trig_triple else TREND_MARGIN
             if s_i > 0:
-                mb, ms = TREND_MARGIN / denom, TREND_OPP_MARGIN / denom
+                mb, ms = m_use / denom, TREND_OPP_MARGIN / denom
                 kb = k_base * TREND_K_SCALE
-                wb, ws = w_trend * cap_mw, w_base * (cap_mw * OPP_CAP_FRAC)
+                wb, ws = w_turbo * cap_mw, w_base * (cap_mw * OPP_CAP_FRAC)
             else:
-                ms, mb = TREND_MARGIN / denom, TREND_OPP_MARGIN / denom
+                ms, mb = m_use / denom, TREND_OPP_MARGIN / denom
                 ks = k_base * TREND_K_SCALE
-                ws, wb = w_trend * cap_mw, w_base * (cap_mw * OPP_CAP_FRAC)
+                ws, wb = w_turbo * cap_mw, w_base * (cap_mw * OPP_CAP_FRAC)
         elif trig_conv:
             if s_i > 0:
                 mb, ms = CONV_MARGIN / denom, CONV_OPP_MARGIN / denom
                 kb = k_base * CONV_K_SCALE
-                ws = w_base * (cap_mw * OPP_CAP_FRAC)
+                wb, ws = w_turbo * cap_mw, w_base * (cap_mw * OPP_CAP_FRAC)
             else:
                 ms, mb = CONV_MARGIN / denom, CONV_OPP_MARGIN / denom
                 ks = k_base * CONV_K_SCALE
-                wb = w_base * (cap_mw * OPP_CAP_FRAC)
+                ws, wb = w_turbo * cap_mw, w_base * (cap_mw * OPP_CAP_FRAC)
 
         if n_rungs == 1:
             b_i = np.array([p_be - mb], dtype=float)
@@ -1017,15 +1051,17 @@ def build_v7_orders(
     pre_arr = np.full(n, np.nan) if pregate_sp24 is None else np.asarray(pregate_sp24, dtype=float)
     sp_v3_arr = pred_sp_v7 if pred_sp_v3 is None else np.asarray(pred_sp_v3, dtype=float)
 
-    bid_v7, buy_v7, ask_v7, sell_v7 = _build_v7_arrays(pred_da, pred_sp_v7, util_arr, pre_arr, cap_ref, max_rows)
+    bid_v7, buy_v7, ask_v7, sell_v7 = _build_v7_arrays(
+        pred_da, pred_sp_v7, util_arr, pre_arr, cap_ref, max_rows, pred_sp_v3=sp_v3_arr
+    )
     bid_v3, buy_v3, ask_v3, sell_v3 = _build_v3_arrays(pred_da, sp_v3_arr, cap_ref, max_rows)
 
-    if mode == "aggressive":
+    if mode in ("aggressive", "el_primo"):
         w_agg = np.ones(n, dtype=float)
     elif mode == "safe_v3":
         w_agg = np.zeros(n, dtype=float)
     else:
-        w_agg = np.full(n, 0.75, dtype=float) if meta_weight_per_hour is None else np.asarray(meta_weight_per_hour, dtype=float)
+        w_agg = np.full(n, 0.78, dtype=float) if meta_weight_per_hour is None else np.asarray(meta_weight_per_hour, dtype=float)
 
     wa = w_agg[:, None]
     wb = 1.0 - wa
@@ -1083,7 +1119,7 @@ def plan_orders(
     )
 
     meta_w = None
-    if mode == "meta_turbo" and model.meta_switcher is not None:
+    if mode in ("meta_turbo", "el_primo_mega_turbo") and model.meta_switcher is not None:
         daily_feat = _daily_meta_features(outlook.index, pred_sp_v7, pred_sp_v3, util, pre)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
