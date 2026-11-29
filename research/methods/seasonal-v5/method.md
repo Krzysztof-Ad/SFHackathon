@@ -1,0 +1,5 @@
+# Calendar evidence for the original untrailed V5 book
+
+The primary rule uses the 2024 zero-team mean spread for each calendar month and UTC hour. Starting October 1, 2025, estimate each parent's typical position by clock hour from every complete phase-three comparison through D−2. For each candidate delivery day, multiply the parents' past difference in signed positions by the 24 archived hourly spreads and add their historical average execution and signed-feedback cash difference. Choose the complete V5 book if the sum is positive, otherwise native V3. Repeat with 2024 calendar quarters as a fixed sensitivity. The two fixed parents serve as baselines. This transport assumption can fail when price surprises change which team orders fill.
+
+Apply feedback as −0.0187 × candidate net MW × (candidate net MW − actual net MW) to each parent's hourly P&L. Double only that coefficient for the 2× sensitivity. Charge €5 per MWh of absolute hourly exposure change against the comparator separately. Use released final curves only in scoring. Peer comparisons replace our actual noon-to-noon cash on matched full intervals while holding opponents’ scores fixed.
