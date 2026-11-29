@@ -1,0 +1,15 @@
+{
+  "day": "2025-12-20",
+  "round_id": "87dada27-f321-49ed-bc7b-2cbd42c4608c",
+  "design_sha256": "32c75295780e74ff2f4e0f161bf9af2b4933aa7f77155cff1ac9e613d4b19385",
+  "fit_sha256": "3da674a29539a4b8099156f31515c75a408fcf4ed01e7647a2f61915340538f0",
+  "source_sha256": "e5b92e847901bcf281ca193a3ced42b08539f7b99b81d8cec175437c2ba34fae",
+  "native_sha256": "4783336a49aeb10790e76ae70be50b260db370e832c4493d4b6a68004a7e90ae",
+  "orders_sha256": "d7f2994234d95b73554f872e1d8afc5e2fc9ec219ed85089c0dd4827d5595379",
+  "probabilities_sha256": "80faa3c9f2ee9d5754a54ef7eb1a179b830ff2633c3df5391b6b5c3ecc56c0cc",
+  "earlier_outcomes_sha256": "d26bc74df2a29c5fa49cedda645936b173ac05d2dd300c85ee857faaa5a1256d",
+  "before": "2026-11-29 00:11:14.277088+00:00",
+  "after": "2026-11-29 00:11:14.351453+00:00",
+  "deadline": "2026-11-29 00:11:30+00:00",
+  "selected": 3
+}

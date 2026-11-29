@@ -17,4 +17,4 @@ Across the 74 selected hours the realised mean residual was −€13.81/MWh. Con
 
 Fifty public noon-to-noon intervals can be formed from those 51 complete days. Tail earned €46,614, fixed nearest morning €48,267, native V3 €46,113, and our actual team €49,593. The published teams earned €61,588 for aLLMighty aLLMonds, €234,215 for gex and €71,743 for Els Quantre Fantàstics. The portfolio missed third place by €25,129. [Complete paired public windows](holdout/peer-cash.csv)
 
-The fresh cohort comprises December 10–21, with all four books, probabilities and the available earlier labels saved while the server round is open. [Preregistration](registration.json)
+The observer sealed the four portfolios, model probabilities and available earlier labels during each open round from December 10 through 21. [Preregistration](registration.json) · [Prospective calibration, cash and named peers](forward/README.md)
