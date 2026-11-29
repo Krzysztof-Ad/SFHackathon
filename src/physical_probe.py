@@ -1,4 +1,4 @@
-"""Verify the round's V5 forecast and reprice one eligible morning V3 bid without crossing its native hedge."""
+"""Verify a gate-sealed original V5 book and mix two prices per side into native V3."""
 
 from collections import defaultdict
 from dataclasses import replace
@@ -8,24 +8,16 @@ import json
 import numpy as np
 import pandas as pd
 
-POLICY = "60mw_v5_morning_limited_outer_buy"
+POLICY = "60mw_v5_mixed_two_native"
 PRICING_SHA = "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de"
 FITS = {
-    "2025-12-03": "3b682e6eb08e388121182b02c35926a04d188cbc7e1df92b9c556d1c42019fe8",
-    "2025-11-19": "0854ec0009c4d9f9f61be10845a7ab92b72b3edac4055d80e7a881acc9bdd95b",
-    "2025-10-08": "83769f5a44953c150e30e74a8640277f640517a0755c1aeb1f90c882f1159d20",
-    "2025-10-22": "c192a26a7ccade1c51c0e4ab1bac6045a64d144eb845147a5248bbabfff36ed7",
-    "2025-11-05": "08ea4bfb09fc6d9ee4bc80bcd97b16f0a16b584a24e8114fa76519736b1807fd",
-    "2025-09-24": "f45dc95ae601dfb1a51fd98ee8063115794111f410bd34161da485e7908b80d2",
-    "2025-09-10": "b662b2e9f2e5791de00275b10975aecc6d4446855b3f30db5c517e25957d4b90",
-    "2025-07-30": "a56b713e42676c3e5cfd5a47a07f97d70c741ac4add56a4b58b46bc71b5ca3c8",
-    "2025-08-13": "8650636fca48fee917c436d168737d8a6cb6320a88a14eb39010b228a2a747ab",
-    "2025-08-27": "faf0607e9bf44f50441db0d21a33d54bb6e3fe4afffa224078da862e8093b608",
+    "2025-12-31": "dcefc2699735c76bf60cdc37cc3f72e1ee4548e37a8cc2e5ddb5fe25b792fd98",
+    "2026-01-14": "d7fc88ae3aadb0fcdfeb0b822f7c1fa2ef66823e0ee308f5973570d53b7d150e",
 }
 
 
-def v5_forecast(status, brief, directory):
-    """Return the signed original DA and pure physical spread for the current open 60 MW round, with audit evidence."""
+def v5_levels(status, brief, directory):
+    """Return the signed untrailed V5 levels for the open 60 MW round and the verified source digests."""
     r = status["current_round"]
     now, deadline = pd.Timestamp(status["server_time"]), pd.Timestamp(
         r["submission_deadline"]
@@ -93,19 +85,44 @@ def v5_forecast(status, brief, directory):
         or not np.isfinite(f.to_numpy()).all()
     ):
         raise ValueError("V5 forecast requires the complete finite hourly grid")
+    limits = path.with_name(f"orders-no-trail-{day}.parquet").read_bytes()
+    if hashlib.sha256(limits).hexdigest() != receipt["no_trail_sha256"]:
+        raise ValueError("V5 untrailed order digest mismatch")
+    q = pd.read_parquet(BytesIO(limits), columns=["buy", "sell", "mw"])
+    expected = pd.MultiIndex.from_product([grid, range(10)])
+    if not q.index.equals(expected) or not np.isfinite(q.to_numpy()).all():
+        raise ValueError("Invalid V5 untrailed grid")
+    sides = q[["buy", "sell"]].to_numpy()
+    if (
+        (sides < caps["price_floor_eur_mwh"]).any()
+        or (sides > caps["price_cap_eur_mwh"]).any()
+        or not np.array_equal(sides, sides.round(4))
+    ):
+        raise ValueError("V5 limits violate the brief or tick size")
+    buy, sell = q.buy.to_numpy().reshape(24, 10), q.sell.to_numpy().reshape(24, 10)
+    mw = q.mw.to_numpy().reshape(24, 10)
+    if (
+        (np.diff(buy, axis=1) > 0).any()
+        or (np.diff(sell, axis=1) < 0).any()
+        or (buy[:, 0] >= sell[:, 0]).any()
+        or (mw <= 0).any()
+        or not np.allclose(mw.sum(axis=1), 60, atol=0.00001, rtol=0)
+    ):
+        raise ValueError("Invalid original V5 rung order or quantities")
     evidence = dict(
         fit=fit["block"],
         model_sha256=fit["model_sha256"],
         pricing_sha256=PRICING_SHA,
+        untrailed_orders_sha256=receipt["no_trail_sha256"],
         forecast_sha256=receipt["forecast_sha256"],
         forecast_receipt_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
         forecast_server_after_book=receipt["server_after_book"],
     )
-    return f, evidence
+    return q, evidence
 
 
-def morning_book(brief, original, forecast):
-    """Price only the least competitive 6 MW buy at 06–11 UTC if the pure V5 spread exceeds €5/MWh."""
+def mixed_book(brief, original, levels):
+    """Replace ranks 2 and 7 on both sides at their native 6 MW size, restoring the entire hour on a touch or cross."""
     groups = defaultdict(list)
     for index, order in enumerate(original):
         groups[order.delivery_utc, order.side].append(index)
@@ -113,38 +130,40 @@ def morning_book(brief, original, forecast):
         raise ValueError("Incomplete native V3 book")
     orders = list(original)
     changes = []
-    ceiling = int(round(brief["order_constraints"]["price_cap_eur_mwh"] * 10000))
+    fallback_hours = []
     for t in brief["products"]:
-        buys, sells = groups[t, "buy"], groups[t, "sell"]
+        buys = sorted(groups[t, "buy"], key=lambda i: -original[i].price_eur_mwh)
+        sells = sorted(groups[t, "sell"], key=lambda i: original[i].price_eur_mwh)
         if (
             len(buys) != 10
             or len(sells) != 10
             or any(original[i].volume_mw != 6 for i in buys + sells)
         ):
             raise ValueError("Expected ten native 6 MW rungs on both sides")
-        row = forecast.loc[t]
-        if not 6 <= t.hour <= 11 or row.physical_spread <= 5:
+        if original[buys[0]].price_eur_mwh >= original[sells[0]].price_eur_mwh:
+            raise ValueError("Native book already crosses")
+        g = levels.loc[t]
+        # Both inputs are ordered near-to-far. Rank two is the more competitive of the two replacements.
+        if max(original[buys[0]].price_eur_mwh, g.buy.iloc[2]) >= min(
+            original[sells[0]].price_eur_mwh, g.sell.iloc[2]
+        ):
+            fallback_hours.append(t.hour)
             continue
-        # Use the last original row if bound-clipped native prices tie on the outer rung.
-        i = min(buys, key=lambda j: (original[j].price_eur_mwh, -j))
-        old = int(np.rint(original[i].price_eur_mwh * 10000))
-        ask = int(np.rint(min(original[j].price_eur_mwh for j in sells) * 10000))
-        best_bid = int(np.rint(max(original[j].price_eur_mwh for j in buys) * 10000))
-        if best_bid >= ask:
-            raise ValueError("Native V3 sides already cross")
-        target = int(np.rint((row.da + row.physical_spread - 5) * 10000))
-        new = max(old, min(target, ask - 1, ceiling))
-        if new > old:
-            orders[i] = replace(original[i], price_eur_mwh=new / 10000)
-            changes.append(
-                dict(
-                    hour_utc=t.hour,
-                    original_index=i,
-                    da=float(row.da),
-                    physical_spread=float(row.physical_spread),
-                    old_bid=old / 10000,
-                    new_bid=new / 10000,
-                    native_best_ask=ask / 10000,
-                )
-            )
-    return orders, changes
+        for side, indices in [("buy", buys), ("sell", sells)]:
+            for rank in (2, 7):
+                i = indices[rank]
+                new = float(g[side].iloc[rank])
+                before = original[i]
+                if before.price_eur_mwh != new:
+                    orders[i] = replace(before, price_eur_mwh=new)
+                    changes.append(
+                        dict(
+                            hour_utc=t.hour,
+                            side=side,
+                            rank=rank,
+                            original_index=i,
+                            old_price=before.price_eur_mwh,
+                            new_price=new,
+                        )
+                    )
+    return orders, changes, fallback_hours

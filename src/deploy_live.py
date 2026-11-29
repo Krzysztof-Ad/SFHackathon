@@ -90,7 +90,7 @@ def prepare_release(release):
                 cwd=release, capture_output=True).stdout
     if head != sha or dirty:
         raise RuntimeError(f"Release checkout differs from {sha}: {release}")
-    env = dict(os.environ, UV_PROJECT_ENVIRONMENT=str(release / ".venv"), UV_LINK_MODE="copy")
+    env = dict(os.environ, UV_PROJECT_ENVIRONMENT=str(release / ".venv"), UV_LINK_MODE="clone")
     run("uv", "sync", "--locked", "--no-editable", cwd=release, env=env)
     run(str(python), "-I", "-c", "import sfhackathon.live, sf_hackathon_client", cwd=release)
 

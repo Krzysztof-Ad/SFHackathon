@@ -63,18 +63,29 @@ def corrected_orders(db, folder, brief, original, recent, game_id, round_id):
 
 
 def paired_edge(result, shadow):
-    """Return released candidate EUR minus same-size V3 marked at strict price improvement."""
-    limits = {(datetime.fromisoformat(o["delivery_utc"]), o["side"]): o for o in shadow["orders"]}
+    """Mark changed products against their full native ladder, allowing the most profitable native tie fill."""
+    changed = {row["hour_utc"] for row in shadow["changes"]}
+    observed = {}
     advantage = 0.
-    for o in result["orders"]:
-        if not o["pnl_available"]:
-            continue
-        stamp = o["delivery_utc"]
+    for row in result["orders"]:
+        stamp = row["delivery_utc"]
         if isinstance(stamp, str):
             stamp = datetime.fromisoformat(stamp)
-        base = limits[(stamp, o["side"])]
-        price, signed = o["day_ahead_price_eur_mwh"], 1 if o["side"] == "buy" else -1
-        advantage += o["pnl_eur"] or 0.
-        if price is not None and o["realised_price_eur_mwh"] is not None and signed*(base["price_eur_mwh"] - price) > 0:
-            advantage -= signed*base["volume_mw"]*(o["realised_price_eur_mwh"] - price)
+        if not row["pnl_available"] or stamp.hour not in changed:
+            continue
+        price, settlement = row["day_ahead_price_eur_mwh"], row["realised_price_eur_mwh"]
+        if price is None or settlement is None:
+            continue
+        observed[stamp] = price, settlement
+        advantage += row["pnl_eur"] or 0.
+    for row in shadow["full_v3"]:
+        stamp = datetime.fromisoformat(row["delivery_utc"])
+        if stamp not in observed:
+            continue
+        price, settlement = observed[stamp]
+        sign = 1 if row["side"] == "buy" else -1
+        distance = sign * (row["price_eur_mwh"] - price)
+        value = sign * row["volume_mw"] * (settlement - price)
+        if distance > 0 or (distance == 0 and value > 0):
+            advantage -= value
     return advantage
