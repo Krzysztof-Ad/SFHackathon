@@ -1,9 +1,9 @@
 """Build a bounded 6 MW one-sided physical correction and its prespecified controls from original source books."""
 from pathlib import Path
-import hashlib,json,sqlite3,time
+import hashlib,json,os,sqlite3,time
 import numpy as np,pandas as pd
 from sfhackathon import connect
-HERE=Path(__file__).resolve().parent;DATA=Path('/private/tmp/sfh-thermal-gate');SRC=DATA/'v5/forward';OUT=DATA/'selective-short6';OUT.mkdir(exist_ok=True)
+HERE=Path(__file__).resolve().parent;DATA=Path(os.environ.get('SFH_THERMAL_DATA','/private/tmp/sfh-thermal-gate'));SRC=DATA/'v5/forward';OUT=DATA/'selective-short6';OUT.mkdir(exist_ok=True)
 NATIVE=Path.home()/'.local/state/sfhackathon/research/auction-allocation-20261128/phase3-paper'
 STATE=Path.home()/'.local/state/sfhackathon/live';DB=STATE/'ledger.sqlite3'
 FIRST='2026-03-19';LAST='2026-03-30';REG=HERE/'registration.json'

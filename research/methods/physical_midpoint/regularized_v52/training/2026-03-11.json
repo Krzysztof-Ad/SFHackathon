@@ -1,0 +1,46 @@
+{
+  "block": "2026-03-11",
+  "cutoff": "2026-03-09 12:00:00+00:00",
+  "target_rows_last": {
+    "wind": [
+      27924,
+      "2026-03-09 11:00:00+00:00"
+    ],
+    "load": [
+      27924,
+      "2026-03-09 11:00:00+00:00"
+    ],
+    "solar": [
+      27924,
+      "2026-03-09 11:00:00+00:00"
+    ],
+    "th": [
+      27924,
+      "2026-03-09 11:00:00+00:00"
+    ]
+  },
+  "source_v5": {
+    "block": "2026-03-11",
+    "end_exclusive": "2026-03-09 12:00:00+00:00",
+    "training_rows": 27924,
+    "published": "2026-11-29 00:51:32.489112+00:00",
+    "training_sha256": "b4fcd98367e469043c9164e3ed756383ac0927aff1335d9dad703526851981f0",
+    "prompt_sha256": "c51f98cbe0fec8374da747ecfbca3a0fadfa0b879f7d2b00d5665f36ac64aecc",
+    "model_sha256": "84afcf99f7f3b9249e3d5b0acf949ef6c2663e18b6d9e7d398364605566e6883"
+  },
+  "original_v52_heads": "reconstructed from original training",
+  "regularized_sha": "11ce5acc4327f278534f6f6a5288c4eeccdd02139004de1fec714c8827342a04",
+  "source_code": "4390f8110a7b3e62d3b8407314ff6addbac955bf00acfe689f65b3a703688646",
+  "params": {
+    "learning_rate": 0.03,
+    "max_leaf_nodes": 12,
+    "min_samples_leaf": 100,
+    "l2_regularization": 30
+  },
+  "weights": {
+    "wind": 0.8,
+    "load": 0.8,
+    "solar": 0.5,
+    "th": 0.5
+  }
+}
