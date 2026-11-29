@@ -64,10 +64,18 @@ def signal(day, receipt, boards):
 
 def history(gates, boards, outcomes, start, end, live_receipts=None):
     """Compare paired complete 24-hour books, checking saved decisions for forward dates."""
-    raw = pd.read_parquet(outcomes)
-    raw = raw[raw.cap.eq(60) & raw.model.isin(["v3_native", "v5_no_trail"])]
-    cash = raw.pivot(index="time", columns="model", values="pnl")
-    pos = raw.pivot(index="time", columns="model", values="position")
+    if outcomes.suffix == ".csv":
+        paired = pd.read_csv(outcomes, parse_dates=["hour"]).set_index("hour")
+        cash = paired.rename(columns={"v3": "v3_native", "v5": "v5_no_trail"})[
+            ["v3_native", "v5_no_trail"]
+        ]
+        movement = paired.changed
+    else:
+        raw = pd.read_parquet(outcomes)
+        raw = raw[raw.cap.eq(60) & raw.model.isin(["v3_native", "v5_no_trail"])]
+        cash = raw.pivot(index="time", columns="model", values="pnl")
+        pos = raw.pivot(index="time", columns="model", values="position")
+        movement = (pos.v5_no_trail - pos.v3_native).abs()
     records = []
     for day in pd.date_range(start, end).date:
         r = gates / f"{day}.json"
@@ -78,8 +86,8 @@ def history(gates, boards, outcomes, start, end, live_receipts=None):
             continue
         times = pd.date_range(str(day), freq="h", periods=24, tz="UTC")
         paired = cash.reindex(times)
-        positions = pos.reindex(times)
-        if paired.isna().any().any() or positions.isna().any().any():
+        changes = movement.reindex(times)
+        if paired.isna().any().any() or changes.isna().any():
             continue
         decision = signal(day, src, boards)
         if live_receipts is not None:
@@ -92,7 +100,7 @@ def history(gates, boards, outcomes, start, end, live_receipts=None):
             ) >= pd.Timestamp(src["deadline"]):
                 raise ValueError("Invalid gate receipt")
             decision = proof
-        changed = (positions.v5_no_trail - positions.v3_native).abs().sum()
+        changed = changes.sum()
         totals = paired.sum()
         choose = decision["book"] == "v5_no_trail"
         records.append(
