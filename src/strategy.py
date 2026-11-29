@@ -130,10 +130,12 @@ REV_PRIOR_SOLAR = -0.009
 REV_PRIOR_DAY17 = 0.003
 REV_PRIOR_DAY9 = 0.003
 
-# Calibrated PIT thermal outage extension overhang (all outages scheduled to end in (ts-24h, ts]).
-OUTAGE_OVERHANG_H = 24.0
-OUTAGE_SLOPE_EUR_PER_MW = 0.006
-OUTAGE_CLIP_EUR = 14.0
+# Calibrated PIT thermal outage extension overhang (exponential decay tau=24h over (0, 36h], 1.25x for NUC).
+OUTAGE_OVERHANG_H = 36.0
+OUTAGE_DECAY_TAU_H = 24.0
+OUTAGE_SLOPE_EUR_PER_MW = 0.010
+OUTAGE_NUC_MULT = 1.25
+OUTAGE_CLIP_EUR = 16.0
 
 # Strictly PIT self-calibrating crowd-health dampener (higher 0.50 floor for blind-leaderboard persistence).
 HEALTH_HALFLIFE_DAYS = 10.0
@@ -150,10 +152,12 @@ DA_COLS: tuple[str, ...] = DA_BASE_COLS + tuple(f"h{h}" for h in range(24))
 DA_HALFLIFE_DAYS = 90.0
 DA_ALPHA = 30.0
 
-# Exact-impact linear Kelly sizing (0.75x Kelly at lambda_tot=0.02513) and limit-guard execution.
-SIZE_C_AT_180 = 15.0
+# Exact-impact smooth linear Kelly sizing + 1.2x solar-floor liquidity boost (util < 0.25) and limit guard.
+SIZE_C_AT_180 = 16.0
+SIZE_SOLAR_FLOOR_MULT = 1.20
+SIZE_SOLAR_FLOOR_UTIL = 0.25
 SIZE_POWER = 1.0
-DEADZONE_EUR = 1.5
+DEADZONE_EUR = 1.0
 LIMIT_GUARD_EUR = 45.0
 MIN_TRADE_MW_LARGE_CAP = 1.0
 
@@ -675,15 +679,18 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
         warm_cut = START_180_UTC + pd.Timedelta(days=7)
         if tr.loc[tr.index >= warm_cut, "day"].nunique() >= 10:
             tr = tr.loc[tr.index >= warm_cut]
-        y_orth = (realised.loc[tr.index, "spread"] - tr["crowd_base"]).clip(-ORTH_TARGET_CLIP, ORTH_TARGET_CLIP).to_numpy(dtype=float)
+        # Train all 3 residual Ridges on self-debiased spread_pure so own 150-180 MW impact never erodes betas.
+        sp_pure_tr = realised.loc[tr.index, "spread_pure"]
+        crowd_eff_tr = tr["crowd_base"] * tr["crowd_health"]
+        y_orth = (sp_pure_tr - crowd_eff_tr).clip(-ORTH_TARGET_CLIP, ORTH_TARGET_CLIP).to_numpy(dtype=float)
         x_orth = tr[list(ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
         w_o = _seasonal_recency_weights(tr.index, ref_ts, ORTH_HALFLIFE_DAYS)
         orth_model = _weighted_ridge(x_orth, y_orth, w_o, alpha=ORTH_ALPHA, fit_intercept=False)
 
         # Fit DAY4 on daily averages (1 row per day -> proper effective sample size).
-        tr_with_sp = tr.assign(_sp=realised.loc[tr.index, "spread"])
+        tr_with_sp = tr.assign(_sp=sp_pure_tr, _cb=crowd_eff_tr)
         g_day = tr_with_sp.groupby("day")
-        y_day = (g_day["_sp"].mean() - g_day["crowd_base"].mean()).clip(-DAY_ORTH_TARGET_CLIP, DAY_ORTH_TARGET_CLIP)
+        y_day = (g_day["_sp"].mean() - g_day["_cb"].mean()).clip(-DAY_ORTH_TARGET_CLIP, DAY_ORTH_TARGET_CLIP)
         if len(y_day) >= 14:
             x_day = g_day[list(DAY_ORTH_COLS)].mean().replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
             w_d = _seasonal_recency_weights(pd.DatetimeIndex(y_day.index), ref_ts, DAY_ORTH_HALFLIFE_DAYS)
@@ -706,7 +713,7 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
             dh = np.clip(day_orth_model.predict(tr_r[list(DAY_ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)),
                          -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
             base_r = base_r + DAY_ORTH_SCALE * dh
-        y_rev = (realised.loc[tr_r.index, "spread"].to_numpy(dtype=float) - base_r).clip(-ORTH_TARGET_CLIP, ORTH_TARGET_CLIP)
+        y_rev = (realised.loc[tr_r.index, "spread_pure"].to_numpy(dtype=float) - base_r).clip(-ORTH_TARGET_CLIP, ORTH_TARGET_CLIP)
         x_rev = x_rev_all[elig_rev.to_numpy()]
         w_r = _seasonal_recency_weights(tr_r.index, ref_ts, REV_ORTH_HALFLIFE_DAYS)
         rev_model = _weighted_ridge(x_rev, y_rev, w_r, alpha=REV_ORTH_ALPHA, fit_intercept=False)
@@ -728,20 +735,20 @@ def compute_outage_overhang(
     products: pd.DatetimeIndex,
     gate_utc: pd.Timestamp | None = None,
 ) -> np.ndarray:
-    """Compute strictly PIT bullish overhang (EUR/MWh) from thermal outages scheduled to end within 24h.
+    """Compute strictly PIT bullish overhang (EUR/MWh) using exp(-dt_h / 24h) decay over (0, 36h] after end_utc.
 
-    Filters published_utc <= gate_utc, selects highest version per event_id, and sums unavailable_mw
-    for all thermal outages ending in (ts - 24h, ts] (26/39 distinct winter 180 MW events positive).
+    Filters published_utc <= gate_utc, selects highest version per event_id, and applies 1.25x weight on NUC units.
     """
     out = np.zeros(len(products), dtype=float)
     if not notices or len(products) == 0:
         return out
     cutoff = pd.Timestamp(gate_utc) if gate_utc is not None else (products.min().normalize() - pd.Timedelta(hours=12))
     cutoff = cutoff.tz_localize("UTC") if cutoff.tzinfo is None else cutoff.tz_convert("UTC")
-    latest: dict[str, tuple[int, pd.Timestamp, float]] = {}
+    latest: dict[str, tuple[int, str, pd.Timestamp, float]] = {}
     for row in notices:
         try:
             eid = str(row["event_id"])
+            uid = str(row.get("unit_id", ""))
             pub = pd.Timestamp(row["published_utc"])
             pub = pub.tz_localize("UTC") if pub.tzinfo is None else pub.tz_convert("UTC")
             if pub > cutoff:
@@ -753,18 +760,20 @@ def compute_outage_overhang(
         except (KeyError, TypeError, ValueError):
             continue
         if eid not in latest or ver > latest[eid][0]:
-            latest[eid] = (ver, end, mw)
+            latest[eid] = (ver, uid, end, mw)
     if not latest:
         return out
     prod_ns = products.asi8
-    mw_sum = np.zeros(len(products), dtype=float)
-    for _, end, mw in latest.values():
+    mw_eff = np.zeros(len(products), dtype=float)
+    for _, uid, end, mw in latest.values():
         if mw <= 0.0:
             continue
         dt_h = (prod_ns - end.value) / 3.6e12
         mask = (dt_h > 0.0) & (dt_h <= OUTAGE_OVERHANG_H)
-        mw_sum[mask] += mw
-    return np.clip(OUTAGE_SLOPE_EUR_PER_MW * mw_sum, 0.0, OUTAGE_CLIP_EUR)
+        if mask.any():
+            mult = OUTAGE_NUC_MULT if uid.upper().startswith("NUC") else 1.0
+            mw_eff[mask] += mult * mw * np.exp(-dt_h[mask] / OUTAGE_DECAY_TAU_H)
+    return np.clip(OUTAGE_SLOPE_EUR_PER_MW * mw_eff, 0.0, OUTAGE_CLIP_EUR)
 
 
 def predict_components(
@@ -875,16 +884,16 @@ def build_convex_orders(
     pred_da: np.ndarray,
     pred_sp: np.ndarray,
     *,
+    util: np.ndarray | None = None,
     cap_fraction: float = 1.0,
     size_c: float = SIZE_C_AT_180,
     size_power: float = SIZE_POWER,
     deadzone: float = DEADZONE_EUR,
     limit_guard: float = LIMIT_GUARD_EUR,
 ) -> tuple[Order, ...]:
-    """Build one limit-guarded exact-impact Kelly order per active hour on the favored side only.
+    """Build one limit-guarded smooth linear Kelly order per active hour on the favored side only.
 
-    Skips sub-deadzone noise (`|s_hat| < deadzone`), eliminates passive opposite-side adverse selection,
-    and anchors limit guards at `pred_da +- limit_guard`.
+    Uses smooth excess edge `max(0, |s_hat| - deadzone)` with a 1.2x solar-floor liquidity boost when `util < 0.25`.
     """
     caps = brief["order_constraints"]
     max_rows = int(caps["max_orders_per_side_per_product"])
@@ -894,17 +903,22 @@ def build_convex_orders(
     ceiling = float(caps["price_cap_eur_mwh"])
     buy_cap = max(0.0, float(caps["max_buy_mw_per_product"]) * cap_fraction)
     sell_cap = max(0.0, float(caps["max_sell_mw_per_product"]) * cap_fraction)
+    util_arr = util if util is not None else np.full(len(pred_sp), 0.35, dtype=float)
 
     orders: list[Order] = []
-    for delivery, c_hat, s_hat in zip(brief["products"], pred_da, pred_sp, strict=True):
-        if not (np.isfinite(c_hat) and np.isfinite(s_hat)) or abs(float(s_hat)) < max(deadzone, 1e-6):
+    for delivery, c_hat, s_hat, u_val in zip(brief["products"], pred_da, pred_sp, util_arr, strict=True):
+        if not (np.isfinite(c_hat) and np.isfinite(s_hat)):
+            continue
+        excess = abs(float(s_hat)) - deadzone
+        if excess <= 1e-6:
             continue
         side = "buy" if s_hat > 0.0 else "sell"
         side_cap = buy_cap if side == "buy" else sell_cap
         if side_cap < MIN_ORDER_MW:
             continue
         scale = side_cap / 180.0
-        raw_mw = min(side_cap, scale * size_c * (abs(float(s_hat)) ** size_power))
+        c_eff = size_c * (SIZE_SOLAR_FLOOR_MULT if (np.isfinite(u_val) and float(u_val) < SIZE_SOLAR_FLOOR_UTIL) else 1.0)
+        raw_mw = min(side_cap, scale * c_eff * (excess ** size_power))
         min_mw = MIN_TRADE_MW_LARGE_CAP if side_cap >= 20.0 else MIN_ORDER_MW
         if raw_mw < min_mw:
             continue
@@ -927,9 +941,9 @@ def plan_orders(
     outage_notices: list[dict] | None = None,
     cap_fraction: float = 1.0,
 ) -> list[Order]:
-    """Build the complete validated V8 order book from fitted model, brief, context, revisions and notices."""
+    """Build the complete validated V9.5 order book from fitted model, brief, context, revisions and notices."""
     outlook = indexed(pd.DataFrame(brief["outlook"])).reindex(brief["products"])
-    pred_da, pred_sp, _ = predict_components(
+    pred_da, pred_sp, util = predict_components(
         model,
         outlook,
         history_context=history_context,
@@ -937,7 +951,7 @@ def plan_orders(
         outage_notices=outage_notices,
         gate_utc=brief.get("simulated_gate_at"),
     )
-    return list(build_convex_orders(brief, pred_da, pred_sp, cap_fraction=cap_fraction))
+    return list(build_convex_orders(brief, pred_da, pred_sp, util=util, cap_fraction=cap_fraction))
 
 
 def _load_live_ledger(ledger_path: Path) -> pd.DataFrame:

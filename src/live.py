@@ -204,6 +204,14 @@ class LiveMarketStore:
             if ts is not None:
                 key = ts.astimezone(timezone.utc).isoformat() if isinstance(ts, datetime) else str(ts)
                 fund_by_ts[key] = row
+        own_by_ts = {}
+        for row in payload.get("own_results", []):
+            ts = row.get("delivery_start") or row.get("delivery_utc")
+            if ts is not None:
+                key = ts.astimezone(timezone.utc).isoformat() if isinstance(ts, datetime) else str(ts)
+                val = row.get("net_energy_mwh")
+                if val is not None:
+                    own_by_ts[key] = float(val)
         records = []
         for row in payload.get("market", []):
             ts = row.get("delivery_start")
@@ -226,6 +234,7 @@ class LiveMarketStore:
             for col in ("demand_mw", "wind_mw", "solar_mw", "thermal_available_mw"):
                 val = fund.get(col)
                 rec[col] = float(val) if val is not None else float("nan")
+            rec["own_net_mw"] = own_by_ts.get(key, float("nan"))
             records.append(rec)
         if not records:
             return pd.DataFrame()
@@ -234,7 +243,7 @@ class LiveMarketStore:
         return df.drop_duplicates(subset=["delivery_utc"], keep="last").set_index("delivery_utc").sort_index()
 
     def ingest_hot_round_data(self, payload: dict | None) -> None:
-        """Incrementally fold fresh D-1 released market & fundamentals into hot-path context in <5ms."""
+        """Incrementally fold fresh D-1 released market, fundamentals & own_results into hot-path context in <5ms."""
         if not payload:
             return
         if self._upsert_round_data(payload) > 0:
@@ -243,9 +252,16 @@ class LiveMarketStore:
                 return
             with self._lock:
                 if self._live_frame is not None and not self._live_frame.empty:
+                    # Preserve previously known own_net_mw when payload omits own_results for a timestamp.
+                    if "own_net_mw" in self._live_frame.columns:
+                        prev_own = self._live_frame["own_net_mw"].reindex(delta.index)
+                        delta["own_net_mw"] = delta["own_net_mw"].combine_first(prev_own).fillna(0.0)
+                    else:
+                        delta["own_net_mw"] = delta["own_net_mw"].fillna(0.0)
                     merged = pd.concat([self._live_frame, delta], axis=0, sort=False)
                     new_live = merged[~merged.index.duplicated(keep="last")].sort_index()
                 else:
+                    delta["own_net_mw"] = delta["own_net_mw"].fillna(0.0)
                     new_live = delta
                 self._live_frame = new_live
                 self._context_frame = self._build_context(new_live)
@@ -449,7 +465,7 @@ class LiveMarketStore:
                 with self._lock:
                     self._active_model = model
                     self._fitted_live_count = completed_count
-                log(f"Refitted V9 model ({len(self._history)} archive + {completed_count} live hrs, "
+                log(f"Refitted V9.5 model ({len(self._history)} archive + {completed_count} live hrs, "
                     f"{model.train_180_days}d 180MW, {model.train_rev_days}d rev) in {time.monotonic() - t0:.2f}s")
             except Exception as error:
                 log(f"Background refit failed: {error}")
@@ -750,7 +766,7 @@ def run(client, db: sqlite3.Connection) -> None:
     commodities = load_commodities(summary.destination)
     revisions = load_revisions(summary.destination)
     store = LiveMarketStore(db, history, commodities, revisions)
-    log(f"Loaded V9 ({len(history)} archive + {store._fitted_live_count} live hrs, "
+    log(f"Loaded V9.5 ({len(history)} archive + {store._fitted_live_count} live hrs, "
         f"{store._active_model.train_180_days}d 180MW, {store._active_model.train_rev_days}d rev) for game {game_id}")
 
     with ThreadPoolExecutor(max_workers=4) as executor:
