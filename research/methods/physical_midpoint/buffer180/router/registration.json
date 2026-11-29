@@ -1,0 +1,32 @@
+{
+  "registered": "2026-11-29 00:35:57.918180+00:00",
+  "round": "de3cfa23-0bc9-4ff0-a0f3-a191b5f2cdb9",
+  "delivery": "2026-02-07",
+  "safe": [
+    4.5,
+    30.5
+  ],
+  "aggressive": [
+    4.5,
+    14.0
+  ],
+  "power": 1.35,
+  "volumes": "ten equal rungs",
+  "capacities": [
+    60,
+    180
+  ],
+  "separate_models_per_cap": true,
+  "model": "logistic L2 C=0.25 on standardized features, most recent 120 eligible full training dates, minimum 60 observations, labels are FB1 tight-positive vs safe",
+  "embargo": "All lagged marks and curve scores must be on or before D-4; native fallback when features/60 training days unavailable. Pre-2025 archive eligible at launch of all 2025 rounds; exclude unobserved transition gaps.",
+  "features": [
+    "most recent completed tight-minus-safe profit/cap",
+    "last three completed days mean profit/cap",
+    "most recent seven completed days mean profit/cap",
+    "last three minus prior four completed days mean official settlement spread",
+    "seven-day mean absolute hourly official spread"
+  ],
+  "hard": "Initially V3; enter tight at p>=0.55, return to V3 at p<=0.45; keep earlier choice in between.",
+  "soft": "price-by-price convex interpolation of native and tight at predicted probability, exact re-clear and FB1. Hard and soft static parents evaluated equally.",
+  "holdouts": "Archive Jul-Dec 2024 and released live Aug1-Jan12 with full earlier archive eligible. Prospective February 15\u201326 inclusive, registered before seeing these scores."
+}
