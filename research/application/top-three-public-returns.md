@@ -111,3 +111,20 @@ The one authorized December 5 morning trial changed six 6 MW buy limits. It earn
 ### Weekly selection between V3 and the €10 physical ladder
 
 Register December 22–January 2 inclusive before those auctions open. Use the captured V3 and V5.2 €10 ladders at 60 MW. For each of the four six-hour UTC blocks, examine the 28 delivery days ending on D−4 inclusive, split into four consecutive seven-day periods. Each week needs at least four full six-hour blocks. Keep the physical prices only when three qualifying weeks produced positive incremental cash after €5 per absolute changed net MWh, and their total across all qualifying weeks is positive. Otherwise keep native prices. Save all 480 selected quotes while the round is open. Grade against both complete alternatives and the same public releases for the three leaders. Treat missing books as gaps and distinguish earlier replay from these future books. [Rule and observer](../methods/route_physical_ladder.py)
+
+### Complete physical book versus the three public leaders
+
+The original untrailed V5 prices and tapered volumes were saved while all 75 corresponding 60 MW rounds were open. I verified the original book hashes, compared all 1,776 hours from September 30 noon to December 13 noon, and reconciled our actual cash with each of the 74 official scoreboard changes within €3. The original November 28 physical book was present despite a missing auxiliary V3 snapshot. Restoring that delivery day adds the two previously omitted noon releases. The following are paper physical cash and official public cash. [Consecutive release results](../methods/public-pattern-forward/full-physical-cash.csv) · [Receipt and auction checks](../methods/grade_frozen_physical_book.py)
+
+| Noon releases ending | Full original V5 | Our actual | aLLMighty | gex | Els |
+|---|---:|---:|---:|---:|---:|
+| October 1–31 | €17,009 | −€33,525 | €39,814 | €197,667 | −€13,439 |
+| November 1–30 | €212,094 | €147,711 | €144,317 | €221,637 | €146,723 |
+| December 1–13 | €284,680 | €34,191 | €88,012 | €133,808 | €219,807 |
+| All 74 | **€513,783** | **€148,377** | **€272,143** | **€553,113** | **€353,091** |
+
+The €365,407 gross increase over actual shrinks to €40,741 when charged €5 per changed net MWh (64,933 MWh). In October and November separately the stressed increases were negative. Holding rival returns fixed, the gross difference would have put us about €1,391 below third on December 13. Peak-to-trough drawdown rose from €84,083 actual to €157,008 paper, the worst single release lost €44,799, and 43 of 74 releases beat actual. Queue bounds yielded the same cash. Published settlement is held fixed; a separate sensitivity applying a €0.01843/MWh settlement decrease per additional signed MW still gives a €304,995 increase. The simulator's true response to a substantially different team book is unknown.
+
+**Evening timing.** Replacing only 18–23 UTC with the original physical book gained €290,795 over the exact native V3 control across those 74 releases. €213,068 remained after €5 per changed net MWh. As a check on choosing the best-looking time block, the same rule added €22,250 on the earlier 61 evening blocks, falling to −€34,870 after the charge. Across the next nine noon releases ending December 14–22 it lost €9,102 before charges and €17,938 after charges. A separately registered 12-book test runs December 29–January 9. [Earlier, discovery and later daily cash](../methods/public-pattern-forward/evening-physical-lift.csv)
+
+**Two physical rungs per side.** Copying two physical limit prices at 6 MW each into the existing ten-row V3 book gained €12,201 over native, retaining €1,008 after the €5 stress. The mixed prices touched or crossed in 1,061 of 1,776 hours, causing the rule to use native prices in precisely the hours that contained €330,513 of the pure model’s uplift. Using this construction would give up most of the effect we wanted to capture. [Exact mixed construction and forward registration](https://github.com/Krzysztof-Ad/SFHackathon/tree/31c0164/research/methods/thermal_gate)
