@@ -21,7 +21,7 @@
 | How are fills scored? | [Worked settlement example](hackathon/live-simulation.md#auction-and-settlement) |
 | How do clearing and fills change a bid’s value? | [How to evaluate a bid](application/auction-bidding-and-evaluation.md) · [How call auctions allocate orders](finance/call-auctions.md) |
 | What do commodities, outages and curves add? | [Thermal, commodities and curve impact research](application/thermal-commodities-curves-research.md) |
-| Which execution fixes and uncertainty-sizing rules work? | [V3 execution, weather-to-price & uncertainty audit](application/v3-execution-and-pipeline-audit.md) · [V3 vulnerabilities & capped V5 shift decomposition](application/v3-vulnerability-and-shift-decomposition.md) · [One-sided V3 tightening validation](application/one-sided-v3-tightening-validation.md) · [Uncertainty sizing, SNR ladders & 180 MW weight profiles](application/uncertainty-sizing-and-snr-ladders.md) · [Challenger paper tests](application/auction-challengers.md) |
+| Which execution fixes and uncertainty-sizing rules work? | [V3 execution, weather-to-price & uncertainty audit](application/v3-execution-and-pipeline-audit.md) · [Convex "hossa" destabilization & trend-confirmation accelerator](application/convex-hossa-destabilization.md) · [V3 vulnerabilities & capped V5 shift decomposition](application/v3-vulnerability-and-shift-decomposition.md) · [One-sided V3 tightening validation](application/one-sided-v3-tightening-validation.md) · [Uncertainty sizing, SNR ladders & 180 MW weight profiles](application/uncertainty-sizing-and-snr-ladders.md) · [Challenger paper tests](application/auction-challengers.md) |
 | What did the Czech market replays find? | [Historical strategy evidence](application/strategy-evidence.md) |
 
 ## Background
