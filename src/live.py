@@ -669,6 +669,9 @@ def run(client, db: sqlite3.Connection) -> None:
                 else:
                     log(f"Game API {error.status_code or 'transport error'} {error.code or ''}")
                     delay = max(delay, min(error.retry_after or 0.5, 5.0))
+            except (ValueError, KeyError, TypeError, sqlite3.Error) as error:
+                # A restart costs one to two rounds; log the fault and try the next poll instead.
+                log(f"Loop error {type(error).__name__}: {error}")
             time.sleep(delay)
 
 

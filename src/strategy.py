@@ -526,12 +526,26 @@ def _split_cap_mw(cap_mw: float, n_rungs: int) -> list[float]:
     return [(base + (1 if i < extra else 0)) / 1000.0 for i in range(n_rungs)]
 
 
+def _profile_side(entry: dict, side: str, max_rows: int) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return validated (offsets, weights) arrays for one side of a profile entry, or None if malformed."""
+    offsets = np.asarray(entry[f"{side}_offsets"], dtype=float)
+    weights = np.asarray(entry[f"{side}_weights"], dtype=float)
+    if (offsets.ndim != 1 or offsets.shape != weights.shape or not 1 <= len(offsets) <= max_rows
+            or not np.isfinite(offsets).all() or not np.isfinite(weights).all()
+            or offsets.min() <= 0.0 or weights.min() < 0.0 or weights.sum() <= 0.0):
+        return None
+    return offsets, weights
+
+
 def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
     """Return the ladder override for this round's per-side MW cap, or None for the native V3 ladder.
 
-    The JSON file maps a cap such as "180" (or "default") to buy_offsets, sell_offsets (EUR/MWh from the
-    V3 center, non-negative), buy_weights, sell_weights (relative MW shares of the side cap) and an
-    optional center_shift in EUR/MWh. A missing, unreadable or malformed profile returns None.
+    The JSON file maps a cap such as "180" (or "default") to an entry with buy_offsets, sell_offsets
+    (EUR/MWh from the center, positive), buy_weights, sell_weights (relative MW shares of the side cap),
+    and optionally center_shift (EUR/MWh), hour_overrides (a list of {"hours": [UTC hours], plus either
+    side's offsets and weights}) and tilt ({"k", "clip", "intercept", "features": {name: [mu, sd, beta]}},
+    a linear spread forecast added to the center, see spread_tilt). A missing, unreadable or malformed
+    file returns None, so the writer falls back to the native ladder.
     """
     try:
         raw = json.loads((path or LADDER_PROFILE_PATH).read_text())
@@ -540,21 +554,71 @@ def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
         entry = raw.get(cap_key, raw.get("default"))
         if not isinstance(entry, dict) or max_rows <= 0:
             return None
-        profile = {"center_shift": float(entry.get("center_shift", 0.0))}
-        for side in ("buy", "sell"):
-            offsets = np.asarray(entry[f"{side}_offsets"], dtype=float)
-            weights = np.asarray(entry[f"{side}_weights"], dtype=float)
-            if (offsets.ndim != 1 or offsets.shape != weights.shape or not 1 <= len(offsets) <= max_rows
-                    or not np.isfinite(offsets).all() or not np.isfinite(weights).all()
-                    or offsets.min() < 0.0 or weights.min() < 0.0 or weights.sum() <= 0.0):
-                return None
-            profile[f"{side}_offsets"], profile[f"{side}_weights"] = offsets, weights
-        # Our best buy must stay below our best sell, and the shift must stay modest.
-        if profile["buy_offsets"].min() + profile["sell_offsets"].min() <= 0.0 or abs(profile["center_shift"]) > 60.0:
+        base = {side: _profile_side(entry, side, max_rows) for side in ("buy", "sell")}
+        shift = float(entry.get("center_shift", 0.0))
+        if base["buy"] is None or base["sell"] is None or not abs(shift) <= 60.0:
             return None
-        return profile
+        by_hour = {hour: dict(base) for hour in range(24)}
+        for override in entry.get("hour_overrides", []):
+            for side in ("buy", "sell"):
+                if f"{side}_offsets" in override:
+                    rungs = _profile_side(override, side, max_rows)
+                    if rungs is None:
+                        return None
+                    for hour in override["hours"]:
+                        by_hour[int(hour)][side] = rungs
+        tilt = entry.get("tilt")
+        if tilt is not None:
+            tilt = {
+                "k": float(tilt["k"]), "clip": float(tilt["clip"]), "intercept": float(tilt["intercept"]),
+                "features": {str(name): tuple(float(v) for v in row) for name, row in tilt["features"].items()},
+            }
+            numbers = [tilt["k"], tilt["clip"], tilt["intercept"], *(v for row in tilt["features"].values() for v in row)]
+            if (not np.isfinite(numbers).all() or not 0.0 <= tilt["k"] <= 3.0 or not 0.0 <= tilt["clip"] <= 60.0
+                    or any(len(row) != 3 or row[1] <= 0.0 for row in tilt["features"].values())):
+                return None
+        return {"center_shift": shift, "by_hour": by_hour, "tilt": tilt}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
+
+
+def spread_tilt(outlook: pd.DataFrame, tilt: dict | None) -> np.ndarray:
+    """Return the per-hour center shift k * clip(S_hat) in EUR/MWh, in the row order of outlook.
+
+    S_hat is a linear forecast of settlement minus clearing from gate forecasts only: each forecaster's
+    deviation from the auction's forecast mix (dL0..3 load vs the equal mean, dW0..3 and dS0..3 vs the
+    DA-weighted wind and solar), wlev/slev (mix over installed MW), util (residual load over announced
+    thermal MW) and UTC hour dummies h0..h23. Each feature is standardised with its stored mu and sd.
+    Missing inputs count as zero, and any failure returns a zero shift.
+    """
+    zero = np.zeros(len(outlook))
+    if not tilt:
+        return zero
+    try:
+        feats = pd.DataFrame(index=outlook.index)
+        mixes = {}
+        for tech, tag, weights in (("load", "L", None), ("wind", "W", DA_WEIGHTS["wind"]),
+                                   ("solar", "S", DA_WEIGHTS["solar"])):
+            cols = [f"{tech}_forecaster_{i}" for i in range(1, 5)]
+            values = outlook[cols].astype(float).to_numpy()
+            mix = values.mean(axis=1) if weights is None else values @ np.array([weights[c] for c in cols])
+            mixes[tag] = mix
+            for i in range(4):
+                feats[f"d{tag}{i}"] = values[:, i] - mix
+        feats["wlev"] = mixes["W"] / outlook["wind_installed_mw"].astype(float).to_numpy()
+        feats["slev"] = mixes["S"] / outlook["solar_installed_mw"].astype(float).to_numpy()
+        feats["util"] = (mixes["L"] - mixes["W"] - mixes["S"]) / outlook["thermal_announced_mw"].astype(float).to_numpy()
+        hour = pd.DatetimeIndex(outlook.index).hour
+        for h in range(24):
+            feats[f"h{h}"] = (hour == h).astype(float)
+        feats = feats.replace([np.inf, -np.inf], np.nan).fillna(0.0)
+        s_hat = np.full(len(outlook), tilt["intercept"])
+        for name, (mu, sd, beta) in tilt["features"].items():
+            s_hat = s_hat + beta * (feats[name].to_numpy() - mu) / sd
+        shift = tilt["k"] * np.clip(s_hat, -tilt["clip"], tilt["clip"])
+        return shift if np.isfinite(shift).all() else zero
+    except (KeyError, ValueError, TypeError):
+        return zero
 
 
 def _split_weighted_mw(cap_mw: float, weights: np.ndarray) -> list[float]:
@@ -577,11 +641,13 @@ def build_ladder_orders(
     cap_fraction: float = 1.0,
     buffer: float = BUFFER,
     profile: dict | None = None,
+    tilt_shift: np.ndarray | None = None,
 ) -> tuple[Order, ...]:
     """Build brief-driven two-sided limit orders (single row or 10-rung elastic ladder).
 
-    With a profile from load_ladder_profile, each side uses its own offsets and MW weights around the
-    V3 center plus center_shift. Without one, the book is the native equal-MW V3 ladder.
+    With a profile from load_ladder_profile, each side and UTC delivery hour uses its own offsets and MW
+    weights around the V3 center plus center_shift plus tilt_shift (EUR/MWh per product, see spread_tilt).
+    Without a profile the book is the native equal-MW V3 ladder.
     """
     caps = brief["order_constraints"]
     max_rows = min(int(caps["max_orders_per_side_per_product"]), MAX_LADDER_RUNGS)
@@ -589,27 +655,33 @@ def build_ladder_orders(
         return ()
     buy_cap = max(0.0, float(caps["max_buy_mw_per_product"]) * cap_fraction)
     sell_cap = max(0.0, float(caps["max_sell_mw_per_product"]) * cap_fraction)
-    if profile is None:
-        shift = 0.0
-        buy_offsets = sell_offsets = _ladder_offsets(max_rows, buffer=buffer)
-        buy_vols = _split_cap_mw(buy_cap, len(buy_offsets))
-        sell_vols = _split_cap_mw(sell_cap, len(sell_offsets))
-    else:
-        shift = profile["center_shift"]
-        buy_offsets, sell_offsets = profile["buy_offsets"], profile["sell_offsets"]
-        buy_vols = _split_weighted_mw(buy_cap, profile["buy_weights"])
-        sell_vols = _split_weighted_mw(sell_cap, profile["sell_weights"])
-
     orders: list[Order] = []
-    for delivery, fair in zip(brief["products"], fair_values, strict=True):
-        if not np.isfinite(fair):
+    if profile is None:
+        offsets = _ladder_offsets(max_rows, buffer=buffer)
+        buy_vols = _split_cap_mw(buy_cap, len(offsets))
+        sell_vols = _split_cap_mw(sell_cap, len(offsets))
+        for delivery, fair in zip(brief["products"], fair_values, strict=True):
+            if not np.isfinite(fair):
+                continue
+            for offset, vol in zip(offsets, buy_vols):
+                if vol >= MIN_ORDER_MW:
+                    orders.append(Order(delivery, "buy", float(fair - offset), vol))
+            for offset, vol in zip(offsets, sell_vols):
+                if vol >= MIN_ORDER_MW:
+                    orders.append(Order(delivery, "sell", float(fair + offset), vol))
+        return tuple(validate_orders(brief, orders))
+
+    shifts = np.zeros(len(fair_values)) if tilt_shift is None else np.asarray(tilt_shift, dtype=float)
+    for delivery, fair, shift in zip(brief["products"], fair_values, shifts, strict=True):
+        center = fair + profile["center_shift"] + shift
+        if not np.isfinite(center):
             continue
-        for offset, vol in zip(buy_offsets, buy_vols):
-            if vol >= MIN_ORDER_MW:
-                orders.append(Order(delivery, "buy", float(fair + shift - offset), vol))
-        for offset, vol in zip(sell_offsets, sell_vols):
-            if vol >= MIN_ORDER_MW:
-                orders.append(Order(delivery, "sell", float(fair + shift + offset), vol))
+        rungs = profile["by_hour"][pd.Timestamp(delivery).tz_convert("UTC").hour]
+        for side, sign, cap in (("buy", -1.0, buy_cap), ("sell", 1.0, sell_cap)):
+            offsets, weights = rungs[side]
+            for offset, vol in zip(offsets, _split_weighted_mw(cap, weights)):
+                if vol >= MIN_ORDER_MW:
+                    orders.append(Order(delivery, side, float(center + sign * offset), vol))
     return tuple(validate_orders(brief, orders))
 
 
@@ -628,7 +700,15 @@ def plan_orders(
     outlook = attach_revisions(outlook, revisions)
     _, _, fair = predict_components(model, outlook, history_context=history_context)
     profile = load_ladder_profile(brief["order_constraints"])
-    return list(build_ladder_orders(brief, fair, cap_fraction=cap_fraction, profile=profile))
+    if profile is not None:
+        try:
+            tilt_shift = spread_tilt(outlook, profile["tilt"])
+            orders = build_ladder_orders(brief, fair, cap_fraction=cap_fraction, profile=profile, tilt_shift=tilt_shift)
+            if orders:
+                return list(orders)
+        except Exception:  # noqa: BLE001 - any profile fault must fall back to the native book, never skip a round
+            pass
+    return list(build_ladder_orders(brief, fair, cap_fraction=cap_fraction))
 
 
 def _replay_fills(orders, clearing):
