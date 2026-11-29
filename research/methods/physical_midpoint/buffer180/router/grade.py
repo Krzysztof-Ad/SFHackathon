@@ -41,7 +41,10 @@ def grade(forward):
         fs=sorted((OUT/'forward').glob('20??-??-??.json'));rows=[]
         for f in fs:
             j=json.loads(f.read_bytes());assert pd.Timestamp(j['server_time'])<pd.Timestamp(j['deadline'])
-            src=engine.NATIVE/f"ladders-{j['day']}.json";original=json.loads(src.read_bytes());assert j['round']==original['round_id'] and j['source_sha256']==hashlib.sha256(src.read_bytes()).hexdigest()
+            src=engine.NATIVE/f"ladders-{j['day']}.json"
+            alt=OUT/'native'/src.name
+            if alt.exists() and hashlib.sha256(alt.read_bytes()).hexdigest()==j['source_sha256']:src=alt
+            original=json.loads(src.read_bytes());assert j['round']==original['round_id'] and j['source_sha256']==hashlib.sha256(src.read_bytes()).hexdigest()
             assert j['registration_sha256']==hashlib.sha256((HERE/'registration.json').read_bytes()).hexdigest()
             rows.extend(dict(day=j['day'],**d) for d in j['routes'])
         if not rows:return

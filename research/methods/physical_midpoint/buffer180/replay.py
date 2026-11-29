@@ -43,7 +43,10 @@ def batch(curve,bid,ask,settle,qactual,reference=None):
 
 def live(ds,on_hour=None):
     """Strip the actually accepted 60 MW team book then price the full simulated size/shape grid."""
-    nf=NATIVE/f'ladders-{ds}.json';end=(pd.Timestamp(ds)+pd.Timedelta(days=1)).date();cv=DATA/f'curves-{ds}-{end}.parquet'
+    nf=NATIVE/f'ladders-{ds}.json'
+    if not nf.exists():nf=ROOT/'router'/'native'/f'ladders-{ds}.json'
+    end=(pd.Timestamp(ds)+pd.Timedelta(days=1)).date();cv=DATA/f'curves-{ds}-{end}.parquet'
+    if not cv.exists():cv=ROOT/'router'/'curves'/cv.name
     if not nf.exists() or not cv.exists():return
     nr=json.loads(nf.read_bytes());rid=nr['round_id'];native=auc.order_frame(nr['full_v3']);caps=nr['order_constraints']
     if caps['max_buy_mw_per_product']!=60 or len(native)!=480:return

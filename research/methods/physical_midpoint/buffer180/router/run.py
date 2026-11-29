@@ -53,7 +53,21 @@ def watch():
     store=OUT/'forward';store.mkdir(exist_ok=True);last=None
     with connect(timeout=3,max_retries=0) as c:
         while not (store/'2026-02-26.json').exists():
-            fs=sorted(engine.NATIVE.glob('ladders-20??-??-??.json'));nf=fs[-1];ds=nf.stem[-10:]
+            files=sorted(engine.NATIVE.glob('ladders-20??-??-??.json'));nf=files[-1];ds=nf.stem[-10:]
+            # Original native submission is an alternate gate source if the research ladder observer is late.
+            with sqlite3.connect(engine.LEDGER.as_uri()+'?mode=ro',uri=True) as db:
+                x=db.execute('select r.round_id,r.payload,r.evidence,t.trial_id from rounds r left join trial_rounds t using(round_id) where r.state="accepted" order by r.rowid desc limit 1').fetchone()
+            if x and x[3] is None:
+                req=json.loads(x[1]);new=req['orders'][0]['delivery_utc'][:10]
+                if new>ds and '2026-02-15'<=new<='2026-02-26':
+                    sub=OUT/'native';sub.mkdir(exist_ok=True);fallback=sub/f'ladders-{new}.json'
+                    if not fallback.exists():
+                        cur=c.get_game_status()['current_round']
+                        if str(cur['id'])==x[0] and cur['state']=='open' and float(cur['order_limits']['max_buy_mw_per_product'])==60:
+                            assert len(req['orders'])==480 and all(o['volume_mw']==6. for o in req['orders'])
+                            nr=dict(round_id=x[0],full_v3=req['orders'],logged_deadline=cur['submission_deadline'],order_constraints=cur['order_limits'],accepted_at=json.loads(x[2])['accepted_at'])
+                            fallback.write_text(json.dumps(nr,default=str,separators=(',',':')))
+                    if fallback.exists():nf=fallback;ds=new
             if ds!=last and ds<'2026-02-15':
                 add_recent(pd.Timestamp(ds)-pd.Timedelta(days=4));last=ds
             if '2026-02-15'<=ds<='2026-02-26' and not (store/f'{ds}.json').exists():
