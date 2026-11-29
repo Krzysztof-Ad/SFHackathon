@@ -173,6 +173,7 @@ class LiveMarketStore:
         self._base_commodities = base_commodities.copy()
         self._base_revisions = base_revisions.copy()
         self._lock = threading.Lock()
+        self._own_fills = self._load_own_fills_from_db()
         self._commodities = self._load_commodities_from_db()
         self._live_revisions = self._load_revisions_from_db()
         self._live_frame = self._load_live_from_db()
@@ -265,6 +266,31 @@ class LiveMarketStore:
                     new_live = delta
                 self._live_frame = new_live
                 self._context_frame = self._build_context(new_live)
+            self._schedule_refit()
+
+    def record_own_result(self, result: dict | None) -> None:
+        """Incrementally fold one newly settled round's signed fills into memory without scanning SQLite."""
+        if not isinstance(result, dict):
+            return
+        updates: dict[pd.Timestamp, float] = {}
+        for o in result.get("orders") or []:
+            ts_raw = o.get("delivery_utc") or o.get("delivery_start")
+            if not ts_raw:
+                continue
+            ts = pd.Timestamp(ts_raw)
+            ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+            updates[ts] = updates.get(ts, 0.0) + float(o.get("energy_mwh") or 0.0)
+        if not updates:
+            return
+        with self._lock:
+            self._own_fills.update(updates)
+            if self._live_frame is not None and not self._live_frame.empty:
+                if "own_net_mw" not in self._live_frame.columns:
+                    self._live_frame["own_net_mw"] = 0.0
+                for ts, val in updates.items():
+                    if ts in self._live_frame.index:
+                        self._live_frame.at[ts, "own_net_mw"] = val
+                self._context_frame = self._build_context(self._live_frame)
 
     def save_live_revisions(self, rev_df: pd.DataFrame) -> None:
         """Persist freshly computed live forecast revisions to SQLite and in-memory cache."""
@@ -350,7 +376,7 @@ class LiveMarketStore:
         """).fetchall()
         if not rows:
             return pd.DataFrame()
-        own_fills = self._load_own_fills_from_db()
+        own_fills = self._own_fills
         records = []
         for ts, da, settle, rel, outlook_json, dem, wnd, sol, th in rows:
             rec = json.loads(outlook_json)
@@ -465,7 +491,7 @@ class LiveMarketStore:
                 with self._lock:
                     self._active_model = model
                     self._fitted_live_count = completed_count
-                log(f"Refitted V10 model ({len(self._history)} archive + {completed_count} live hrs, "
+                log(f"Refitted V10.5 model ({len(self._history)} archive + {completed_count} live hrs, "
                     f"{model.train_180_days}d 180MW, {model.train_rev_days}d rev) in {time.monotonic() - t0:.2f}s")
             except Exception as error:
                 log(f"Background refit failed: {error}")
@@ -476,9 +502,12 @@ class LiveMarketStore:
         threading.Thread(target=worker, daemon=True, name="model-refit").start()
 
     def sync_cold_path(self, client, game: dict, delivery_day: date | None, deadline_mono: float | None) -> None:
-        """Backfill missing days and refresh gas/coal/CO2 curves during the post-submission idle window."""
+        """Backfill missing days and refresh gas/coal/CO2 curves only when idle with >=5s left; reload only if dirty."""
+        if deadline_mono is None or (deadline_mono - time.monotonic()) < 5.0:
+            return
+
         def has_budget() -> bool:
-            return deadline_mono is None or (deadline_mono - time.monotonic()) > 3.5
+            return (deadline_mono - time.monotonic()) > 4.5
 
         revision = game.get("history_revision")
         if self._last_history_revision is not None and revision != self._last_history_revision:
@@ -489,6 +518,9 @@ class LiveMarketStore:
             except APIError as error:
                 log(f"Recovery check failed: {error.code or error.status_code}")
         self._last_history_revision = revision
+
+        live_dirty = False
+        comm_dirty = False
 
         # 1. Paced backfill of any missing completed days or missing realised_fundamentals in 3-day chunks.
         if not self._backfilled and delivery_day is not None and has_budget():
@@ -508,7 +540,8 @@ class LiveMarketStore:
                 if count < 24 * (d_to - d).days:
                     try:
                         chunk = client.get_round_data(delivery_from=d, delivery_to=d_to)
-                        self._upsert_round_data(chunk)
+                        if self._upsert_round_data(chunk) > 0:
+                            live_dirty = True
                         time.sleep(0.25)  # Stay cleanly below 5 market-data req/s team budget.
                     except APIError as error:
                         log(f"Backfill {d}..{d_to} error: {error.code or error.status_code}")
@@ -541,6 +574,7 @@ class LiveMarketStore:
                                 trade_date=excluded.trade_date, price=excluded.price
                         """, (comm, d_str, trade_date, float(row["price"])))
                     self._db.commit()
+                    comm_dirty = True
                     time.sleep(0.20)
                 except APIError as error:
                     log(f"Commodity {comm} sync error: {error.code or error.status_code}")
@@ -548,19 +582,27 @@ class LiveMarketStore:
             if updated_all:
                 self._last_comm_day = delivery_day
 
-        new_comm = self._load_commodities_from_db()
-        new_rev = self._load_revisions_from_db()
-        new_live = self._load_live_from_db()
-        new_ctx = self._build_context(new_live)
-        with self._lock:
-            self._commodities = new_comm
-            self._live_revisions = new_rev
-            self._live_frame = new_live
-            self._context_frame = new_ctx
-        self._schedule_refit()
+        if comm_dirty:
+            new_comm = self._load_commodities_from_db()
+            with self._lock:
+                self._commodities = new_comm
+        if live_dirty:
+            new_live = self._load_live_from_db()
+            new_ctx = self._build_context(new_live)
+            with self._lock:
+                self._live_frame = new_live
+                self._context_frame = new_ctx
+        if live_dirty or comm_dirty:
+            self._schedule_refit()
 
 
-def collect_result(db: sqlite3.Connection, client, game: dict, open_id: str) -> None:
+def collect_result(
+    db: sqlite3.Connection,
+    client,
+    game: dict,
+    open_id: str,
+    store: LiveMarketStore | None = None,
+) -> None:
     """Refresh one accepted round's released fills and P&L after the current bidding decision."""
     revision = game["history_revision"]
     now = time.time()
@@ -589,6 +631,8 @@ def collect_result(db: sqlite3.Connection, client, game: dict, open_id: str) -> 
     """, (round_id, revision, complete, now + 30, json.dumps(result, default=str)))
     db.commit()
     if complete:
+        if store is not None:
+            store.record_own_result(result)
         pnl = score.get("released_pnl_eur")
         pnl_str = f"{pnl:,.2f}" if pnl is not None else "n/a"
         log(f"Round {round_id} result: filled {score.get('traded_mwh')} MWh, P&L {pnl_str} EUR")
@@ -766,7 +810,7 @@ def run(client, db: sqlite3.Connection) -> None:
     commodities = load_commodities(summary.destination)
     revisions = load_revisions(summary.destination)
     store = LiveMarketStore(db, history, commodities, revisions)
-    log(f"Loaded V10 ({len(history)} archive + {store._fitted_live_count} live hrs, "
+    log(f"Loaded V10.5 ({len(history)} archive + {store._fitted_live_count} live hrs, "
         f"{store._active_model.train_180_days}d 180MW, {store._active_model.train_rev_days}d rev) for game {game_id}")
 
     with ThreadPoolExecutor(max_workers=4) as executor:
@@ -801,7 +845,7 @@ def run(client, db: sqlite3.Connection) -> None:
                 if game:
                     store.sync_cold_path(client, game, delivery_day, deadline_mono)
                     if deadline_mono is None or (deadline_mono - time.monotonic()) > 2.5:
-                        collect_result(db, client, game, open_id)
+                        collect_result(db, client, game, open_id, store)
 
                 scheduled_end = game.get("scheduled_end_at") if game else None
                 if game and (game["state"] == "finished" or
@@ -818,7 +862,7 @@ def run(client, db: sqlite3.Connection) -> None:
                     done = db.execute("SELECT state FROM rounds WHERE round_id=?", (round_id,)).fetchone()
                     if done and done[0] != "pending":
                         rem_now = deadline_mono - time.monotonic()
-                        delay = max(0.3, min(8.0, rem_now - 0.5))
+                        delay = max(0.3, min(2.0, rem_now - 0.5))
             except APIError as error:
                 if error.status_code in (401, 403):
                     raise SystemExit(f"Game API denied access ({error.status_code}).") from None

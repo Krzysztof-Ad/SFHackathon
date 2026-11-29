@@ -123,8 +123,8 @@ V8_REV_ORTH_COLS: tuple[str, ...] = (
 REV_ORTH_ALPHA = 600.0
 REV_ORTH_HALFLIFE_DAYS = 240.0
 REV_PRED_CLIP = 22.0
-REV_SCALE = 0.42
-REV_OUT_CLIP = 11.0
+REV_SCALE = 0.25
+REV_OUT_CLIP = 9.0
 REV_PRIOR_WEIGHT = 0.60
 REV_PRIOR_LOAD = 0.015
 REV_PRIOR_WIND = -0.006
@@ -132,12 +132,12 @@ REV_PRIOR_SOLAR = -0.009
 REV_PRIOR_DAY17 = 0.003
 REV_PRIOR_DAY9 = 0.003
 
-# Calibrated PIT thermal outage extension overhang (exponential decay tau=24h over (0, 36h], 1.25x for NUC).
+# Calibrated PIT thermal outage extension overhang (variance-balanced for summer maintenance season).
 OUTAGE_OVERHANG_H = 36.0
 OUTAGE_DECAY_TAU_H = 24.0
-OUTAGE_SLOPE_EUR_PER_MW = 0.010
+OUTAGE_SLOPE_EUR_PER_MW = 0.007
 OUTAGE_NUC_MULT = 1.25
-OUTAGE_CLIP_EUR = 16.0
+OUTAGE_CLIP_EUR = 10.0
 
 # Strictly PIT self-calibrating crowd-health dampener (higher 0.50 floor for blind-leaderboard persistence).
 HEALTH_HALFLIFE_DAYS = 10.0
@@ -610,7 +610,9 @@ def _attach_pit_context(
     else:
         out["m_erl"] = 0.0
         out["m_da"] = np.nan
-    out["m_erl_pm"] = out["m_erl"] * (out["hour"] >= 11).astype(float)
+    # Monday dampener (0.5x): Sunday morning load errors differ structurally from Monday weekday afternoon.
+    mon_scale = np.where(out["day"].dt.dayofweek == 0, 0.5, 1.0)
+    out["m_erl_pm"] = out["m_erl"] * (out["hour"] >= 11).astype(float) * mon_scale
 
     # 3. Lag-2 daily mean thermal outage gap (dm2_eth, 100% uncrowded across all 4 quarters).
     eth_valid = source_realised["e_th"].dropna() if "e_th" in source_realised.columns else pd.Series(dtype=float)
