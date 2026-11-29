@@ -1,0 +1,7 @@
+{
+  "start": "2025-12-31",
+  "end": "2026-01-11",
+  "registered_utc": "2026-11-29T00:16:22.274854+00:00",
+  "policy": "Full original signed V5 no-trail on each hour if the 8 native + 2 V5 six-MW equal-row mixture at zero-based indices 2 and 7 would strictly cross or touch, native otherwise. Reverse uses full V5 on noncrossing hours, native otherwise. Use original signed V3 and untrailed pure V5 grids, independently re-clear. Missed deadline/release/phase or game-end = gap. Fixed noon top three gex/aLLMighty/Els, equal-date cut, EUR5/15 changed-MWh stress.",
+  "amendment": "The initial Dec30 record was 1.057s after the round nominally opened. Ahead of the next opening and before that books outcome, retain Dec30 as exploratory and move the entire twelve-date unopened window one day forward. Rules unchanged."
+}

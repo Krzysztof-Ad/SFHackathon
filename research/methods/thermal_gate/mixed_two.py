@@ -174,8 +174,16 @@ def grade(start, end, fresh=False):
             grid = strip(curves.get_group(t), actual)
             settle = actual.realised_price_eur_mwh.iloc[0]
             record = dict(
-                t=t, actual=actual.pnl_eur.sum(), fallback=bool(g.fallback.iloc[0])
+                t=t,
+                actual=actual.pnl_eur.sum(),
+                fallback=bool(g.fallback.iloc[0]),
+                cross_up=bool(g.pure_buy.iloc[2] >= g.sell.iloc[0]),
+                cross_down=bool(g.pure_sell.iloc[2] <= g.buy.iloc[0]),
             )
+            if int(record["cross_up"]) + int(record["cross_down"]) != int(
+                record["fallback"]
+            ):
+                raise ValueError("Crossing attribution does not match gate decision")
             for k, pre, sz in [
                 ("native", "", "mw"),
                 ("pure", "pure_", "pure_mw"),
