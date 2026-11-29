@@ -48,6 +48,35 @@ with $\beta_{\text{eff}} = 0.50$ and $m = €4.0/\text{MWh}$. At 1 row/side (Pha
    - **2024 Full Year OOS**: **+€82,402** (+€1.65M at 20 MW), H1 +€39,422 / H2 +€42,980, **12/12 positive months**, +€45,095 stressed (-€5).
    - **Live 50 days (Jan 1 – Feb 19, 2025)**: **+€16,266** (**+€325,313 at 20 MW**), **65.7% hit rate**, **36/50 positive days**, `corr(spread) = +0.320`, `DA_MAE = €5.46/MWh` (Feb 1–19: +€39,258 at 20 MW, 13/19 positive days).
 
+## V7 aggressive challenger & V3 Meta-Turbo switcher (branch `tomek`)
+
+Experimental high-upside challenger in [src/strategy.py](src/strategy.py) on offline research branch `tomek` (live API/trading is hard-disabled on `tomek`; do not merge branch `tomek` directly—copy only `src/strategy.py` and restore `CACHE = Path.home() / ".cache" / "sfhackathon" / "history"` if promoted).
+
+### What V7 does differently from pinned V3 and V4
+
+1. **120-day exponential recency weighting (`RECENCY_HALF_LIFE_DAYS = 120`)**: Weights recent months higher in all spread models so the challenger adapts rapidly to seasonal and competitor-regime shifts rather than averaging equally over 2+ years.
+2. **Dual-path spread ensemble (50% decomposed physical balancing law + 50% enhanced direct spread)**:
+   - **Physical path:** Fits separate models for the four underlying forecast errors (`load_err`, `wind_err` at `80% Ridge / 20% regHGB`; `solar_err`, `th_gap` at `50/50`) using regularized HGB (`lr=0.03, max_leaf_nodes=12, min_samples_leaf=100, l2=30`) to eliminate V3/V4 HGB overfitting, then maps predicted GW errors to EUR/MWh via a learned `Ridge(alpha=10)` balancing law.
+   - **Direct path:** `40% Ridge + 30% Huber + 30% regHGB` with zero-API gate-visible additions: daily outlook aggregates (`day_mean_util`, `day_max/min_util`, `day_mean_solar/wind/res`, daily provider dispersion), piecewise scarcity/curtailment kinks (`u_low_20`, `u_mid_20_30`, `u_high_40`, `u_high_48`), weather-scarcity interactions (`wind_x_util`, `solar_x_util`), and announced thermal capacity jumps (`th_jump_1d`, `th_jump_3d`).
+   - **Clearing price (`DA`):** Keeps lean V4 `Ridge + HGB` without DA residual correction (residual correction improved DA MAE but hurt re-cleared live P&L against rival curves).
+3. **Phase-aware selective "no-handbrake" execution (`BETA_EFF = 0.52`, `MARGIN = 4.5`, `REACH_CAP = 60`)**:
+   - **180 MW self-impact guard on flat hours:** When `cap_mw > 90`, widens base slope shading (`k_scale = 1.30`) and uses back-loaded rung weights (`[0.6..1.5]`) to avoid quadratic balancing feedback bleed (`~€4.87/MWh` at 180 MW) on noisy hours.
+   - **Same-Sign Pre-Gate Trend Accelerator:** Strictly PIT `pregate_sp24` (hours finished by `D−1 11:00 UTC`). When `|pregate_sp24| >= 8`, `|S_hat| >= 4`, and signs agree, cuts aligned margin to `1.4 EUR/MWh`, compresses slope (`0.60x`), boosts `beta_eff` by `+0.06`, widens opposite-side margin (`8.5 EUR/MWh`), and tapers opposite-side volume to `70%` (stops self-hedging into trends without ever shifting center against today's physical forecast).
+   - **High-Conviction Turbo:** When `|S_hat| >= 14 EUR/MWh`, applies aligned margin `1.8 EUR/MWh`, slope `0.70x`, `beta_eff + 0.06`, opposite margin `7.5 EUR/MWh`, and `70%` opposite cap.
+4. **Built-in Safe V3 anchor + Out-of-Fold Regime Meta-Switcher (`DEFAULT_MODE = "meta_turbo"`)**:
+   - Fits a Safe V3 spread head alongside V7 and trains a regularized `LogisticRegression(C=0.15)` meta-model on strictly time-ordered internal OOF daily counterfactuals (`PnL_V7 > PnL_V3`) using gate-visible daily features (signal magnitude, V3/V7 sign agreement, utilization, pre-gate trend/volatility).
+   - Outputs continuous weight `w_agg ∈ [0.50, 1.00]` blending the aggressive V7 book with the defensive V3 book (`mode` supports `"meta_turbo"`, `"aggressive"`, or `"safe_v3"`). `plan_orders()` runs in ~`74 ms` mean (`87 ms` p95) for 20s Phase 4 rounds (`fit_settlement()` ~`12 s` async in background).
+
+### Evidence & honest caveats
+
+- **21-month expanding walk-forward (exact curves, `FB = 0.01843 €/MWh/MW`):**
+  - **2023-07..2024-12 (549d) @ 60 MW:** `meta_turbo` `+€6,567k` (`+€2,391k` vs V3; `S5 +€1,364k`, `FB2x +€2,010k`); **@ 180 MW:** `+€14,289k` (`+€4,011k` vs V3; `S5 +€1,319k`, `FB2x +€1,237k`, positive in all 4 half-years).
+  - **Real live 2025-01..03-21 (80d, actual rival curves, zero 2025 training):** At exact historical `1/20 MW` phase caps, `meta_turbo` earned `+€222.5k` vs `+€101.1k` official `2Good2BeTrue` realized P&L (`+€121.4k`, 48/80 days won); re-cleared at `180 MW`: `+€5,043k` vs `+€3,437k` pinned V3 (`+€1,605k`, `t = +2.73`, `S5 +€1,199k`, `FB2x +€1,278k`).
+- **Caveats & known risks:**
+  - **Requires periodic refitting:** On a 446-day zero-refit blind holdout (trained only on 2023) at `180 MW`, stale 120-day recency weights kept positive `FB1x` (`+€1.35M`) but lost in `S5` (`−€692k`) and `FB2x` (`−€1.04M`) vs V3. Refit asynchronously every 7–14 simulated days in live play.
+  - **Winter-to-spring seasonal transition risk:** Underperformed V3 in March 2024 (`−€724k` @ 180 MW in zero-refit) and on 4 untouched live days `2025-03-22..25` (`+€20k` vs `+€61k` official at 20 MW; `+€136k` vs `+€333k` V3 at 180 MW) as 120-day weights lagged the sudden spring solar shift.
+  - **Higher tail variance:** Worst day at `180 MW` increases from `−€241k` (V3) to `−€356k..−€374k` (`V7` / `meta_turbo`).
+
 ## Running the live trader
 
 - Preview the current book with `uv run --locked python -m sfhackathon.strategy preview`.
