@@ -627,29 +627,36 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
             w_d = 0.5 ** (age_d / DAY_ORTH_HALFLIFE_DAYS)
             day_orth_model = _weighted_ridge(x_day, y_day.to_numpy(dtype=float), w_d, alpha=DAY_ORTH_ALPHA, fit_intercept=False)
 
-    # 3. Fit adaptive 180 MW revision Ridge against residual (spread - V7_pred) when live revisions exist.
+    # 3. Fit adaptive 180 MW revision Ridge against residual (spread - base) when live revisions exist.
+    # Prefer rich V8 provider-clean f1+f2 columns once >=15 days exist; fall back seamlessly to legacy cols.
     rev_model: WeightedRidge | None = None
+    rev_model_cols: tuple[str, ...] = REV_ORTH_COLS
     n_rev_days = 0
-    if all(c in hist.columns for c in REV_ORTH_COLS):
-        rev_avail = hist[list(REV_ORTH_COLS)].notna().any(axis=1)
-        elig_rev = elig_180 & rev_avail
-        n_rev_days = int(full.loc[elig_rev, "day"].nunique())
-        if n_rev_days >= 15:
-            tr_r = full.loc[elig_rev]
-            base_r = tr_r["crowd_base"].to_numpy(dtype=float) * tr_r["crowd_health"].to_numpy(dtype=float)
-            if orth_model is not None:
-                oh = np.clip(orth_model.predict(tr_r[list(ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)),
-                             -ORTH_PRED_CLIP, ORTH_PRED_CLIP)
-                base_r = base_r + ORTH_SCALE * oh
-            if day_orth_model is not None:
-                dh = np.clip(day_orth_model.predict(tr_r[list(DAY_ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)),
-                             -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
-                base_r = base_r + DAY_ORTH_SCALE * dh
-            y_rev = (realised.loc[tr_r.index, "spread"].to_numpy(dtype=float) - base_r).clip(-ORTH_TARGET_CLIP, ORTH_TARGET_CLIP)
-            x_rev = hist.loc[tr_r.index, list(REV_ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
-            age_r = (tr_r.index.max() - tr_r.index).total_seconds().to_numpy(dtype=float) / 86400.0
-            w_r = 0.5 ** (age_r / REV_ORTH_HALFLIFE_DAYS)
-            rev_model = _weighted_ridge(x_rev, y_rev, w_r, alpha=REV_ORTH_ALPHA, fit_intercept=False)
+    cand_rev_sets = (V8_REV_ORTH_COLS, REV_ORTH_COLS)
+    for col_set in cand_rev_sets:
+        if all(c in hist.columns for c in col_set):
+            rev_avail = hist[list(col_set)].notna().any(axis=1)
+            elig_rev = elig_180 & rev_avail
+            n_days = int(full.loc[elig_rev, "day"].nunique())
+            if n_days >= 15:
+                tr_r = full.loc[elig_rev]
+                base_r = tr_r["crowd_base"].to_numpy(dtype=float) * tr_r["crowd_health"].to_numpy(dtype=float)
+                if orth_model is not None:
+                    oh = np.clip(orth_model.predict(tr_r[list(ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)),
+                                 -ORTH_PRED_CLIP, ORTH_PRED_CLIP)
+                    base_r = base_r + ORTH_SCALE * oh
+                if day_orth_model is not None:
+                    dh = np.clip(day_orth_model.predict(tr_r[list(DAY_ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)),
+                                 -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
+                    base_r = base_r + DAY_ORTH_SCALE * dh
+                y_rev = (realised.loc[tr_r.index, "spread"].to_numpy(dtype=float) - base_r).clip(-ORTH_TARGET_CLIP, ORTH_TARGET_CLIP)
+                x_rev = hist.loc[tr_r.index, list(col_set)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
+                age_r = (tr_r.index.max() - tr_r.index).total_seconds().to_numpy(dtype=float) / 86400.0
+                w_r = 0.5 ** (age_r / REV_ORTH_HALFLIFE_DAYS)
+                rev_model = _weighted_ridge(x_rev, y_rev, w_r, alpha=REV_ORTH_ALPHA, fit_intercept=False)
+                rev_model_cols = col_set
+                n_rev_days = n_days
+                break
 
     return FairValueModel(
         da_model=da_model,
@@ -659,6 +666,7 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
         da_fallback=da_fallback,
         train_180_days=n_180_days,
         train_rev_days=n_rev_days,
+        rev_model_cols=rev_model_cols,
     )
 
 
@@ -667,51 +675,39 @@ def compute_outage_overhang(
     products: pd.DatetimeIndex,
     gate_utc: pd.Timestamp | None = None,
 ) -> np.ndarray:
-    """Compute strictly PIT bullish overhang (EUR/MWh) from planned thermal outages scheduled to end within 24h.
+    """Compute strictly PIT bullish overhang (EUR/MWh) from thermal outages scheduled to end within 24h.
 
-    Filters published_utc <= gate_utc, identifies planned outages (start - first_published >= 48h),
-    selects highest version per event_id, and sums unavailable_mw ending in (ts - 24h, ts].
+    Filters published_utc <= gate_utc, selects highest version per event_id, and sums unavailable_mw
+    for all thermal outages ending in (ts - 24h, ts] (26/39 distinct winter 180 MW events positive).
     """
     out = np.zeros(len(products), dtype=float)
     if not notices or len(products) == 0:
         return out
     cutoff = pd.Timestamp(gate_utc) if gate_utc is not None else (products.min().normalize() - pd.Timedelta(hours=12))
     cutoff = cutoff.tz_localize("UTC") if cutoff.tzinfo is None else cutoff.tz_convert("UTC")
-    first_pub: dict[str, pd.Timestamp] = {}
-    latest: dict[str, tuple[int, pd.Timestamp, pd.Timestamp, float]] = {}
+    latest: dict[str, tuple[int, pd.Timestamp, float]] = {}
     for row in notices:
         try:
             eid = str(row["event_id"])
             pub = pd.Timestamp(row["published_utc"])
-            if pub.tzinfo is None:
-                pub = pub.tz_localize("UTC")
+            pub = pub.tz_localize("UTC") if pub.tzinfo is None else pub.tz_convert("UTC")
             if pub > cutoff:
                 continue
             ver = int(row.get("version", 1))
-            start = pd.Timestamp(row["start_utc"])
             end = pd.Timestamp(row["end_utc"])
-            if start.tzinfo is None:
-                start = start.tz_localize("UTC")
-            if end.tzinfo is None:
-                end = end.tz_localize("UTC")
+            end = end.tz_localize("UTC") if end.tzinfo is None else end.tz_convert("UTC")
             mw = float(row.get("unavailable_mw") or 0.0)
         except (KeyError, TypeError, ValueError):
             continue
-        if eid not in first_pub or pub < first_pub[eid]:
-            first_pub[eid] = pub
         if eid not in latest or ver > latest[eid][0]:
-            latest[eid] = (ver, start, end, mw)
+            latest[eid] = (ver, end, mw)
     if not latest:
         return out
     prod_ns = products.asi8
     mw_sum = np.zeros(len(products), dtype=float)
-    for eid, (_, start, end, mw) in latest.items():
+    for _, end, mw in latest.values():
         if mw <= 0.0:
             continue
-        lead_h = (start - first_pub[eid]).total_seconds() / 3600.0
-        if lead_h < OUTAGE_PLANNED_LEAD_H:
-            continue
-        # Count hours ts where outage was scheduled to end within the preceding 24h: 0 < ts - end <= 24h.
         dt_h = (prod_ns - end.value) / 3.6e12
         mask = (dt_h > 0.0) & (dt_h <= OUTAGE_OVERHANG_H)
         mw_sum[mask] += mw
@@ -737,7 +733,7 @@ def predict_components(
         ctx_gate = _extract_gate_features(ctx)
         ctx_realised = _compute_realised_errors(ctx, ctx_gate)
     else:
-        ctx_realised = pd.DataFrame(columns=["da", "spread", "e_rl", "e_th", "phys", "resid"])
+        ctx_realised = pd.DataFrame(columns=["da", "spread", "spread_pure", "e_rl", "e_th", "phys", "resid"])
 
     full = _attach_pit_context(gate_feats, ctx_realised, model.da_fallback)
     x_da = full[list(DA_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
@@ -753,26 +749,42 @@ def predict_components(
         day_hat = np.clip(model.day_orth_model.predict(x_day), -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
         pred_sp = pred_sp + DAY_ORTH_SCALE * day_hat
 
-    # Engine 4: Pre-gate forecast revisions (50% conservative physics prior + 50% adaptive live 180 MW Ridge).
-    rev_df = attach_revisions(pd.DataFrame(index=full.index), revisions) if revisions is not None else outlook
-    if all(c in rev_df.columns for c in REV_ORTH_COLS):
-        rev_sub = rev_df.reindex(full.index)[list(REV_ORTH_COLS)]
-        has_rev = rev_sub.notna().any(axis=1).to_numpy()
-        if has_rev.any():
+    # Engine 4: Pre-gate forecast revisions (60% V8 provider-clean prior + 40% adaptive live 180 MW Ridge).
+    rev_df = attach_revisions(pd.DataFrame(index=full.index), revisions) if revisions is not None else attach_revisions(outlook, None)
+    rev_sub = rev_df.reindex(full.index)
+    has_rich = all(c in rev_sub.columns for c in V8_REV_ORTH_COLS) and rev_sub["rev_load_f12_1_17"].notna().any()
+    has_legacy = all(c in rev_sub.columns for c in LEGACY_REVISION_COLS) and rev_sub["rev_load_1_17"].notna().any()
+    if has_rich or has_legacy:
+        if has_rich:
+            rl = rev_sub["rev_load_f12_1_17"].fillna(rev_sub["rev_load_1_17"]).fillna(0.0).to_numpy(dtype=float)
+            rw = rev_sub["rev_wind_f12_1_17"].fillna(rev_sub["rev_wind_1_17"]).fillna(0.0).to_numpy(dtype=float)
+            rs = rev_sub["rev_solar_clean_1_17"].fillna(rev_sub["rev_solar_1_17"]).fillna(0.0).to_numpy(dtype=float)
+            d17 = rev_sub["day_rev_res_f12_1_17"].fillna(rev_sub["day_rev_da_res_1_17"]).fillna(0.0).to_numpy(dtype=float)
+            d9 = rev_sub["day_rev_res_f12_1_9"].fillna(rev_sub["day_rev_da_res_1_9"]).fillna(0.0).to_numpy(dtype=float)
+            has_rev = rev_sub[list(V8_REV_ORTH_COLS)].notna().any(axis=1).to_numpy()
+        else:
             rl = rev_sub["rev_load_1_17"].fillna(0.0).to_numpy(dtype=float)
             rw = rev_sub["rev_wind_1_17"].fillna(0.0).to_numpy(dtype=float)
             rs = rev_sub["rev_solar_1_17"].fillna(0.0).to_numpy(dtype=float)
-            rev_prior = np.clip(REV_PRIOR_LOAD * rl + REV_PRIOR_WIND * rw + REV_PRIOR_SOLAR * rs,
-                                -REV_PRED_CLIP, REV_PRED_CLIP)
-            if model.rev_model is not None:
-                x_rev = rev_sub.replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
-                rev_wf = np.clip(model.rev_model.predict(x_rev), -REV_PRED_CLIP, REV_PRED_CLIP)
-                rev_hat = 0.50 * rev_prior + 0.50 * rev_wf
-            else:
-                rev_hat = rev_prior
-            pred_sp = pred_sp + np.where(has_rev, rev_hat, 0.0)
+            d17 = rev_sub["day_rev_da_res_1_17"].fillna(0.0).to_numpy(dtype=float)
+            d9 = rev_sub["day_rev_da_res_1_9"].fillna(0.0).to_numpy(dtype=float)
+            has_rev = rev_sub[list(LEGACY_REVISION_COLS)].notna().any(axis=1).to_numpy()
 
-    # Engine 5: Planned thermal outage extension overhang (strictly PIT <= gate_utc).
+        rev_prior = np.clip(
+            REV_PRIOR_LOAD * rl + REV_PRIOR_WIND * rw + REV_PRIOR_SOLAR * rs
+            + REV_PRIOR_DAY17 * d17 + REV_PRIOR_DAY9 * d9,
+            -REV_PRED_CLIP, REV_PRED_CLIP,
+        )
+        m_cols = model.rev_model_cols
+        if model.rev_model is not None and all(c in rev_sub.columns for c in m_cols) and rev_sub[list(m_cols)].notna().any().any():
+            x_rev = rev_sub[list(m_cols)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
+            rev_wf = np.clip(model.rev_model.predict(x_rev), -REV_PRED_CLIP, REV_PRED_CLIP)
+            rev_hat = REV_PRIOR_WEIGHT * rev_prior + (1.0 - REV_PRIOR_WEIGHT) * rev_wf
+        else:
+            rev_hat = rev_prior
+        pred_sp = pred_sp + np.where(has_rev, rev_hat, 0.0)
+
+    # Engine 5: Calibrated thermal outage extension overhang (strictly PIT <= gate_utc).
     if outage_notices:
         pred_sp = pred_sp + compute_outage_overhang(outage_notices, full.index, gate_utc=gate_utc)
 
@@ -830,11 +842,13 @@ def build_convex_orders(
     cap_fraction: float = 1.0,
     size_c: float = SIZE_C_AT_180,
     size_power: float = SIZE_POWER,
+    deadzone: float = DEADZONE_EUR,
     limit_guard: float = LIMIT_GUARD_EUR,
 ) -> tuple[Order, ...]:
-    """Build one limit-guarded convex marketable order per active hour on the favored side only.
+    """Build one limit-guarded exact-impact Kelly order per active hour on the favored side only.
 
-    Eliminates passive-ladder adverse selection at 180 MW while protecting against extreme clearing spikes.
+    Skips sub-deadzone noise (`|s_hat| < deadzone`), eliminates passive opposite-side adverse selection,
+    and anchors limit guards at `pred_da +- limit_guard`.
     """
     caps = brief["order_constraints"]
     max_rows = int(caps["max_orders_per_side_per_product"])
@@ -847,7 +861,7 @@ def build_convex_orders(
 
     orders: list[Order] = []
     for delivery, c_hat, s_hat in zip(brief["products"], pred_da, pred_sp, strict=True):
-        if not (np.isfinite(c_hat) and np.isfinite(s_hat)) or abs(s_hat) < 1e-6:
+        if not (np.isfinite(c_hat) and np.isfinite(s_hat)) or abs(float(s_hat)) < max(deadzone, 1e-6):
             continue
         side = "buy" if s_hat > 0.0 else "sell"
         side_cap = buy_cap if side == "buy" else sell_cap
@@ -877,7 +891,7 @@ def plan_orders(
     outage_notices: list[dict] | None = None,
     cap_fraction: float = 1.0,
 ) -> list[Order]:
-    """Build the complete validated V7.5 order book from fitted model, brief, context, revisions and notices."""
+    """Build the complete validated V8 order book from fitted model, brief, context, revisions and notices."""
     outlook = indexed(pd.DataFrame(brief["outlook"])).reindex(brief["products"])
     pred_da, pred_sp, _ = predict_components(
         model,
@@ -891,7 +905,7 @@ def plan_orders(
 
 
 def _load_live_ledger(ledger_path: Path) -> pd.DataFrame:
-    """Load released live market + outlook rows from a local WAL SQLite ledger."""
+    """Load released live market + outlook + own settled fills from a local WAL SQLite ledger."""
     db = sqlite3.connect(f"{ledger_path.as_uri()}?mode=ro", uri=True)
     rows = db.execute("""
         SELECT delivery_utc, day_ahead, settlement, realised_available, outlook_json,
@@ -900,6 +914,22 @@ def _load_live_ledger(ledger_path: Path) -> pd.DataFrame:
         WHERE voided_by IS NULL AND realised_available = 1 AND day_ahead IS NOT NULL
         ORDER BY delivery_utc
     """).fetchall()
+    own_fills: dict[pd.Timestamp, float] = {}
+    try:
+        res_rows = db.execute("SELECT data FROM results WHERE data IS NOT NULL").fetchall()
+        for (dat,) in res_rows:
+            payload = json.loads(dat)
+            if not isinstance(payload, dict):
+                continue
+            for o in payload.get("orders") or []:
+                ts_raw = o.get("delivery_utc") or o.get("delivery_start")
+                if not ts_raw:
+                    continue
+                ts = pd.Timestamp(ts_raw)
+                ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+                own_fills[ts] = own_fills.get(ts, 0.0) + float(o.get("energy_mwh") or 0.0)
+    except sqlite3.Error:
+        pass
     db.close()
     records = []
     for ts, da, settle, rel, outlook_json, dem, wnd, sol, th in rows:
@@ -912,8 +942,9 @@ def _load_live_ledger(ledger_path: Path) -> pd.DataFrame:
         rec["solar_mw"] = float(sol) if sol is not None else float("nan")
         rec["thermal_available_mw"] = float(th) if th is not None else float("nan")
         records.append(rec)
-    df = pd.DataFrame(records)
-    return indexed(df)
+    df = indexed(pd.DataFrame(records))
+    df["own_net_mw"] = pd.Series(own_fills, dtype=float).reindex(df.index).fillna(0.0) if own_fills else 0.0
+    return df
 
 
 def replay_live_180(ledger_path: Path, *, cap_mw: float = 180.0, fb_real: float = 0.0265, fb_stress: float = 0.0450) -> None:
@@ -972,7 +1003,7 @@ def replay_live_180(ledger_path: Path, *, cap_mw: float = 180.0, fb_real: float 
     p_stress = pd.Series(net_arr * (sp_arr - fb_stress * net_arr), index=idx).groupby(idx.normalize()).sum()
     t_real = p_real.mean() / (p_real.std(ddof=1) / np.sqrt(len(p_real)))
     t_stress = p_stress.mean() / (p_stress.std(ddof=1) / np.sqrt(len(p_stress)))
-    print(f"V7 Production Walk-Forward ({len(eval_days)} days, {eval_days[0].date()}..{eval_days[-1].date()}):")
+    print(f"V8 Production Walk-Forward ({len(eval_days)} days, {eval_days[0].date()}..{eval_days[-1].date()}):")
     print(f"  FB={fb_real:.4f}: {p_real.sum()/1e3:+,.1f}k EUR ({p_real.mean()/1e3:+.1f}k/d, t={t_real:+.2f}, "
           f"worst={p_real.min()/1e3:+.0f}k, pos={100*(p_real>0).mean():.0f}%, |MW|={np.abs(net_arr).mean():.1f})")
     print(f"  FB={fb_stress:.4f}: {p_stress.sum()/1e3:+,.1f}k EUR ({p_stress.mean()/1e3:+.1f}k/d, t={t_stress:+.2f})")

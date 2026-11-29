@@ -301,6 +301,29 @@ class LiveMarketStore:
         combined = pd.concat([merged, ldf], axis=0, sort=False)
         return combined[~combined.index.duplicated(keep="last")].sort_index()
 
+    def _load_own_fills_from_db(self) -> dict[pd.Timestamp, float]:
+        """Load our team's settled signed net MWh per UTC hour from the local results table."""
+        fills: dict[pd.Timestamp, float] = {}
+        try:
+            rows = self._db.execute("SELECT data FROM results WHERE data IS NOT NULL").fetchall()
+        except sqlite3.Error:
+            return fills
+        for (dat,) in rows:
+            try:
+                payload = json.loads(dat)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(payload, dict):
+                continue
+            for o in payload.get("orders") or []:
+                ts_raw = o.get("delivery_utc") or o.get("delivery_start")
+                if not ts_raw:
+                    continue
+                ts = pd.Timestamp(ts_raw)
+                ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+                fills[ts] = fills.get(ts, 0.0) + float(o.get("energy_mwh") or 0.0)
+        return fills
+
     def _load_live_from_db(self) -> pd.DataFrame:
         rows = self._db.execute("""
             SELECT delivery_utc, day_ahead, settlement, realised_available, outlook_json,
@@ -311,6 +334,7 @@ class LiveMarketStore:
         """).fetchall()
         if not rows:
             return pd.DataFrame()
+        own_fills = self._load_own_fills_from_db()
         records = []
         for ts, da, settle, rel, outlook_json, dem, wnd, sol, th in rows:
             rec = json.loads(outlook_json)
@@ -324,7 +348,9 @@ class LiveMarketStore:
             records.append(rec)
         df = pd.DataFrame(records)
         df["delivery_utc"] = pd.to_datetime(df["delivery_utc"], utc=True)
-        return df.drop_duplicates(subset=["delivery_utc"], keep="last").set_index("delivery_utc").sort_index()
+        df = df.drop_duplicates(subset=["delivery_utc"], keep="last").set_index("delivery_utc").sort_index()
+        df["own_net_mw"] = pd.Series(own_fills, dtype=float).reindex(df.index).fillna(0.0) if own_fills else 0.0
+        return df
 
     def _build_context(self, live_frame: pd.DataFrame) -> pd.DataFrame:
         """Keep the latest 45 days of archive + live rows for instant 30-day physical lag lookups."""
@@ -423,7 +449,7 @@ class LiveMarketStore:
                 with self._lock:
                     self._active_model = model
                     self._fitted_live_count = completed_count
-                log(f"Refitted V7.5 model ({len(self._history)} archive + {completed_count} live hrs, "
+                log(f"Refitted V8 model ({len(self._history)} archive + {completed_count} live hrs, "
                     f"{model.train_180_days}d 180MW, {model.train_rev_days}d rev) in {time.monotonic() - t0:.2f}s")
             except Exception as error:
                 log(f"Background refit failed: {error}")
@@ -724,7 +750,7 @@ def run(client, db: sqlite3.Connection) -> None:
     commodities = load_commodities(summary.destination)
     revisions = load_revisions(summary.destination)
     store = LiveMarketStore(db, history, commodities, revisions)
-    log(f"Loaded V7.5 ({len(history)} archive + {store._fitted_live_count} live hrs, "
+    log(f"Loaded V8 ({len(history)} archive + {store._fitted_live_count} live hrs, "
         f"{store._active_model.train_180_days}d 180MW, {store._active_model.train_rev_days}d rev) for game {game_id}")
 
     with ThreadPoolExecutor(max_workers=4) as executor:

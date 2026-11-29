@@ -67,6 +67,22 @@ Auditing [update_v6.md](../update_v6.md) across all 345 real 180 MW days (`8,256
 - Adding Engine 4 (**50% physics prior + 50% adaptive live 180 MW Ridge**, clip `±€18`) lifted 44-day walk-forward P&L from `+€278k` (`+€6.3k/d`, `r = +0.115`, `FB45 +€103k`) to **`+€1,392k` (`+€31.6k/d`, `r = +0.208`, `t = +2.05`, `FB45 +€1,120k`)**.
 - Engine 5 adds a strictly PIT conservative planned-outage extension overhang (`+0.0025 EUR/MWh/MW`, cap `+€12`) from `/api/game/outage-notices` (`~0.07s` fetch) for planned outages (`lead >= 48h`) ending within the preceding 24h.
 
+## V8 Upgrade: Self-Debiased Crowd + Provider-Clean Revisions + Exact Curve Calibration
+
+Auditing 453 settled 180 MW days (`2026-11-23..2028-02-18`), 95 live revision days, 59 rich winter forecast/notice days, and 18 exact piecewise-cleared `day_ahead_curves` days (`2027-12-15..2027-12-31`) measured exact 180 MW total self-impact at **`λ_tot = λ_DA (0.00670) + λ_settle (0.01843) = 0.02513 EUR/MWh/MW`** and validated six upgrades over V7.5:
+1. **Own-fill self-debiasing (`+0.0251·own_net_mw`):** Adding our settled `energy_mwh` (from `results`, strictly lag-2) back to `resid` and `crowd_health` stops our own 100–180 MW trades from eroding `crowd_base` (`r = -0.027 → +0.000..+0.010`, `MSE -11.1` on 22 active Dec 2027 trading days).
+2. **Higher daily crowd weight (`LAM_DAY = 0.90` vs `0.75`):** Strictly improved `crowd_base` correlation in `4/4` quarters (`+0.119 → +0.124`, winter `+0.131 → +0.136`).
+3. **Uncrowded curvature `da_res_curv` added to `HR7`:** Zero crowding (`rs = +0.009`) and stable across both halves (`H1 −0.041 / H2 −0.035` over 452 days) ahead of Spring/Summer 2028 solar peaks.
+4. **Provider-clean (`f1+f2`) + dual-horizon (`1_9` & `1_17`) + 24h day-mean revisions:** `f3` revisions are 100% crowded (`rs = +0.348`), whereas `f1+f2` (`0.30·f1 + 0.70·f2`), clean solar (`0.40·f1 + 0.45·f2 + 0.15·f4`), and 24h day means (`day_rev_1_9 = +0.219` in 2028, `rev_solar_1_17 = −0.242` in summer 2027) preserve both winter wind/load and summer solar alpha (`60%` physics prior + `40%` adaptive Ridge, backward compatible with legacy rows).
+5. **Calibrated all-outage 24h extension overhang:** `26/39` distinct winter outage events ending in `(ts-24h, ts]` were positive (`v7_err = +0.102`, slope `+0.013`); upgraded to `all_end_24h` at `+0.006 EUR/MWh/MW`, cap `+€14`.
+6. **Exact-impact linear Kelly sizing (`15·|S|` for `|S| >= 1.5 EUR`, `da_hat ± 45 EUR` guard):** Lifted 384d Sharpe (`t = +2.98 → +3.23`), improved worst day (`−€325k → −€300k`), and added `+€378k` under `FB45`.
+
+| Benchmark | V7.5 | **V8 (LIVE)** |
+|---|---:|---:|
+| 59 Winter 180 MW days (`FB26` / `FB45`) | `+€369k` / `−€98k` (`r=+0.125`) | **`+€1,223k` / `+€719k` (`r=+0.199`)** |
+| 18 Exact piecewise-cleared DA curve days | `+€514.7k` (`+€30.3k/d`) | **`+€1,054.9k` (`+€62.1k/d`)** |
+| 433-day full 180 MW base replay (no rev/notices) | `+€4,890k` (`t=+2.98`) | **`+€4,932k` (`t=+2.97`, `worst=−€299k`)** |
+
 ## Caveats
 
 - Built specifically for the **180 MW crowded phase** (`resid` tracking was negative in the 60 MW phase where virtual crowding was 3× smaller).
