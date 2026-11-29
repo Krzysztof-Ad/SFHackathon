@@ -699,7 +699,10 @@ def plan_orders(
     outlook = attach_commodities(outlook, commodities)
     outlook = attach_revisions(outlook, revisions)
     _, _, fair = predict_components(model, outlook, history_context=history_context)
-    profile = load_ladder_profile(brief["order_constraints"])
+    try:
+        profile = load_ladder_profile(brief["order_constraints"])
+    except Exception:  # noqa: BLE001 - a hand-edited profile must never stop the writer
+        profile = None
     if profile is not None:
         try:
             tilt_shift = spread_tilt(outlook, profile["tilt"])
