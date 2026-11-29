@@ -1,0 +1,19 @@
+{
+  "registered": "2026-11-29 00:53:45.112651+00:00",
+  "delivery_at_registration": "2026-03-15",
+  "round_id": "d48c6309-6b93-40fb-b1c2-51a4df3917ab",
+  "first": "2026-03-19",
+  "last": "2026-03-30",
+  "short": "If original predeadline V5 physical_spread < -15 EUR/MWh and predicted V3 net at corrected pre-gate V5 DA is >= -6 MW, lower the single most competitive native 6 MW ask by up to EUR5/MWh. Limit by V5 DA+raw_physical_spread+5 and native inside bid+0.0001.",
+  "long": "Mirror rule when V5 physical_spread > +15 and native forecast net <= +6 MW. Raise only inside 6MW bid, capped by fair-5 and native inside ask-0.0001.",
+  "reverse": "Identical selected short hours and move, but raise the original inside ask instead.",
+  "comparators": [
+    "native",
+    "full_original_untrailed_V5",
+    "selective_short",
+    "symmetric_long",
+    "short_reverse"
+  ],
+  "stress": "Re-clear every book against same published rivals. Report observed settlements, FB1=.01843*(new net minus actual net) response, 5/15 per changed net MWh, exclude best two dates. No outside inference about private leader orders.",
+  "recency": "Historical chronological blocks Aug1-Sep30, Oct1-Nov30, Dec1-Jan12, Jan13-Feb26; later independent forward March19-30."
+}
