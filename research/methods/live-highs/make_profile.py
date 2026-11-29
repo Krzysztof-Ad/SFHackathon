@@ -20,12 +20,12 @@ L = np.linspace(0.0, 1.0, 10) ** 1.35
 NATIVE = 4.5 + 30.5 * L
 
 
-def entry(k, clip, buy=(4.5, 14.0), sell=(4.5, 14.0), midday=range(10, 16), mid_min=18.0, day=0.0, shape=0.0):
+def entry(k, clip, buy=(4.5, 14.0), sell=(4.5, 14.0), midday=range(10, 16), mid_min=18.0, day=0.0, shape=0.0, lean=0.0):
     """Return one cap's profile entry; k = 0 omits the tilt; day adds the day-level forecast (day_coef.json)."""
     out = {
         "buy_offsets": (buy[0] + buy[1] * L).round(4).tolist(), "buy_weights": [1.0] * 10,
         "sell_offsets": (sell[0] + sell[1] * L).round(4).tolist(), "sell_weights": [1.0] * 10,
-        "center_shift": 0.0, "shape_b": shape, "shape_clip": 10.0,
+        "center_shift": 0.0, "shape_b": shape, "shape_clip": 10.0, "net_lean_c": lean,
     }
     if midday:
         outer = NATIVE[NATIVE >= mid_min].round(4).tolist()
@@ -50,13 +50,14 @@ if __name__ == "__main__":
     parser.add_argument("--clip180", type=float, default=None, help="tilt clip at 180 MW (default: --clip)")
     parser.add_argument("--day", type=float, default=0.0, help="weight of the day-level forecast in the tilt level (0..1)")
     parser.add_argument("--shape", type=float, default=0.0, help="shrink of V3's intraday fair profile in the center (0..0.5)")
+    parser.add_argument("--lean", type=float, default=0.0, help="EUR/MWh center lean per unit of yesterday's net position over cap")
     parser.add_argument("--install", action="store_true")
     args = parser.parse_args()
     # 180 MW uses span 18: within 5% of span 14 at the estimated settlement feedback and 12% better at twice it.
     k180 = args.k if args.k180 is None else args.k180
     clip180 = args.clip if args.clip180 is None else args.clip180
-    profile = {"60": entry(args.k, args.clip, day=args.day, shape=args.shape),
-               "180": entry(k180, clip180, buy=(4.5, args.span180), sell=(4.5, args.span180), day=args.day, shape=args.shape)}
+    profile = {"60": entry(args.k, args.clip, day=args.day, shape=args.shape, lean=args.lean),
+               "180": entry(k180, clip180, buy=(4.5, args.span180), sell=(4.5, args.span180), day=args.day, shape=args.shape, lean=args.lean)}
     target = Path(args.out)
     temporary = target.with_suffix(".next")
     temporary.write_text(json.dumps(profile))

@@ -37,6 +37,7 @@ def build(first="2025-07-31"):
     outlook = pd.DataFrame([json.loads(j) for j in market.outlook_json], index=market.index).drop(
         columns=["delivery_utc"], errors="ignore")
     rows, residual, bad = [], [], 0
+    net_by_day = {}  # mean net filled MW per hour of each delivery day, as the writer reads it for the lean
     query = ("SELECT r.round_id, r.evidence, s.data FROM rounds r JOIN results s USING(round_id) "
              "WHERE r.state='accepted' AND s.complete=1 AND s.data IS NOT NULL ORDER BY r.rowid")
     for round_id, evidence, data in db.execute(query):
@@ -46,6 +47,8 @@ def build(first="2025-07-31"):
         orders = pd.DataFrame(res["orders"])
         orders["delivery_utc"] = pd.to_datetime(orders.delivery_utc, utc=True)
         day = orders.delivery_utc.iloc[0].date().isoformat()
+        signed = orders.filled_mw.where(orders.side == "buy", -orders.filled_mw)
+        net_by_day[day] = float(signed.groupby(orders.delivery_utc).sum().mean())
         path = CURVES / f"{day}.parquet"
         if day < first or not path.exists():
             continue
@@ -60,6 +63,9 @@ def build(first="2025-07-31"):
         if profile:
             out_day = outlook.reindex(hrs)
             shift = cand.spread_tilt(out_day, profile.get("tilt")) + profile.get("center_shift", 0.0)
+            previous = (orders.delivery_utc.iloc[0].date() - pd.Timedelta(days=1)).isoformat()
+            if profile.get("net_lean_c") and previous in net_by_day:
+                shift = shift + profile["net_lean_c"] * float(np.clip(net_by_day[previous] / cap, -1.0, 1.0))
             shape_b = float(profile.get("shape_b", 0.0))
             if shape_b:
                 # center = fair + shift - b * (fair - mean fair): invert it with the day's mean of (center - shift).
