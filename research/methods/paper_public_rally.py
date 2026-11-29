@@ -182,12 +182,15 @@ def grade(book, accepted, ack, raw, curves):
         settlement, official_price = given[["realised_price_eur_mwh", "day_ahead_price_eur_mwh"]].iloc[0]
         official_fills = tuple(given.groupby("side").filled_mw.sum().reindex(["buy", "sell"]))
         residual, _ = validate_reinsertion(z, arrays(given), official_price, official_fills)
+        observed_spread = settlement - official_price
+        if abs(given.pnl_eur.sum() - (official_fills[0] - official_fills[1]) * observed_spread) > .01:
+            raise ValueError(f"Official cash does not reconcile at {h}")
         bid, ask, mw = native[:, i]
         for policy, reduced in actions.items():
             price, (b0, b1), (s0, s1) = fill_bounds(residual, (bid, ask, mw, mw * (0.5 if reduced else 1)))
             span = settlement - price
             bounds = sorted(((b0-s1)*span, (b1-s0)*span))
-            rows.append((d, h, policy, reduced, (b0-s0)*span, b0, s0, span, *bounds))
+            rows.append((d, h, policy, reduced, (b0-s0)*span, b0, s0, span, observed_spread, *bounds))
     return rows
 
 
@@ -273,13 +276,15 @@ def run(args):
             }, "direct":book["decision"]["direct1"]})
         except (OSError, StopIteration, KeyError, ValueError, TypeError) as error:
             print("Unavailable", day, type(error).__name__, str(error), flush=True)
-    frame = pd.DataFrame(rows, columns=["day","time","policy","reduced","cash","buy","sell","spread","low","high"])
+    frame = pd.DataFrame(rows, columns=[
+        "day", "time", "policy", "reduced", "cash", "buy", "sell", "spread", "observed_spread", "low", "high"
+    ])
     frame.to_parquet(args.output / "grades.parquet", index=False)
     pd.DataFrame(decisions).to_csv(args.output / "decisions.csv", index=False)
     summary(frame, (("historical_early",[d for d in history if d < SPLIT]),
                     ("historical_late",[d for d in history if d >= SPLIT]),
                     ("registered_forward",cohort),
-                    ("strict_book_frozen",[d["day"] for d in decisions if d["source"]=="book_frozen"])))
+                    ("book_frozen_subset",[d["day"] for d in decisions if d["source"]=="book_frozen"])))
 
 
 if __name__ == "__main__":

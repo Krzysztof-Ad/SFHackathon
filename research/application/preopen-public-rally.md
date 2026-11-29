@@ -40,3 +40,18 @@ uv run python research/methods/paper_public_rally.py \
 ```
 
 Add `--watch 700` to capture on future gates registered in the same local manifest. [Observer and scorer](../methods/paper_public_rally.py) · [Official auction reclearing](first-wider-phase-grading.md)
+
+## Prospective December 14–25
+
+All twelve registered gates had immutable predeadline input evidence. December 14–18 use those sealed inputs, and December 19–25 also have the complete quote and size decisions frozen before deadline. All twelve signals used D−2. Ten selected pairs were directly observed before the elected opening bound, and two used the conservative age rule. The nine paired observations of a D−1 board during its next open round came 1.24–24.70 seconds after the actual opening.
+
+| Overlay | Active days | Gross edge EUR | Edge excluding best two EUR | €5/MWh stressed edge EUR |
+|---|---:|---:|---:|---:|
+| Rally | 5 | −5,851.55 | −6,546.25 | −6,895.29 |
+| Inverse rally | 7 | −14,933.06 | −15,435.93 | −17,068.03 |
+| Mean direct spread > €1 | 8 | −5,015.73 | −5,710.43 | −5,839.44 |
+| Unverified D−1 | 6 | −8,720.33 | −9,415.03 | −10,604.07 |
+
+Native earned €47,622.59 and the rally book earned €41,771.04. The seven fully frozen books alone lost €2,133.31 relative to native. All alternative book queue cash bounds collapsed. The next day's mean published settlement-minus-clearing spread averaged +€0.45/MWh after a rally and −€5.54 otherwise. The five rally books still delivered only one winning cash change. The cash evidence does not support automatically changing native exposure based on this scoreboard threshold.
+
+The prospective registration digest is `74f1cf015994c53c12e3fd42a707941e5679f31f06ca49e2dab1d05896a402c9`, the combined grades digest is `bb3df98feca0d58b89ad4625b919e5937c2888baa9e94f6ea8717f80ca9c45fd`, and the timing diagnostics digest is `4ac85acfa024ce8cc0b034ce7a1d9dce091e9b4db79633533e3aced4c1008c99`.
