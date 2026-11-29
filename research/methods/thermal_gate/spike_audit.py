@@ -12,7 +12,9 @@ from notice_routing import NATIVE
 from physical import error, v3
 
 
-def audit(days):
+def audit(days, output=None):
+    """Rebuild the native DA and spread; optionally save verified hourly components for a selected period."""
+    result = []
     hist = v3.indexed(pd.read_parquet(ARCHIVE / "prices_hourly")).dropna(
         subset=[v3.CLEAR, v3.SETTLE]
     )
@@ -74,6 +76,19 @@ def audit(days):
             raise ValueError(f"Native center is not verified for {ds}: {mismatch}")
         actual = physical.loc[idx]
         spread = actual[v3.SETTLE] - actual[v3.CLEAR]
+        if output is not None:
+            result.append(
+                pd.DataFrame(
+                    dict(
+                        native_da=da,
+                        native_spread=sp,
+                        center=center,
+                        realized_da=actual[v3.CLEAR],
+                        realized_spread=spread,
+                    ),
+                    index=idx,
+                )
+            )
         print(
             ds,
             "maximum native center mismatch",
@@ -84,9 +99,14 @@ def audit(days):
             error(actual).mean().round().to_dict(),
         )
 
+    if output is not None:
+        pd.concat(result).to_parquet(output)
+
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("days", nargs="+")
+    p.add_argument("--components", help="Optional hourly Parquet destination")
+    args = p.parse_args()
     with threadpool_limits(limits=1):
-        audit(p.parse_args().days)
+        audit(args.days, args.components)
