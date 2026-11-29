@@ -43,3 +43,14 @@ Public comparisons use each interval's actual scoreboard change for gex, aLLMigh
 The evening rule registered from the authoritative public status at November 28 23:59:52.192 UTC, while the simulated November 27 delivery auction remained open. The next 12 delivery dates are November 28 through December 9, inclusive. The recorder writes native prices, full rung MW, qualifying products and alternative side MW before a final same-round open-status check. A verified submitted V3 ledger book and its original receipt can supply the baseline when the allocation snapshot is delayed. On a mixed trial it requires the explicitly saved pre-submission full V3 shadow. An additional report restricts comparisons to intervals fully covered by standalone before-deadline books. [Observer](evening_deferral.py)
 
 The November 28 standalone book confirmation was missed. Native V3 had already been accepted at 00:00:07.846 UTC and the original V5 forecast sealed at 00:00:28.267 UTC, both before that auction's 00:00:30 deadline. The alternative for that date can therefore be calculated from the scope-fixed rule and independent predeadline inputs. The grader labels this date separately, and the dedicated-book-only table excludes any public interval touching it. The original registered dates are retained.
+
+## Forward outcome
+
+Across November 28–December 9, the evening rule earned **€34,227.61** versus native **€30,952.82** and reverse **€27,900.12**. Of 58 gate-qualified hours, 20 actually changed net fills, by a combined 116.91 MWh. Withholding the sell avoided €4,043 of losing sales and gave up €780 of winning sales. Changed clearing prices contributed €11.39. The €3,274.79 edge retained €1,672.97 after its best date was removed, €2,690.23 at €5 per incremental MWh and €1,521.12 at €15. Six dates improved, three worsened and three tied. Restricting to the 11 dedicated predeadline books gives a €2,992.75 edge, or €2,468.20 under the €5 stress.
+
+| Exact official noon cuts | Evening sell removal | Native V3 | Reverse | gex | aLLMighty | Els |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All 11 complete intervals, 264 hours | €31,312 | €27,660 | €23,526 | €192,858 | €135,581 | €236,425 |
+| 10 intervals using dedicated books throughout, 240 hours | €35,773 | €32,403 | €28,483 | €176,377 | €119,827 | €236,487 |
+
+The first row uses the presealed-input reconstruction for the initial 12 hours of the first noon window. The alternative beat native by €3,652 over the matched 264 hours. The smallest of the three fixed peer returns still exceeded it by €104,269. The full-day and official-noon sums differ because 12-hour boundary slices belong to adjoining public releases. [Forward data by official cutoff](evening_forward_windows.csv) · [Daily cash and fill sensitivity](evening_forward_days.csv)
