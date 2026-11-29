@@ -1,0 +1,55 @@
+"""Write the ladder profile JSON that the live/v3-highs writer reads at every round.
+
+Usage: python make_profile.py OUT.json [--k 0.5] [--clip 10] [--install]
+The profile is the verified candidate for both the 60 and 180 MW caps: span-14 ladder on both sides,
+all sell MW on the outer native offsets (>= 18 EUR) for delivery hours 10..15 UTC, and the center
+moved by k * clip(S_hat) with the linear spread forecast in s_hat_coef.csv. --install also appends
+the profile to ladder-history.jsonl with the current UTC time so shadow.py can recover each center.
+"""
+import argparse
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).parent
+WORK = Path.home() / ".local/state/sfhackathon/research/live-highs"
+L = np.linspace(0.0, 1.0, 10) ** 1.35
+NATIVE = 4.5 + 30.5 * L
+
+
+def entry(k, clip, buy=(4.5, 14.0), sell=(4.5, 14.0), midday=range(10, 16), mid_min=18.0):
+    """Return one cap's profile entry; k = 0 omits the tilt."""
+    out = {
+        "buy_offsets": (buy[0] + buy[1] * L).round(4).tolist(), "buy_weights": [1.0] * 10,
+        "sell_offsets": (sell[0] + sell[1] * L).round(4).tolist(), "sell_weights": [1.0] * 10,
+        "center_shift": 0.0,
+    }
+    if midday:
+        outer = NATIVE[NATIVE >= mid_min].round(4).tolist()
+        out["hour_overrides"] = [{"hours": list(midday), "sell_offsets": outer, "sell_weights": [1.0] * len(outer)}]
+    if k > 0:
+        coef = pd.read_csv(HERE / "s_hat_coef.csv", index_col=0)
+        out["tilt"] = {"k": k, "clip": clip, "intercept": float(coef.intercept.iloc[0]),
+                       "features": {name: [float(r.mu), float(r.sd), float(r.beta)] for name, r in coef.iterrows()}}
+    return out
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("out")
+    parser.add_argument("--k", type=float, default=0.5)
+    parser.add_argument("--clip", type=float, default=10.0)
+    parser.add_argument("--install", action="store_true")
+    args = parser.parse_args()
+    profile = {cap: entry(args.k, args.clip) for cap in ("60", "180")}
+    target = Path(args.out)
+    temporary = target.with_suffix(".next")
+    temporary.write_text(json.dumps(profile))
+    temporary.replace(target)  # atomic, the writer never sees a half-written file
+    if args.install:
+        with (WORK / "ladder-history.jsonl").open("a") as log:
+            log.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "profile": profile}) + "\n")
+    print("wrote", target)

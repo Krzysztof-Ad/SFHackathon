@@ -4,6 +4,7 @@
 
 ## At the trading desk
 
+- [[application/v3-tight-ladder-and-tilt|Live ladder profile: tighter span, midday sells and physical tilt]]
 - [[methods/strong-v3/README|Strong V3 signals, cap utilization and high-day returns]]
 
 - [[application/v3-profits-during-highs|Actual exposure and rival profits on high-spread days]]

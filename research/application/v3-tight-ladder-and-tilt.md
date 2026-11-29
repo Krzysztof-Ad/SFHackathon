@@ -1,0 +1,39 @@
+# A tighter V3 ladder, midday sell pull-back and a physical tilt
+
+**Live since 01:47 UTC on 29 November 2026** (first book: delivery day 2026-07-01, 60 MW). The writer runs release `c96eee0` from branch `live/v3-highs`. It is pinned V3 plus an optional ladder profile, `~/.local/state/sfhackathon/live/ladder.json`, read at every round. With no profile the book is byte-identical to `f0b3bba`. [Writer change](https://github.com/Krzysztof-Ad/SFHackathon/tree/live/v3-highs) · [Profile generator](../methods/live-highs/make_profile.py)
+
+## Why V3 loses on high-spread days
+
+Across 298 native 60 MW days (2025-07-31 to 2026-05-25), V3 earned €1.19m. It made €1.07m on the 65 days whose mean spread was below −€30/MWh and lost €160k on the 68 days above +€30, where its mean net position was short. In hindsight the hourly spread is about 93% explained by the realised residual-load forecast error (slope ≈ €0.0184/MWh per MW), so a high day is a physical surprise. Daily mean spread has a lag-1 autocorrelation of 0.08. Since March 2026 clearing has sat about €12 above V3's center and the book has been persistently 20 MW short. [Hourly ledger table](../methods/live-highs/ledger_hours.py)
+
+## Evidence
+
+Every figure below re-clears the alternative book against rivals' released orders with our accepted rungs removed. Reinserting the accepted book reproduces official clearing and fills on 7,009 hours. Rivals' orders are fixed. Settlement moves €0.01843/MWh against each MW of changed net position. The 180 MW column triples our MW against the 60 MW-era rival books, so it is a proxy. [Harness](../methods/live-highs/harness.py) · [Combination study](../methods/live-highs/combo.py)
+
+| Book, change versus native V3 | 60 MW Δ | Paired daily t | Days > +€30 | 180 MW proxy Δ | 180 MW at 2× feedback |
+|---|---:|---:|---:|---:|---:|
+| Span 14 instead of 30.5 | +€379k | 2.59 | −€85k | +€582k | +€103k |
+| Span 14, midday sells on outer rungs | +€449k | 4.00 | +€303k | +€884k | +€490k |
+| Same plus tilt k = 0.5, clip €10 (live) | +€656k | 4.16 | +€394k | +€1,365k | +€793k |
+| Same plus tilt k = 1 | +€904k | 3.44 | +€545k | +€1,741k | +€764k |
+
+The live rule, for both the 60 and 180 MW caps:
+
+- Center = V3 fair + 0.5 × clip(Ŝ, ±10). Ŝ is a ridge forecast of settlement minus clearing from gate forecasts only: each forecaster's deviation from the auction's forecast mix, wind and solar level, residual load over announced thermal capacity, and hour dummies. Its walk-forward correlation with the spread is 0.12. [Predictor](../methods/live-highs/physical_tilt.py) · [Deployed coefficients](../methods/live-highs/s_hat_coef.csv)
+- Ten equal rungs per side at 4.5 + 14 × linspace(0, 1, 10)^1.35 from the center.
+- For delivery hours 10–15 UTC, all sell MW sits on five rungs €18.31–35 above the center. Inner sells there faced a mean spread near +€8 in both halves of the sample.
+
+Independent reviewers reproduced the ladder and midday results and found no gate leakage. The tilt alone is weaker (t = 1.87 at 60 MW, most of its gain in the first half), which is why it runs at half strength with a clip. Shifting the center toward recent clearing, following or fading rival pressure, and walk-forward conditional tables added nothing after verification. [Reviewer scripts](../methods/live-highs/)
+
+## Caveats
+
+- Ladder constants were chosen in-sample from a neighbourhood that is positive in every quarter at 60 MW. The third quarter (December–February) is the weakest for every variant and is slightly negative at 180 MW with the tilt.
+- No 180 MW rival book has been observed. Re-grade after the first settled 180 MW rounds with `shadow.py`.
+- The worst replayed day for the live rule is −€86k at 60 MW and −€247k on the 180 MW proxy.
+
+## Operating it
+
+- Change settings without a restart: `uv run python research/methods/live-highs/make_profile.py ~/.local/state/sfhackathon/live/ladder.json --k 0.5 --clip 10 --install`.
+- Return to the native V3 book at the next round: delete `~/.local/state/sfhackathon/live/ladder.json`.
+- Return to the pinned release: `python3 src/deploy_live.py f0b3bba`.
+- Compare accepted books with the native ladder on released curves: `cd research/methods/live-highs && uv run python shadow.py 2026-07-01`.
