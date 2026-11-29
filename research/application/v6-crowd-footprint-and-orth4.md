@@ -1,0 +1,47 @@
+# V6: Multi-horizon Crowd-Footprint Tracker + Orthogonal Edges (`Orth4`) + Convex Limit-Guarded Execution
+
+## Summary
+
+In Phase 4 (`180 MW` per side, `2026-11-23` onward), rival virtual bidding tripled and inverted standard physical spread forecasts (`corr(phys_hat, phys) = +0.227`, `corr(phys_hat, resid) = −0.550`, net `corr(phys_hat, spread) = −0.019`). Passive symmetric ladders centered on physical fair value (V3/V4 style) lost **−€1,265k** over 189 walk-forward days (`−€6.7k/day`, `t = −1.29`) due to adverse selection and crowd pushback.
+
+**V6** (`src/strategy.py`, `src/live.py` on `main`) exploits the two largest structural edges in the 180 MW phase:
+
+1. **Multi-horizon Crowd-Footprint Tracker (`resid = spread − (0.0178·e_rl − 0.0095·e_th)`):**
+   - Strips out ~90% of weather variance (`std` drops from `€63.3/MWh` to `€26.2/MWh`), isolating the persistent aggregate virtual-bidding impact of the ~20 rival teams.
+   - Tracks per-hour `resid` strictly lagged by `2` days (`days <= D−2`, zero `D−1` leakage), clipped at `±€80/MWh`, blended across 3 horizons (`hl = 5d / 12d / 25d`, weights `0.45 / 0.35 / 0.20`), circularly smoothed across adjacent hours (`h−1, h, h+1`), and combined as `intraday_dev + 0.75 × day_mean`.
+   - Adapts automatically as rival crowding rotates across seasons (e.g., midday `09–14 UTC` flipping from `−€15..−€21` in winter to `+€10..+€15` in May–June).
+2. **Four Clean Economically Invariant Orthogonal Edges (`Orth4`):**
+   - Heavily regularized zero-intercept weighted Ridge (`alpha = 600`, `120d` recency half-life, trained strictly on 180 MW days `<= D−2` against `spread − crowd_base`, clipped `±€25`, scaled `0.75×`):
+     - `wind_std`: wind forecaster disagreement (uncertainty drives asymmetric positive balancing cost).
+     - `res_gap`: `mean_res − da_res` (uncrowded forecaster-mix bias).
+     - `res_ramp_1h`: hourly residual-load ramp (thermal ramp derating).
+     - `m_erl_pm`: strictly pre-gate `D−1` morning (`00:00–10:00 UTC`, ended by `11:00 UTC < 12:00 UTC` gate) realised residual-load error applied to `11:00–23:00 UTC` — **fades rival bots' over-crowded momentum trades** (`corr(m_erl, resid) = −0.293`, `corr(m_erl, spread[11..23]) = −0.112`).
+3. **Convex High-Conviction Sizing + Limit-Guarded Marketable Execution:**
+   - Places **one order per active hour on the favored side only** (no adversely selected passive counter-ladder): `q = min(cap, (cap / 180) × 11.0 × |S_hat|^1.25)`.
+   - Limit price anchored at `da_hat ± €45/MWh` (clamped to brief bounds), preserving 99.6% of marketable P&L while guarding against extreme clearing spikes.
+   - Sub-second fit (`< 0.2s`) and `< 5ms` incremental hot-path D-1 ingestion for the `20s` clock.
+
+## Walk-Forward Evidence (Zero Leakage)
+
+Evaluated strictly walk-forward via production `sfhackathon.strategy.plan_orders()` across **212 settled 180 MW days (`2026-12-13..2027-07-12`)**, charging own realistic combined DA + settlement impact (`FB = 0.0265 EUR/MWh/MW`, i.e., `€4.77/MWh` at full 180 MW) and extreme 2× stress (`FB = 0.0450 EUR/MWh/MW`, `€8.10/MWh` at 180 MW):
+
+| Model / Execution (180 MW) | Realistic `FB=0.0265` | Per day | Daily `t` | Worst day | Extreme `FB=0.0450` (`t`) | Untouched 23d Holdout (`Jun 20..Jul 12`) |
+|---|---:|---:|---:|---:|---:|---:|
+| Passive ladder (`da_hat + phys_hat`, 189d) | −€1,265k | −€6.7k | −1.29 | −€235k | −€1,948k (−1.97) | — |
+| Pure `phys_hat` marketable (189d) | −€2,682k | −€14.2k | −1.70 | −€357k | −€4,268k (−2.70) | — |
+| Raw spread `hour_ewm15` marketable (189d) | −€10k | −€0.1k | −0.01 | −€155k | −€767k (−1.17) | — |
+| **V6 Production (`slow(5,12,25) + Orth4`, Conv + Guard ±45, 212d)** | **+€4,486k** | **+€21.2k** | **+3.45** | **−€164k** | **+€3,314k (+2.56)** | **+€470k (+€20.4k/d)** |
+
+Monthly net P&L (`FB = 0.0265`): `2026-12: +682k`, `2027-01: +418k`, `2027-02: +406k`, `2027-03: +931k`, `2027-04: +161k`, `2027-05: +1,287k`, `2027-06: +672k`, `2027-07 (partial 12d): −71k` (**7/7 full months positive**, `57%` positive days, mean `|MW| = 89.9 MW`).
+
+## Caveats
+
+- Built specifically for the **180 MW crowded phase** (`resid` tracking was negative in the 60 MW phase where virtual crowding was 3× smaller).
+- Local replay charges linear self-impact (`0.0265` and `0.0450 EUR/MWh/MW`) rather than exact per-hour `day_ahead_curves` re-clearing, and does not model dynamic rival retaliation if competitors rapidly reverse their positions.
+- Can still experience single-day drawdowns around `−€150k..−€200k` when large day-level weather surprises oppose the trailing crowd bias.
+
+## Commands
+
+- Walk-forward replay on local ledger: `uv run --locked python -m sfhackathon.strategy replay`
+- Live read-only preview: `uv run --locked python -m sfhackathon.strategy preview`
+- Deploy after committing: `python3 src/deploy_live.py COMMIT_SHA` (rollback to V3: `python3 src/deploy_live.py f0b3bba`).

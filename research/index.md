@@ -4,6 +4,7 @@
 
 ## At the trading desk
 
+- [[application/v6-crowd-footprint-and-orth4|V6 180 MW model: multi-horizon crowd-footprint tracker + Orth4 + convex limit-guarded execution]]
 - [[application/v3-tight-ladder-and-tilt|Live ladder profile: tighter span, midday sells and physical tilt]]
 - [[methods/strong-v3/README|Strong V3 signals, cap utilization and high-day returns]]
 

@@ -1,4 +1,4 @@
-"""Run the V4 live trader with fresh pre-decision D-1 data ingestion, WAL storage and async refitting."""
+"""Run the V6 live trader with incremental pre-gate D-1 ingestion, WAL storage and sub-second refitting."""
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -35,7 +35,7 @@ STATE = Path.home() / ".local" / "state" / "sfhackathon" / "live"
 ENTRY_MARGIN = 1.5  # Seconds required to begin preparing a round.
 SUBMIT_MARGIN = 0.7  # Seconds required to send a prepared PUT.
 POLL_IDLE = 0.5  # Fast polling between rounds for 60s -> 30s -> 20s cadence.
-CONTEXT_DAYS = 45  # Keep 45 days in hot-path context for 30-day rolling physical error lags.
+CONTEXT_DAYS = 90  # Keep 90 days in hot-path context for multi-horizon (5/12/25d) crowd EWMA.
 REGISTRATION_ID = "5b000001-7c41-43bb-a38e-89ad9581b881"
 
 
@@ -189,16 +189,66 @@ class LiveMarketStore:
         with self._lock:
             return self._active_model, self._commodities, self._context_frame
 
+    def _rows_from_payload(self, payload: dict) -> pd.DataFrame:
+        """Convert a single get_round_data() payload into an indexed hourly DataFrame without full DB reload."""
+        days_voided = {str(d["delivery_day"]): d.get("voided_by") for d in payload.get("days", [])}
+        outlook_by_ts = {}
+        for row in payload.get("outlook", []):
+            ts = row.get("delivery_start") or row.get("delivery_utc")
+            if ts is not None:
+                key = ts.astimezone(timezone.utc).isoformat() if isinstance(ts, datetime) else str(ts)
+                outlook_by_ts[key] = {k: v for k, v in row.items() if k not in {"delivery_start", "delivery_end"}}
+        fund_by_ts = {}
+        for row in payload.get("realised_fundamentals", []):
+            ts = row.get("delivery_start")
+            if ts is not None:
+                key = ts.astimezone(timezone.utc).isoformat() if isinstance(ts, datetime) else str(ts)
+                fund_by_ts[key] = row
+        records = []
+        for row in payload.get("market", []):
+            ts = row.get("delivery_start")
+            if ts is None:
+                continue
+            key = ts.astimezone(timezone.utc).isoformat() if isinstance(ts, datetime) else str(ts)
+            if days_voided.get(key[:10]) is not None:
+                continue
+            da = row.get("day_ahead_price_eur_mwh")
+            outlook = outlook_by_ts.get(key)
+            if da is None or not outlook:
+                continue
+            rec = dict(outlook)
+            rec["delivery_utc"] = key
+            rec[CLEAR] = float(da)
+            rel = bool(row.get("realised_available"))
+            settle = row.get("settlement_price_eur_mwh")
+            rec[SETTLE] = float(settle) if (rel and settle is not None) else float("nan")
+            fund = fund_by_ts.get(key) or {}
+            for col in ("demand_mw", "wind_mw", "solar_mw", "thermal_available_mw"):
+                val = fund.get(col)
+                rec[col] = float(val) if val is not None else float("nan")
+            records.append(rec)
+        if not records:
+            return pd.DataFrame()
+        df = pd.DataFrame(records)
+        df["delivery_utc"] = pd.to_datetime(df["delivery_utc"], utc=True)
+        return df.drop_duplicates(subset=["delivery_utc"], keep="last").set_index("delivery_utc").sort_index()
+
     def ingest_hot_round_data(self, payload: dict | None) -> None:
-        """Immediately fold fresh D-1 released market & fundamentals into hot-path context before inference."""
+        """Incrementally fold fresh D-1 released market & fundamentals into hot-path context in <5ms."""
         if not payload:
             return
         if self._upsert_round_data(payload) > 0:
-            new_live = self._load_live_from_db()
-            new_ctx = self._build_context(new_live)
+            delta = self._rows_from_payload(payload)
+            if delta.empty:
+                return
             with self._lock:
+                if self._live_frame is not None and not self._live_frame.empty:
+                    merged = pd.concat([self._live_frame, delta], axis=0, sort=False)
+                    new_live = merged[~merged.index.duplicated(keep="last")].sort_index()
+                else:
+                    new_live = delta
                 self._live_frame = new_live
-                self._context_frame = new_ctx
+                self._context_frame = self._build_context(new_live)
 
     def save_live_revisions(self, rev_df: pd.DataFrame) -> None:
         """Persist freshly computed live forecast revisions so future refits include them."""
@@ -355,8 +405,8 @@ class LiveMarketStore:
             comm_copy = self._commodities.copy()
             rev_copy = self._live_revisions.copy()
             completed_count = int(live_copy[SETTLE].notna().sum()) if not live_copy.empty else 0
-            # Expanding weekly refit cadence (~7 simulated days = 168 hrs) avoids chasing 1-day noise.
-            if completed_count < self._fitted_live_count + 72:
+            # V6 refits in <0.2s, so refreshing every 24 newly completed hours keeps Orth4 sharp with zero GIL lag.
+            if completed_count < self._fitted_live_count + 24:
                 return
             self._refit_running = True
 
@@ -367,7 +417,8 @@ class LiveMarketStore:
                 with self._lock:
                     self._active_model = model
                     self._fitted_live_count = completed_count
-                log(f"Refitted V4 model ({len(self._history)} archive + {completed_count} live hrs) in {time.monotonic() - t0:.2f}s")
+                log(f"Refitted V6 model ({len(self._history)} archive + {completed_count} live hrs, "
+                    f"{model.train_180_days}d 180MW) in {time.monotonic() - t0:.2f}s")
             except Exception as error:
                 log(f"Background refit failed: {error}")
             finally:
@@ -536,25 +587,14 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         brief = fut_brief.result()
         book = fut_book.result()
 
-        # Step 2: Fetch forecast revisions while ingesting fresh D-1 data into SQLite/context!
-        fut_rev = (
-            executor.submit(_soft_fetch_revisions, client, delivery_day)
-            if (deadline_mono - time.monotonic()) > 4.0 else None
-        )
+        # Step 2: Fold fresh pre-gate D-1 data into hot-path context before inference (V6 needs no forecast revisions).
         if fut_data is not None:
             try:
                 wait_data = max(0.2, min(1.5, deadline_mono - time.monotonic() - 2.5))
                 store.ingest_hot_round_data(fut_data.result(timeout=wait_data))
             except Exception:
                 pass
-
         live_rev = None
-        if fut_rev is not None:
-            try:
-                wait_rev = max(0.2, min(1.8, deadline_mono - time.monotonic() - 2.5))
-                live_rev = fut_rev.result(timeout=wait_rev)
-            except Exception:
-                live_rev = None
 
         if str(brief.get("round_id", round_id)) != round_id or str(brief.get("game_id", game_id)) != game_id:
             raise ValueError("Brief identifier mismatch")
@@ -635,7 +675,8 @@ def run(client, db: sqlite3.Connection) -> None:
     commodities = load_commodities(summary.destination)
     revisions = load_revisions(summary.destination)
     store = LiveMarketStore(db, history, commodities, revisions)
-    log(f"Loaded V4 ({len(history)} archive + {store._fitted_live_count} live hrs, {len(revisions)} rev hrs) for game {game_id}")
+    log(f"Loaded V6 ({len(history)} archive + {store._fitted_live_count} live hrs, "
+        f"{store._active_model.train_180_days}d 180MW) for game {game_id}")
 
     with ThreadPoolExecutor(max_workers=3) as executor:
         while True:
