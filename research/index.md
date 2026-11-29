@@ -4,6 +4,8 @@
 
 ## At the trading desk
 
+- [How often do large native V3 spreads predict direction and pay for additional fills?](methods/thermal_gate/large_spread_calls.md)
+
 - [Does refreshing V3’s previous-day inputs improve its submitted book?](methods/thermal_gate/failures.md#refreshing-the-previous-days-inputs)
 
 - [Physical spread and corrected clearing price, independent April–May curve replay](methods/thermal_gate/README.md) · [V5 pure physical after June 3](methods/thermal_gate/v5.md) · [V5.2 zero-feed wind and thermal routes](methods/thermal_gate/v52.md) · [Thermal notices and renewable-shortfall paper gates](methods/thermal_gate/notices.md) · [Morning PV downside and the spread](methods/thermal_gate/solar_tail.md) · [Directional exposure from one native 6 MW rung](methods/thermal_gate/directional_rung.md) · [Withholding a potentially adverse native sell](methods/thermal_gate/sell_deferral.md) · [Gate probability of a positive daily spread](methods/thermal_gate/README.md#gate-probability-of-a-positive-daily-spread) · [Floor and sunset transmission](methods/thermal_gate/README.md#floor-and-sunset-price-response) · [V3 loss attribution and a gate-known switch](methods/thermal_gate/failures.md)

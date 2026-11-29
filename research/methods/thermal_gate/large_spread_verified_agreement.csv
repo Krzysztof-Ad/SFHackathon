@@ -1,0 +1,3 @@
+threshold,hours,exact_calls,monthly_calls,same_qualification_and_side,same_side_calls,mean_abs_spread_error
+12,936,488,583,0.7681624,427,5.6132562
+15,936,409,488,0.7873932,349,5.6132562

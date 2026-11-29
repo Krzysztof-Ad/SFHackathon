@@ -1,5 +1,7 @@
 # Current trading strategy
 
+On 39 days with reconstructed V3 heads matching every submitted midpoint, March and April calls above €15/MWh hit 53.55% and earned €1.63 per hypothetical directional MWh. Moving one 6 MW rung lost €8,958 after modeled feedback and a €5 charge per changed MWh. [Verified spread and fill audit](research/methods/thermal_gate/large_spread_calls.md#verified-native-heads-on-39-march-and-april-days)
+
 A paper replay of the 60 MW native ladder shifted only its fair value using refreshed D−1 inputs. It lost €1,621 against V3 on seven later days, or €8,745 after a €5 charge per changed net MWh. [Paired replay and daily results](research/methods/thermal_gate/failures.md#refreshing-the-previous-days-inputs)
 
 V3 release `f0b3bba` is the live baseline and default fallback. It resumed its normal 20 MW book after the three-book calibration trial. The candidate earned −€541.47 against −€433.52 for the original V3 limits at the same 1 MW size. [Settled live comparison](research/application/auction-challengers.md#three-live-calibration-books-against-pinned-v3)
