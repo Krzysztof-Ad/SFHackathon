@@ -41,7 +41,7 @@ def batch(curve,bid,ask,settle,qactual,reference=None):
     net=b-a;cash=net*(settle-px);qcost=FB*net*(net-qactual);fb=cash-qcost;idxbase=np.where(config.cap==60,base[60],base[180])
     return np.array([np.ones_like(cash),cash,fb,cash-2*qcost,b+a,np.abs(net-net[idxbase]),cash-5*(b+a),(bu-b+au-a)*np.abs(settle-px),np.full(len(cash),fb[base[180]]-3*fb[base[60]])]).T
 
-def live(ds):
+def live(ds,on_hour=None):
     """Strip the actually accepted 60 MW team book then price the full simulated size/shape grid."""
     nf=NATIVE/f'ladders-{ds}.json';end=(pd.Timestamp(ds)+pd.Timedelta(days=1)).date();cv=DATA/f'curves-{ds}-{end}.parquet'
     if not nf.exists() or not cv.exists():return
@@ -58,7 +58,9 @@ def live(ds):
         market=auc.normalize_prices(*cs.get_group(t)[auc.CURVES].to_numpy().T);orig=auc.arrays(o);fills=o.groupby('side').filled_mw.sum();op=o.day_ahead_price_eur_mwh.iloc[0];settle=o.realised_price_eur_mwh.iloc[0]
         residual,_=auc.validate_reinsertion(market,orig,op,(fills.buy,fills.sell));n=ns[t];b,a,_,_=auc.arrays(n);b=np.sort(b)[::-1];a=np.sort(a)
         actual_b,actual_a,actual_bmw,_=orig;idx=np.argsort(-actual_b);ref=(op,fills.buy,fills.sell,(actual_b[idx],np.sort(actual_a),actual_bmw[idx]))
-        result+=batch(residual,b,a,settle,fills.buy-fills.sell,ref)
+        values=batch(residual,b,a,settle,fills.buy-fills.sell,ref)
+        result+=values
+        if on_hour is not None:on_hour(t,values,o.pnl_eur.sum())
     return result
 
 def archive(month,labels,before_day=None):
