@@ -40,6 +40,22 @@ The blend is Ŝ = hourly forecast + 0.5 × (day-level forecast − the hourly fo
 
 The first promotion attempt of the release that supports the blend timed out under CPU load from research jobs and rolled back automatically. The rounds at 02:06:05 and 02:06:35 UTC went without a book. Research scripts now run through `run.sh` on one low-priority thread.
 
+## Fifty small ideas and three forecast upgrades (02:15–02:36 UTC)
+
+Five Opus agents each proposed ten changes (rung geometry, forecast shaping, center corrections from yesterday's auction, regimes and sizing, auction mechanics). Fifty Haiku agents coded and graded one idea each against the live rule with `quick.py`, and Opus reviewers re-implemented the three that passed the screen. Forty-seven ideas were flat or negative, including volatility- or disagreement-scaled spans, winter tilt damping, deadzones and power transforms of the forecast, marketable blocks, rival-pressure spans and feedback-capped sizing. [Tester](../methods/live-highs/quick.py) · [Idea scripts](../methods/live-highs/)
+
+| Idea | 60 MW Δ vs live | 180 MW proxy Δ vs live | Reviewer |
+|---|---:|---:|---|
+| Pull each hour's center toward the day's mean V3 fair by b = 0.05–0.10 | +€59k to +€94k (t ≈ 2) | +€191k to +€302k (t ≈ 2.1) | Paper-only: gain sits in the first half; newest 50 days flat at b = 0.05 |
+| Lean with yesterday's net position (center ± €4 when we were more than 30% filled) | +€38k (t = 1.2) | +€167k (t = 1.6) | Paper-only: first half negative |
+| Scale the tilt by renewable forecaster disagreement | +€30k (t = 0.6) | +€159k (t = 1.5) | Paper-only: did not reproduce at 60 MW |
+
+The first is live at b = 0.075 with a €10 clip (release `3a0a67e`, profile field `shape_b`). The second needs yesterday's clearing inside the bidding path, which the pinned writer only has with a one-round lag; with that lag the effect vanished.
+
+Three attempts to improve the hourly forecast itself did not clear the bar. Pooling the 2023–2024 archive lost €16k to €374k (the zero-team market maps forecaster disagreement to the spread differently). Day means of forecast revisions gained €77k and €205k at one ridge strength (t = 1.0) and failed at its neighbours. Hour-block interactions of solar level, wind level, utilisation and disagreement gained €28k and €73k (t = 0.7). [Archive pooling](../methods/live-highs/a4_pool.py) · [Revisions](../methods/live-highs/r4_rev.py) · [Feature tests](../methods/live-highs/c4_features.py)
+
+The non-physical part of the spread (spread minus the fitted effect of realised residual-load and thermal errors, a proxy for the teams' aggregate position) has a standard deviation of €15 in the 20 MW phase and €19–21 at 60 MW. Its autocorrelation is 0.6 at one hour and at most 0.13 at 24 hours, so yesterday's value is no usable signal. [Residual persistence](../methods/live-highs/crowd_resid.py)
+
 ## Checks on days the study never saw
 
 The study data ended on 2026-05-25. On the following 37 delivery days (May 26 to July 1, all native books) the same rule earned €84k more than native at 60 MW and €184k more on the 180 MW proxy. Native lost €30k and €115k over those days: clearing averaged €15 above V3's center, the book was short every day, and clearing minus center no longer predicted the spread. The midday sell pull-back carried most of that gain. On the first 11 delivery days traded with the profile (July 1 to 11), the accepted books earned €116k against €91k for the native ladder re-cleared at the same centers. [Recent-period grading](../methods/live-highs/recent.py) · [Profile-era replay](../methods/live-highs/harness2.py)

@@ -25,7 +25,7 @@ from harness2 import L, deployed_s_hat, load2, rule_book  # noqa: E402
 _hours, _residual = load2()
 _day = _hours.index.normalize()
 _REC = pd.Timestamp("2026-05-26", tz="UTC")
-LIVE = {1.0: dict(k=1.5, clip=30.0, span=14.0), 3.0: dict(k=1.0, clip=20.0, span=18.0)}
+LIVE = {1.0: dict(k=1.0, clip=20.0, span=14.0), 3.0: dict(k=1.0, clip=20.0, span=18.0)}
 RESULTS = WORK / "ideas_results.jsonl"
 
 
@@ -103,8 +103,19 @@ def make_book(scale, s=None, k=None, clip=None, span_buy=None, span_sell=None, b
                      midday=midday, mid_min=mid_min, scale=scale, extra_shift=center_shift)
 
 
+def blend_with_day(hourly):
+    """Return the live-style blend for a NEW hourly forecast array: hourly + 0.5 * (day model - hourly's day mean).
+
+    The day model is the stored walk-forward day-level forecast (pred2); where it is missing the blend is `hourly`."""
+    hourly = np.asarray(hourly, float)
+    p2 = pd.read_parquet("pred2_s_hat.parquet").s_hat.reindex(_hours.index)
+    day_pred = p2.groupby(_day).transform("mean").to_numpy()
+    own_mean = pd.Series(hourly, index=_hours.index).groupby(_day).transform("mean").to_numpy()
+    return np.where(np.isfinite(day_pred), hourly + 0.5 * (day_pred - own_mean), hourly)
+
+
 def live_book(scale):
-    """The book the writer posts now (60 MW: k 1.5, clip 30, span 14; 180 MW: k 1, clip 20, span 18)."""
+    """The book the writer posts now (60 MW: k 1, clip 20, span 14; 180 MW: k 1, clip 20, span 18)."""
     return make_book(scale)
 
 
