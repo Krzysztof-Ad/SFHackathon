@@ -45,10 +45,16 @@ if __name__ == "__main__":
           f"worst {pnl.min()/1e3:+.0f}k, positive days {(pnl > 0).mean():.2f}; by week " + " ".join(f"{v/1e3:+.0f}" for v in wk))
 
 
-def blended_targets(c, cap, weight_empirical=0.5):
-    """Targets from the average of the crowd-fade signal and the observed 180 MW-era within-day profile."""
+def blended_targets(c, cap, weight_empirical=0.5, halflife_days=30.0):
+    """Targets from the average of the crowd-fade signal and the observed 180 MW-era within-day profile.
+
+    The observed profile weights each day by 0.5 ** (age / halflife_days), so it follows seasonal drift."""
     s, g, cr = hour_signal()
-    emp = (cr.spread - cr.spread.groupby(cr.index.normalize()).transform("mean")).groupby(cr.index.hour).mean().reindex(range(24)).to_numpy()
+    day = cr.index.normalize()
+    dev = cr.spread - cr.spread.groupby(day).transform("mean")
+    age = (day.max() - day).days.to_numpy()
+    wgt = 0.5 ** (age / halflife_days)
+    emp = np.array([np.average(dev[cr.index.hour == h], weights=wgt[cr.index.hour == h]) for h in range(24)])
     blend = (1 - weight_empirical) * s + weight_empirical * emp
     blend = blend - blend.mean()
     return np.clip(c * blend, -cap, cap), blend, cr

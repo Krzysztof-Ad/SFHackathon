@@ -82,6 +82,24 @@ The 180 MW phase began at 03:00 UTC (delivery day 2026-11-23). The book ran at f
 
 Profile changes during the phase: 03:18 UTC half tilt, 120 MW active, span 12 and a crowd hour profile; 03:21 UTC no tilt, no lean, no hour profile, 36 MW active, span 18. The 180 MW replay proxy (our MW tripled against 60 MW-era rival books) did not anticipate the change in rival behaviour.
 
+## The crowd offsets the forecast at 180 MW
+
+Each spread splits into a physical part (0.0178 × realised residual-load error − 0.0095 × thermal gap) and a residual. The components of the hourly forecast were correlated with both. [Component check](../methods/live-highs/parts180.py)
+
+| Forecast component | 60 MW era: physical / residual / spread | 180 MW era: physical / residual / spread |
+|---|---|---|
+| Forecaster disagreement | +0.20 / −0.23 / +0.12 | +0.20 / −0.40 / −0.01 |
+| Hour-of-day terms | +0.07 / −0.03 / +0.06 | +0.01 / −0.22 / −0.10 |
+| Whole forecast | +0.29 / −0.38 / +0.15 | +0.18 / −0.48 / −0.06 |
+
+The forecast still predicts the physical part. The residual now moves against it about one for one: rivals trade the same public signals and their combined position shifts settlement by as much as the signal is worth. A walk-forward model of both parts predicted each (correlation +0.22 with the physical part, +0.47 with the residual) and their sum had no correlation with the spread. [Two-part model](../methods/live-highs/crowd_model.py)
+
+The hour-of-day terms carry no physical information at 180 MW and the crowd still trades them, so fading them works. In a walk-forward test on 59 days the faded hour pattern had a correlation of +0.09 with the spread in both halves and +0.14 within days. Held as a plain position of c MW per EUR of signal with our own settlement feedback charged, it earned €229k at c = 5 (t = 1.75, worst day −€30k) and €370k at c = 10 with a 180 MW limit (t = 1.45, worst day −€60k) over 58 days. The same signal with its sign reversed lost €831k inside a ladder. In 21-day blocks the observed within-day profile kept a positive correlation with the positions (0.76, 0.45, 0.56, 0.95, 0.21). [Walk-forward fade](../methods/live-highs/crowd_fade.py) · [Book and position tests](../methods/live-highs/fade_book.py) · [Drift by block](../methods/live-highs/profile_drift.py)
+
+The live profile holds clip(10 × p, ±150) MW per hour, where p averages the faded hour pattern and the observed within-day spread profile of the 180 MW days (30-day half-life). Each hour gets one marketable rung on the favoured side, €39 through the V3 center, and the rest of the cap is parked €400 away. The first ten settled days earned €79k with fills within 1 MW of target. [Targets and profile](../methods/live-highs/hour_block.py) · [Monitor](../methods/live-highs/hb_monitor.py)
+
+Open risks: the profile is partly fitted on the days it was graded on; the local test ignores our effect on the clearing price; the midday pattern weakened in the latest 13 days as simulated spring approaches; and rivals may refit.
+
 ## Caveats
 
 - Ladder constants were chosen in-sample from a neighbourhood that is positive in every quarter at 60 MW. The third quarter (December–February) is the weakest for every variant and is slightly negative at 180 MW with the tilt.
