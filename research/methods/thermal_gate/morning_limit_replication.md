@@ -26,3 +26,26 @@ SFH_THERMAL_DATA="$THERMAL_DATA" uv run python \
 ```
 
 [Reproducible observer and scorer](replicate_morning_limit.py) · [First forward window](directional_rung.md)
+
+## Results
+
+The amended window contains all 12 eligible delivery days with fully assembled paper books before deadline. All 288 products matched released curves and the official book. The registration and amendment digests are `ee25ab0932a2e4569a08cf2f013a5e46b2acdaf2106c76da842659bc2b0a28ea` and `15ca9bb4e51faae794ec72e57b613c2c8ced941668e64755d41c4a011a465f43`. The final independent November 26 book froze at 23:59:14.630 UTC, 15.37 seconds before its cutoff.
+
+| Window | Policy | Gross EUR | Edge EUR | Drop best EUR | €5/MWh edge EUR | €5/MWh drop best EUR | €15/MWh edge EUR | €15/MWh drop best EUR |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Nov 15–26 full book freezes | Native | 67,265.24 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| Nov 15–26 full book freezes | Fair-limited buy | 72,199.02 | +4,933.78 | +2,189.65 | +3,643.78 | +1,079.65 | +1,063.78 | −1,140.35 |
+| Nov 15–26 full book freezes | Reverse placebo | 64,993.54 | −2,271.69 | −2,901.42 | −2,901.69 | −3,441.42 | −4,161.69 | −4,521.42 |
+| Nov 15–26 full book freezes | Marketable morning buy | 74,729.41 | +7,464.17 | +4,616.87 | +5,334.17 | +2,666.87 | +1,074.17 | −1,233.13 |
+| Nov 14–25 with Nov 14 input reconstruction | Native | 75,361.68 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| Nov 14–25 with Nov 14 input reconstruction | Fair-limited buy | 82,297.77 | +6,936.09 | +4,191.96 | +5,616.09 | +3,051.96 | +2,976.09 | +771.96 |
+| Nov 14–25 with Nov 14 input reconstruction | Reverse placebo | 73,048.96 | −2,312.72 | −2,942.44 | −2,912.72 | −3,452.44 | −4,112.72 | −4,472.44 |
+
+The fair rule changed one native quote in 53 products and changed net fills in 43. It preserved the full original book on November 16 and 19. On November 22 it moved four quotes and both fills and cash were unchanged. Across the twelve book-frozen days it beat native on six, trailed on three and tied on three. Both ledgers recorded the same worst day cash of −€11,800.19. The fair rule changed 258 absolute signed MWh and the marketable comparison changed 426. November 14 had no standalone candidate freeze. Its independently stored V5 and native inputs were frozen at 23:53:16.960 and 23:53:17.273 UTC. That reconstructed date adds €2,211.37, so report both windows separately.
+
+| Matched noon-to-noon releases | Native and actual team rounded EUR | Fair-limited EUR | Reverse EUR | aLLMighty aLLMonds EUR | gex EUR | Els Quantre Fantàstics EUR |
+|---|---:|---:|---:|---:|---:|---:|
+| 11 within November 15–26 | 65,352.98 | 70,029.06 | 62,924.58 | 27,445.62 | 144,754.62 | 75,161.26 |
+| 11 within November 14–25 | 50,630.18 | 55,354.90 | 48,317.46 | −33,382.68 | 106,066.44 | 18,397.29 |
+
+Each public window matched the team's actual result within €1. The fair-limited book improved our paper return by €4,676.08 across the amended peer intervals. The peers' aggregate scores are observed. Rival quotes and settlement remain fixed for the counterfactual. The SHA-256 digests of the original and amended hourly results are `845f08daabc7e3bb3fa0c9e28687fd37333bc44368bb719a6f240479ddda9289` and `0ccede5d0d04ddd26cf7cc387f91ad1ce234a312c0040b126af4ebafc7b66676`.
