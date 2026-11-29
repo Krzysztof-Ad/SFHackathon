@@ -8,6 +8,8 @@
 - [[application/v5-market-phase|Switching between full V5 and native V3]]
 - [[application/v3-buffer-forward|Fresh tests of narrower 60 MW quotes]]
 
+- [[fresh_market_20261128/README|Independent market strategy comparison]]
+
 | Decision | Where to look |
 |---|---|
 | How do the leading teams earn their advantage? | [Public return attribution and execution tests](application/top-three-public-returns.md) |

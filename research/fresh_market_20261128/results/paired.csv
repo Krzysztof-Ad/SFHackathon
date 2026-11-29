@@ -1,0 +1,25 @@
+stage,method,comparison,days,mean_eur_day,lo95,hi95
+validation,curves,conditional - buy,165,7845.669,3540.048,12931.598
+validation,curves,conditional - sell,165,1010.631,-2826.506,4593.338
+validation,curves,conditional - flat,165,4344.062,2672.906,6063.681
+validation,curves,conditional - hourly,165,7056.994,3617.226,11047.36
+validation,curves,conditional - revision,165,30.643,-2351.819,2487.995
+validation,curves,conditional - analog,165,403.809,-1178.36,1937.387
+holdout,curves,conditional - buy,91,535.984,-4488.481,6824.795
+holdout,curves,conditional - sell,91,11873.437,4505.532,19559.454
+holdout,curves,conditional - flat,91,6139.045,2973.204,9487.111
+holdout,curves,conditional - hourly,91,3770.403,-1934.894,10397.844
+holdout,curves,conditional - revision,91,1931.202,-1443.782,5902.153
+holdout,curves,conditional - analog,91,3481.585,913.701,5934.069
+live,curves,conditional - buy,80,2106.553,-3650.086,8274.507
+live,curves,conditional - sell,80,7187.042,1154.36,14033.347
+live,curves,conditional - flat,80,4575.644,1866.869,7457.581
+live,curves,conditional - hourly,80,4921.541,1491.931,8787.453
+live,curves,conditional - revision,80,-661.297,-4006.562,2259.445
+live,curves,conditional - analog,80,656.772,-1095.763,2288.383
+live,marks,conditional - buy,80,2047.614,-3730.601,8225.417
+live,marks,conditional - sell,80,7160.063,1133.941,13983.051
+live,marks,conditional - flat,80,4603.838,1901.163,7466.292
+live,marks,conditional - hourly,80,4862.801,1443.898,8733.845
+live,marks,conditional - revision,80,-686.213,-4033.54,2228.849
+live,marks,conditional - analog,80,669.766,-1095.573,2329.858

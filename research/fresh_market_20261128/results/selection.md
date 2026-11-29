@@ -1,0 +1,1 @@
+The prespecified validation metric selected **conditional** at 20 MW per side. Its curve-replayed €716,770 compared with €711,714 for revision and €650,142 for analog. The final historical window and live P&L were evaluated after this selection. The €5,056 lead over revision is small relative to daily variation.

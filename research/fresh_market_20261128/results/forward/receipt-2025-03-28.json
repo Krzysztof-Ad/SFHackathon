@@ -1,0 +1,17 @@
+{
+  "day": "2025-03-28",
+  "round_id": "1620f49d-4d1e-4b61-b96d-58ceed0abc50",
+  "history_revision": 0,
+  "gate": "2025-03-27 12:00:00+00:00",
+  "server_start": "2026-11-28 20:55:06.138395+00:00",
+  "server_after_save": "2026-11-28 20:55:10.819899+00:00",
+  "deadline": "2026-11-28 20:56:00+00:00",
+  "constraints": {
+    "max_buy_mw_per_product": 20.0,
+    "max_sell_mw_per_product": 20.0,
+    "max_orders_per_side_per_product": 1,
+    "price_floor_eur_mwh": -500.0,
+    "price_cap_eur_mwh": 1200.0
+  },
+  "book_sha256": "6e590b364f63e027f8e5fc9ddfa6033903aae02be833ea174bb32988ee208cd4"
+}
