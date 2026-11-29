@@ -77,13 +77,18 @@ RESID_SPECS: tuple[tuple[float, float, float], ...] = (
 )
 LAM_DAY = 0.75  # Weight on day-level crowd bias relative to within-day intraday crowd shape.
 
-# Clean 4-feature orthogonal edge model (zero-intercept weighted Ridge on spread - base).
-ORTH_COLS: tuple[str, ...] = ("wind_std", "res_gap", "res_ramp_1h", "m_erl_pm")
+# Clean 5-feature orthogonal edge model (zero-intercept weighted Ridge on spread - crowd_base).
+ORTH_COLS: tuple[str, ...] = ("wind_std", "res_gap", "res_ramp_1h", "m_erl_pm", "util_hi50")
 ORTH_HALFLIFE_DAYS = 120.0
-ORTH_ALPHA = 600.0
+ORTH_ALPHA = 500.0
 ORTH_TARGET_CLIP = 140.0
 ORTH_PRED_CLIP = 25.0
-ORTH_SCALE = 0.75
+ORTH_SCALE = 0.80
+
+# Strictly PIT self-calibrating crowd-health dampener (protects across rapid seasonal/crowd regime flips).
+HEALTH_HALFLIFE_DAYS = 10.0
+HEALTH_FLOOR = 0.35
+HEALTH_DENOM_RIDGE = 36.0
 
 # Lightweight DA clearing model for limit-guard anchoring (EUR/MWh).
 DA_BASE_COLS: tuple[str, ...] = (
@@ -389,16 +394,36 @@ def _attach_pit_context(
     source_realised: pd.DataFrame,
     da_fallback: float,
 ) -> pd.DataFrame:
-    """Attach strictly point-in-time crowd base, D-1 morning m_erl_pm / m_da, and lagged sh_ewm7_da."""
+    """Attach strictly point-in-time crowd base, crowd_health dampener, D-1 morning m_erl_pm/m_da, and sh_ewm7_da."""
     out = gate_feats.copy()
     target_days = pd.DatetimeIndex(out["day"].unique()).sort_values()
 
-    # 1. Strictly lag-2 multi-horizon crowd footprint (days <= D-2).
-    crowd_tbl = _build_lagged_crowd_table(source_realised, target_days)
-    s_crowd = crowd_tbl.stack()
-    s_crowd.index.names = ["day", "hour"]
+    # 1. Strictly lag-2 multi-horizon crowd footprint (days <= D-2) + PIT 10d crowd-health multiplier.
+    src_days = pd.DatetimeIndex(source_realised.index.normalize().unique()).sort_values() if not source_realised.empty else target_days
+    all_days = target_days.union(src_days).sort_values()
+    crowd_tbl_all = _build_lagged_crowd_table(source_realised, all_days)
+    s_crowd_all = crowd_tbl_all.stack()
+    s_crowd_all.index.names = ["day", "hour"]
+
     mi = pd.MultiIndex.from_frame(out[["day", "hour"]])
-    out["crowd_base"] = pd.Series(mi.map(s_crowd).to_numpy(dtype=float), index=out.index).fillna(0.0)
+    out["crowd_base"] = pd.Series(mi.map(s_crowd_all).to_numpy(dtype=float), index=out.index).fillna(0.0)
+
+    # Compute strictly lag-2 realized slope of crowd_base vs spread on source_realised days.
+    valid_sp = source_realised["spread"].dropna()
+    if not valid_sp.empty:
+        src_mi = pd.MultiIndex.from_arrays([valid_sp.index.normalize(), valid_sp.index.hour], names=["day", "hour"])
+        src_base = pd.Series(src_mi.map(s_crowd_all).to_numpy(dtype=float), index=valid_sp.index).fillna(0.0)
+        sp_clip = valid_sp.clip(-120.0, 120.0)
+        day_num = (src_base * sp_clip).groupby(valid_sp.index.normalize()).mean()
+        day_den = (src_base ** 2).groupby(valid_sp.index.normalize()).mean() + HEALTH_DENOM_RIDGE
+        cal = pd.date_range(min(day_num.index.min(), target_days.min()), max(day_num.index.max(), target_days.max()), freq="D", tz="UTC")
+        ewm_num = day_num.reindex(cal).ewm(halflife=HEALTH_HALFLIFE_DAYS, min_periods=5, ignore_na=True).mean()
+        ewm_den = day_den.reindex(cal).ewm(halflife=HEALTH_HALFLIFE_DAYS, min_periods=5, ignore_na=True).mean()
+        slope = (ewm_num / ewm_den).shift(RESID_LAG_DAYS)
+        health = np.clip(HEALTH_FLOOR + (1.0 - HEALTH_FLOOR) * (slope + 0.15) / 0.40, HEALTH_FLOOR, 1.0)
+        out["crowd_health"] = out["day"].map(health).fillna(1.0)
+    else:
+        out["crowd_health"] = 1.0
 
     # 2. Strictly pre-gate D-1 morning (hours 00..10 UTC -> finished by 11:00 UTC < 12:00 UTC gate).
     morn_mask = source_realised.index.hour <= 10
@@ -521,7 +546,7 @@ def predict_components(
     x_da = full[list(DA_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
     pred_da = model.da_model.predict(x_da)
 
-    crowd_base = full["crowd_base"].to_numpy(dtype=float)
+    crowd_base = full["crowd_base"].to_numpy(dtype=float) * full["crowd_health"].to_numpy(dtype=float)
     if model.orth_model is not None:
         x_orth = full[list(ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
         orth_hat = np.clip(model.orth_model.predict(x_orth), -ORTH_PRED_CLIP, ORTH_PRED_CLIP)

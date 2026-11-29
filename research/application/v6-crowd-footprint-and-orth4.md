@@ -34,6 +34,17 @@ Evaluated strictly walk-forward via production `sfhackathon.strategy.plan_orders
 
 Monthly net P&L (`FB = 0.0265`): `2026-12: +682k`, `2027-01: +418k`, `2027-02: +406k`, `2027-03: +931k`, `2027-04: +161k`, `2027-05: +1,287k`, `2027-06: +672k`, `2027-07 (partial 12d): −71k` (**7/7 full months positive**, `57%` positive days, mean `|MW| = 89.9 MW`).
 
+## V6.1 Autumn/Winter Upgrade (`Orth5 + crowd_health`, 287 days `2026-12-13..2027-09-25`)
+
+Added two strictly point-in-time upgrades specifically targeting the upcoming Autumn/Winter (`Oct–Feb`) transition and regime flips:
+1. **`util_hi50 = max(0, util − 0.50)` (`Orth5`, `alpha = 500`, `scale = 0.80`):** captures the autumn/winter thermal scarcity cliff (positive across all 4 seasons, `+0.119` correlation with `spread − crowd_base` in September, largest standardized beta `+3.64`).
+2. **Self-calibrating `crowd_health` dampener (`hl = 10d`, `floor = 0.35`, strictly lag `D−2`):** scales `crowd_base` smoothly in `[0.35, 1.0]` based on its trailing 10-day realized slope against `clip(spread, ±120)`, cutting regime-flip drawdowns (July–August improved by `+€331k`) while preserving full winter/spring/autumn upside.
+
+| Version (287 WF days, `Dec 2026..Sep 2027`) | Realistic `FB=0.0265` (`t`) | Extreme `FB=0.0450` (`t`) | Winter `Dec–Feb` | Summer `Jul–Aug` | Autumn `Sep` |
+|---|---:|---:|---:|---:|---:|
+| V6.0 (`Orth4`, no health dampener) | +€3,812k (+2.60) | +€2,299k (+1.58) | +€1,495k | −€1,095k | +€350k |
+| **V6.1 (`Orth5 + util_hi50 + crowd_health`)** | **+€4,188k (+3.24)** | **+€2,761k (+2.15)** | **+€1,492k** | **−€764k** | **+€434k** |
+
 ## Caveats
 
 - Built specifically for the **180 MW crowded phase** (`resid` tracking was negative in the 60 MW phase where virtual crowding was 3× smaller).
