@@ -1,0 +1,15 @@
+{
+  "first": "2026-01-20",
+  "last": "2026-01-31",
+  "round_id": "dbe3417e-a47b-44c9-9d21-beb587a999fa",
+  "registered_delivery": "2026-01-15",
+  "server_time": "2026-11-29 00:24:22.856639+00:00",
+  "policy": "Translate every native price by one quarter of original untrailed V5 physical spread minus original native V3 predicted spread, symmetric on both sides; retain each 6MW row and original ladder offsets. Limit common hourly shift to feasible interval for both sides so no rounding crosses bounds.",
+  "controls": [
+    "native V3",
+    "25% original V5 whole-price quantile at 3,9,...,57 MW on each side",
+    "opposite premium shift"
+  ],
+  "fallback": "Use exact V3 if the two independently reconstructed component heads do not reproduce the registered native center to EUR 0.000051/MWh or are unavailable before deadline.",
+  "score": "Native subsidy-free cash, EUR 5/15 per changed net MWh, fixed 6-day halves, drop best day, official noon-to-noon peer cash."
+}
