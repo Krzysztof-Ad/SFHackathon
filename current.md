@@ -1,5 +1,7 @@
 # Current trading strategy
 
+Repricing the innermost 6 MW ask to the third rung recovered €1,433 of March’s €17,357 positive-spread loss in Prague mornings. Profitable negative-spread shorts gave up €1,716. [Surgical morning replay](research/methods/thermal_gate/failures.md#moving-only-the-first-morning-sell-rung)
+
 Halving every morning sell while retaining native buys cost €9,784 across the 06–11 UTC window and €32,942 across Prague 06:00–09:59 on 239 matched native 60 MW days. [Morning risk and earnings](research/methods/thermal_gate/failures.md#lower-morning-sell-exposure-at-60-mw)
 
 A paper replay of the 60 MW native ladder shifted only its fair value using refreshed D−1 inputs. It lost €1,621 against V3 on seven later days, or €8,745 after a €5 charge per changed net MWh. [Paired replay and daily results](research/methods/thermal_gate/failures.md#refreshing-the-previous-days-inputs)

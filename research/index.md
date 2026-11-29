@@ -4,6 +4,8 @@
 
 ## At the trading desk
 
+- [How much upside does moving only the first morning ask protect?](methods/thermal_gate/failures.md#moving-only-the-first-morning-sell-rung)
+
 - [What does reducing all morning sells cost?](methods/thermal_gate/failures.md#lower-morning-sell-exposure-at-60-mw)
 
 - [Does refreshing V3’s previous-day inputs improve its submitted book?](methods/thermal_gate/failures.md#refreshing-the-previous-days-inputs)

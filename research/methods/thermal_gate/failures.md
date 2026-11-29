@@ -75,3 +75,20 @@ The original native V3 book earned €784,456 over 239 completed nontrial days f
 The 34 March and April days show the cost of protecting against a positive settlement spread. With no 06–11 UTC sells, the team saved €70,163 when settlement exceeded clearing by more than €50/MWh and €16,929 when spread was between €0 and €50. It gave up €103,350 on negative-spread hours. In the Prague window those amounts were €6,422, €12,396 and €61,322. Halving sells in the UTC window saved €34,832 on the high-spread hours, at a cost of €51,252 on negative-spread hours. April 1–3 alone cost €4,897 for the half-size UTC taper and €2,529 for the Prague taper. [All periods, volumes and spread ranges](morning_sell_summary.csv)
 
 Across 177 complete public noon-to-noon score changes, actual native books earned €422,241 and the published third-place threshold rose €422,601. The UTC alternatives earned €412,277 at half volume and €395,901 at zero after estimated signed feedback. For 33 windows wholly in the March/April period, the native book earned €27,501, the UTC alternatives earned €25,826 and €22,565, and the third-place threshold fell €116,820. These estimates hold opposing orders fixed, remove the team's original orders, reconcile their reinsertion and re-clear each variant at a uniform price. The optional feedback term is −0.0187 × candidate net × change in net relative to actual. These results price the upside protection of unconditional size cuts. [Matched scoreboard windows](morning_sell_public.csv) · [Report source](morning_sell_report.py)
+
+## Moving only the first morning sell rung
+
+The primary variant moves the innermost 6 MW ask to the existing third ask. The remaining nine sell levels and all ten buy rungs keep their prices and volumes. The candidate still offers 60 MW on the sell side. The control moves the same 6 MW to the farthest ask. We re-cleared both changes on the final auctions of 243 nontrial days with complete official native books between July 31, 2025 and April 7, 2026. Each affected auction reproduced native clearing and both filled sides within 0.002 on reinsertion. [Ladder replay](morning_sell_sizes.py)
+
+| First ask to third ask | Native full-book P&L | Gain | Gain after feedback | Feedback less €5 per changed net MWh | Gain without two strongest days |
+|---|---:|---:|---:|---:|---:|
+| Prague 06:00–09:59, all 243 days | €843,193 | +€674 | +€710 | −€1,834 | −€767 |
+| Prague, March | €6,896 | −€283 | −€276 | −€905 | −€1,011 |
+| Prague, April 1–7 | €127,506 | −€657 | −€657 | −€717 | −€657 |
+| 06–11 UTC, all 243 days | €843,193 | +€6,137 | +€6,184 | +€2,757 | +€3,148 |
+| 06–11 UTC, March | €6,896 | +€3 | +€13 | −€737 | −€1,166 |
+| 06–11 UTC, April 1–7 | €127,506 | −€2,161 | −€2,159 | −€2,309 | −€2,161 |
+
+**Prague mornings in March.** Native short positions lost €17,357 in positive-spread products and earned €54,474 in negative-spread products. Moving just the first 6 MW to the third ask recovered €1,433 (8.3%) of the upside loss, including €445 when spread exceeded €50/MWh. It sacrificed €1,716 on profitable negative spreads. The farther control recovered €4,557 but gave up €10,428, costing €5,871 overall. In April 1–7 the primary repricing recovered none of the €4,684 positive-spread short losses and gave up €657 of the €22,496 earned from negative-spread shorts. The March loss was already known when the rule was proposed. These are retrospective comparisons. [All control and attribution rows](morning_sell_rung_summary.csv)
+
+Across 181 complete public noon-to-noon windows, native earned €501,335 and the published third-place threshold rose €465,294. The primary Prague rule earned €501,369 after estimated feedback, €34 above native, and the primary UTC rule earned €503,746. Before March the all-day fixed-settlement gains were €1,614 for Prague and €8,295 for UTC. Neither later month improved Prague earnings. Rival pricing and settlement response remain uncertain. [Public score reconciliation](morning_sell_rung_public.csv) · [Report generator](morning_sell_rung_report.py)
