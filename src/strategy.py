@@ -569,27 +569,53 @@ def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
                         by_hour[int(hour)][side] = rungs
         tilt = entry.get("tilt")
         if tilt is not None:
+            day = tilt.get("day")
             tilt = {
                 "k": float(tilt["k"]), "clip": float(tilt["clip"]), "intercept": float(tilt["intercept"]),
                 "features": {str(name): tuple(float(v) for v in row) for name, row in tilt["features"].items()},
             }
-            numbers = [tilt["k"], tilt["clip"], tilt["intercept"], *(v for row in tilt["features"].values() for v in row)]
+            rows = list(tilt["features"].values())
+            numbers = [tilt["k"], tilt["clip"], tilt["intercept"]]
+            if day is not None:
+                tilt["day"] = {
+                    "intercept": float(day["intercept"]),
+                    "features": {str(name): tuple(float(v) for v in row) for name, row in day["features"].items()},
+                }
+                rows += list(tilt["day"]["features"].values())
+                numbers.append(tilt["day"]["intercept"])
+            numbers += [v for row in rows for v in row]
             if (not np.isfinite(numbers).all() or not 0.0 <= tilt["k"] <= 3.0 or not 0.0 <= tilt["clip"] <= 60.0
-                    or any(len(row) != 3 or row[1] <= 0.0 for row in tilt["features"].values())):
+                    or any(len(row) != 3 or row[1] <= 0.0 for row in rows)):
                 return None
         return {"center_shift": shift, "by_hour": by_hour, "tilt": tilt}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 
 
+TILT_BASE_FEATURES = tuple(f"d{tag}{i}" for i in range(4) for tag in "LWS") + ("wlev", "slev", "util")
+TILT_BLOCKS = (("n", 0, 7), ("m", 8, 15), ("e", 16, 23))  # UTC hour blocks of the day-level forecast
+
+
+def _linear(features: dict, values: dict, intercept: float):
+    """Return intercept + sum(beta * (value - mu) / sd) over the stored (mu, sd, beta) rows."""
+    total = intercept
+    for name, (mu, sd, beta) in features.items():
+        total = total + beta * (values[name] - mu) / sd
+    return total
+
+
 def spread_tilt(outlook: pd.DataFrame, tilt: dict | None) -> np.ndarray:
     """Return the per-hour center shift k * clip(S_hat) in EUR/MWh, in the row order of outlook.
 
-    S_hat is a linear forecast of settlement minus clearing from gate forecasts only: each forecaster's
-    deviation from the auction's forecast mix (dL0..3 load vs the equal mean, dW0..3 and dS0..3 vs the
-    DA-weighted wind and solar), wlev/slev (mix over installed MW), util (residual load over announced
-    thermal MW) and UTC hour dummies h0..h23. Each feature is standardised with its stored mu and sd.
-    Missing inputs count as zero, and any failure returns a zero shift.
+    S_hat forecasts settlement minus clearing from gate forecasts only. The hourly model is linear in each
+    forecaster's deviation from the auction's forecast mix (dL0..3 load vs the equal mean, dW0..3 and
+    dS0..3 vs the DA-weighted wind and solar), wlev/slev (mix over installed MW), util (residual load over
+    announced thermal MW) and UTC hour dummies h0..h23. With tilt["day"], the level comes from a day
+    model instead: the same 15 physical features averaged over the whole outlook (suffix _d) and over UTC
+    hours 00-07, 08-15, 16-23 (_n, _m, _e), R_d (mean residual-load forecast / 1e4), dRsum_d (mean summed
+    disagreement) and weekday dummies dow_0..6; the hourly model then only adds its deviation from its
+    own mean. The outlook must hold one delivery day. Missing inputs count as zero and any failure
+    returns a zero shift.
     """
     zero = np.zeros(len(outlook))
     if not tilt:
@@ -605,19 +631,37 @@ def spread_tilt(outlook: pd.DataFrame, tilt: dict | None) -> np.ndarray:
             mixes[tag] = mix
             for i in range(4):
                 feats[f"d{tag}{i}"] = values[:, i] - mix
+        residual_load = mixes["L"] - mixes["W"] - mixes["S"]
         feats["wlev"] = mixes["W"] / outlook["wind_installed_mw"].astype(float).to_numpy()
         feats["slev"] = mixes["S"] / outlook["solar_installed_mw"].astype(float).to_numpy()
-        feats["util"] = (mixes["L"] - mixes["W"] - mixes["S"]) / outlook["thermal_announced_mw"].astype(float).to_numpy()
-        hour = pd.DatetimeIndex(outlook.index).hour
+        feats["util"] = residual_load / outlook["thermal_announced_mw"].astype(float).to_numpy()
+        index = pd.DatetimeIndex(outlook.index)
+        hour = index.hour
         for h in range(24):
             feats[f"h{h}"] = (hour == h).astype(float)
         feats = feats.replace([np.inf, -np.inf], np.nan).fillna(0.0)
-        s_hat = np.full(len(outlook), tilt["intercept"])
-        for name, (mu, sd, beta) in tilt["features"].items():
-            s_hat = s_hat + beta * (feats[name].to_numpy() - mu) / sd
+        s_hat = _linear(tilt["features"], {name: feats[name].to_numpy() for name in tilt["features"]},
+                        np.full(len(outlook), tilt["intercept"]))
+        day = tilt.get("day")
+        if day:
+            base = feats[list(TILT_BASE_FEATURES)]
+            values = {f"{name}_d": float(base[name].mean()) for name in base}
+            for suffix, first, last in TILT_BLOCKS:
+                block = base[(hour >= first) & (hour <= last)]
+                for name in base:
+                    values[f"{name}_{suffix}"] = float(block[name].mean()) if len(block) else 0.0
+            finite = residual_load[np.isfinite(residual_load)]
+            values["R_d"] = float(finite.mean()) / 1e4 if len(finite) else 0.0
+            disagreement = (base[[f"dL{i}" for i in range(4)]].sum(axis=1) - base[[f"dW{i}" for i in range(4)]].sum(axis=1)
+                            - base[[f"dS{i}" for i in range(4)]].sum(axis=1))
+            values["dRsum_d"] = float(disagreement.mean())
+            weekday = index[0].dayofweek
+            for d in range(7):
+                values[f"dow_{d}"] = 1.0 if weekday == d else 0.0
+            s_hat = _linear(day["features"], values, day["intercept"]) + (s_hat - s_hat.mean())
         shift = tilt["k"] * np.clip(s_hat, -tilt["clip"], tilt["clip"])
         return shift if np.isfinite(shift).all() else zero
-    except (KeyError, ValueError, TypeError):
+    except (KeyError, ValueError, TypeError, IndexError):
         return zero
 
 
