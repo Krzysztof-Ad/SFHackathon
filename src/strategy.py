@@ -578,7 +578,7 @@ def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
             numbers = [tilt["k"], tilt["clip"], tilt["intercept"]]
             if day is not None:
                 tilt["day"] = {
-                    "intercept": float(day["intercept"]),
+                    "intercept": float(day["intercept"]), "weight": min(1.0, max(0.0, float(day.get("weight", 1.0)))),
                     "features": {str(name): tuple(float(v) for v in row) for name, row in day["features"].items()},
                 }
                 rows += list(tilt["day"]["features"].values())
@@ -613,8 +613,8 @@ def spread_tilt(outlook: pd.DataFrame, tilt: dict | None) -> np.ndarray:
     announced thermal MW) and UTC hour dummies h0..h23. With tilt["day"], the level comes from a day
     model instead: the same 15 physical features averaged over the whole outlook (suffix _d) and over UTC
     hours 00-07, 08-15, 16-23 (_n, _m, _e), R_d (mean residual-load forecast / 1e4), dRsum_d (mean summed
-    disagreement) and weekday dummies dow_0..6; the hourly model then only adds its deviation from its
-    own mean. The outlook must hold one delivery day. Missing inputs count as zero and any failure
+    disagreement) and weekday dummies dow_0..6. The day model replaces the hourly model's own mean with
+    weight tilt["day"]["weight"] (1 = fully, 0 = not at all); the hourly deviations are kept. The outlook must hold one delivery day. Missing inputs count as zero and any failure
     returns a zero shift.
     """
     zero = np.zeros(len(outlook))
@@ -658,7 +658,7 @@ def spread_tilt(outlook: pd.DataFrame, tilt: dict | None) -> np.ndarray:
             weekday = index[0].dayofweek
             for d in range(7):
                 values[f"dow_{d}"] = 1.0 if weekday == d else 0.0
-            s_hat = _linear(day["features"], values, day["intercept"]) + (s_hat - s_hat.mean())
+            s_hat = s_hat + day.get("weight", 1.0) * (_linear(day["features"], values, day["intercept"]) - s_hat.mean())
         shift = tilt["k"] * np.clip(s_hat, -tilt["clip"], tilt["clip"])
         return shift if np.isfinite(shift).all() else zero
     except (KeyError, ValueError, TypeError, IndexError):
