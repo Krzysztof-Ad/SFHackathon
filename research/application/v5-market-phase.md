@@ -19,3 +19,9 @@ The independently registered probability model added physical forecast informati
 ## Prospective breadth switch
 
 Nine of twelve registered dates had both predeadline selection receipts and settled books. February 25–27 lacked a qualifying selection receipt. Across February 28–March 8 the 14-of-20 rule chose V5 six times. It earned EUR 133,552, versus EUR 95,866 for V3 and EUR 203,440 for full V5. After EUR 5 per changed net MWh, its advantage over V3 was EUR 13,890. Removing its two best incremental days turned its gross advantage over V3 into a EUR 43,823 loss. Full V5 also won the nine-day total, so this sample does not support promotion of the switch. [Paired daily results](../methods/full-v5-breadth/forward.csv)
+
+## Where the physical book gains
+
+Selecting V5 only when native would fill no MW at V5's gate-time forecast clearing price exposed sharp swings. Across 135 historical days, replacing 606 such hourly books gained EUR 40,285 at the published marks, and EUR 7,505 with estimated settlement feedback. The two best days accounted for more than the entire modeled gain. A separate one-rung test when both models agreed selected 458 hours; full V5 beat native by only EUR 2,134 inside those hours, out of EUR 261,024 across all hours. [No-fill experiment](../methods/native-flat/protocol.md) · [Agreement test](https://github.com/Krzysztof-Ad/SFHackathon/blob/1232c1b244965639c17b7b73ffa13de218940808/research/methods/underfilled-agreement/README.md)
+
+A quarter-based switch picked V3 for Q1. On 23 subsequently scored February 17–March 19 days, full V5 earned EUR 250,597 after modeled feedback against V3's EUR 68,764. Strong January performance for native did not generalize to March. [Seasonal replay and later check](https://github.com/Krzysztof-Ad/SFHackathon/blob/78ff176ac237e6cf9d97f9ef96918f57b41b1eb5/research/methods/seasonal-v5/method.md)
