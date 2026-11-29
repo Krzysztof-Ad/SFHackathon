@@ -73,14 +73,13 @@ def native_gate(day):
     return receipt,hours,bid,ask
 
 
-def day_rows(day):
-    """Read the already-bankable native gate center and verify every official clearing/fill."""
+def auction_inputs(day):
+    """Yield original prices, proven official marks and residual curve per product."""
     r,hours,native_bids,native_asks=native_gate(day)
     caps=r["order_constraints"]
     if (caps["max_buy_mw_per_product"],caps["max_sell_mw_per_product"],
         caps["max_orders_per_side_per_product"])!=(60,60,10):
         raise ValueError("Wrong phase")
-    v=np.array(_split_cap_mw(60,10))
     path=DATA/f"curves-{day}-{(pd.Timestamp(day)+pd.Timedelta(days=1)).date()}.parquet"
     if not path.exists():raise FileNotFoundError("Missing released curve")
     with db() as c:
@@ -92,7 +91,6 @@ def day_rows(day):
         raise ValueError("Invalid actual final result")
     orders.index=pd.to_datetime(orders.delivery_utc,utc=True)
     tape=pd.read_parquet(path).groupby("delivery_utc")
-    out=[]
     for h,n_bid,n_ask in zip(hours,native_bids,native_asks,strict=True):
         own=orders.loc[[h]]
         residual=strip(tape.get_group(h),own)
@@ -100,6 +98,14 @@ def day_rows(day):
         real_pos,actual_cash=own.energy_mwh.sum(),own.pnl_eur.sum()
         if abs(actual_cash-real_pos*(settle-price))>.01:
             raise ValueError("Official signed settlement mismatch")
+        yield h,n_bid,n_ask,caps,residual,settle,price,real_pos,actual_cash
+
+
+def day_rows(day):
+    """Evaluate the fixed buffer/span grid on the proven market sources."""
+    v=np.array(_split_cap_mw(60,10))
+    out=[]
+    for h,n_bid,n_ask,caps,residual,settle,price,real_pos,actual_cash in auction_inputs(day):
         center=(n_bid[0]+n_ask[0])/2
         native_net=None
         for (buffer,span),off in GRID.items():
