@@ -1,26 +1,24 @@
-"""Verify the round's V5 forecast and translate each native V3 ladder by at most five EUR/MWh."""
+"""Verify the sealed original V5 book and substitute its six evening UTC products."""
 
-from collections import defaultdict
-from dataclasses import replace
-from pathlib import Path
 import hashlib
 import json
+from io import BytesIO
+from pathlib import Path
+
+from sf_hackathon_client import Order
 import numpy as np
 import pandas as pd
 
-POLICY = "60mw_v5_no_trail_native_cap5"
+POLICY = "60mw_evening_original_untrailed_v5"
 PRICING_SHA = "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de"
 FITS = {
-    "2025-09-24": "f45dc95ae601dfb1a51fd98ee8063115794111f410bd34161da485e7908b80d2",
-    "2025-09-10": "b662b2e9f2e5791de00275b10975aecc6d4446855b3f30db5c517e25957d4b90",
-    "2025-07-30": "a56b713e42676c3e5cfd5a47a07f97d70c741ac4add56a4b58b46bc71b5ca3c8",
-    "2025-08-13": "8650636fca48fee917c436d168737d8a6cb6320a88a14eb39010b228a2a747ab",
-    "2025-08-27": "faf0607e9bf44f50441db0d21a33d54bb6e3fe4afffa224078da862e8093b608",
+    "2025-12-17": "921b7a5a4904bd06bb76fea5a8578d6d4a2310413cb1f7226ff1a9d1f915e41a",
+    "2025-12-31": "dcefc2699735c76bf60cdc37cc3f72e1ee4548e37a8cc2e5ddb5fe25b792fd98",
 }
 
 
-def v5_centers(status, brief, directory):
-    """Return the verified untrailed V5 center for all 24 products and the evidence used for this round."""
+def registered_book(status, brief, directory):
+    """Return the 60 sealed evening rungs and their provenance for the same open UTC round."""
     r = status["current_round"]
     now, deadline = pd.Timestamp(status["server_time"]), pd.Timestamp(
         r["submission_deadline"]
@@ -71,66 +69,44 @@ def v5_centers(status, brief, directory):
     fitted = path.parent.parent / "fits" / fit["block"] / "model.pkl"
     if hashlib.sha256(fitted.read_bytes()).hexdigest() != FITS[fit["block"]]:
         raise ValueError("V5 model artifact digest mismatch")
-    prices_path = path.with_name(f"forecast-{day}.parquet")
-    raw = prices_path.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != receipt["forecast_sha256"]:
-        raise ValueError("V5 forecast digest mismatch")
-    from io import BytesIO
-
-    f = pd.read_parquet(BytesIO(raw), columns=["da", "physical_spread"])
+    path_orders = path.with_name(f"orders-no-trail-{day}.parquet")
+    raw = path_orders.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != receipt["no_trail_sha256"]:
+        raise ValueError("Untrailed V5 order digest mismatch")
+    rungs = pd.read_parquet(BytesIO(raw), columns=["buy", "sell", "mw"])
     grid = pd.DatetimeIndex(pd.to_datetime(brief["products"], utc=True))
-    if (
-        len(grid) != 24
-        or not grid.equals(
-            pd.date_range(pd.Timestamp(day, tz="UTC"), periods=24, freq="h")
-        )
-        or not f.index.equals(grid)
-        or not np.isfinite(f.to_numpy()).all()
-    ):
-        raise ValueError("V5 forecast requires the complete finite hourly grid")
-    centers = f.da + (f.physical_spread / 0.45).clip(-35, 35)
-    evidence = dict(
-        fit=fit["block"],
-        model_sha256=fit["model_sha256"],
-        pricing_sha256=PRICING_SHA,
-        forecast_sha256=receipt["forecast_sha256"],
-        forecast_receipt_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
-        forecast_server_after_book=receipt["server_after_book"],
-    )
-    return centers, evidence
+    expected = pd.MultiIndex.from_product([grid, range(10)], names=["delivery_utc", "rung"])
+    if not grid.equals(pd.date_range(pd.Timestamp(day, tz="UTC"), periods=24, freq="h")) or not rungs.index.equals(expected):
+        raise ValueError("Incomplete grid of original V5 rungs")
+    if not np.isfinite(rungs.to_numpy()).all() or not rungs[["buy", "sell"]].apply(
+        lambda side: side.between(caps["price_floor_eur_mwh"], caps["price_cap_eur_mwh"]).all()
+    ).all():
+        raise ValueError("Invalid V5 limit")
+    expected_mw = [9., 8.4, 7.8, 6.9, 6., 5.4, 4.8, 4.2, 3.9, 3.6]
+    if not np.array_equal(rungs.mw.to_numpy(), np.tile(expected_mw, len(grid))):
+        raise ValueError("Incorrect tapered V5 volumes")
+    evening = rungs[rungs.index.get_level_values("delivery_utc").hour >= 18]
+    hours = evening.groupby(level="delivery_utc")
+    if (hours.buy.max() >= hours.sell.min()).any():
+        raise ValueError("Crossing V5 evening market")
+    evidence = dict(fit=fit["block"], model_sha256=fit["model_sha256"], pricing_sha256=PRICING_SHA,
+                    physical_orders_sha256=receipt["no_trail_sha256"],
+                    forecast_receipt_sha256=hashlib.sha256(receipt_bytes).hexdigest(),
+                    forecast_server_after_book=receipt["server_after_book"], selected_utc_hours=list(range(18, 24)))
+    return evening, evidence
 
 
-def translated_book(brief, original, centers):
-    """Shift both native price ladders by one bounded hourly amount and keep ordering, rung sizes and shape intact."""
-    groups = defaultdict(list)
+def evening_book(brief, original, evening):
+    """Keep the 18 daytime V3 products and insert the six full original evening V5 ladders."""
+    if len(original) != 480 or any(order.volume_mw != 6. for order in original):
+        raise ValueError("Expected the complete native V3 book")
+    counts = {(t, side): 0 for t in brief["products"] for side in ("buy", "sell")}
     for order in original:
-        groups[order.delivery_utc, order.side].append(order)
-    if len(original) != 480 or len(groups) != 48:
-        raise ValueError("Incomplete native V3 book")
-    caps = brief["order_constraints"]
-    changes = {}
-    for t in brief["products"]:
-        b, a = groups[t, "buy"], groups[t, "sell"]
-        if len(b) != 10 or len(a) != 10 or any(o.volume_mw != 6 for o in b + a):
-            raise ValueError("Expected native 6 MW rungs")
-        inside_b = max(o.price_eur_mwh for o in b)
-        inside_s = min(o.price_eur_mwh for o in a)
-        if abs(inside_s - inside_b - 9) > 0.00011:
-            raise ValueError("Cannot recover native center")
-        native = (inside_b + inside_s) / 2
-        shift = float(np.round(np.clip(centers.loc[t] - native, -5, 5), 4))
-        if not np.isfinite(shift):
-            raise ValueError("Invalid native price translation")
-        if (
-            min(o.price_eur_mwh for o in b) + shift < caps["price_floor_eur_mwh"]
-            or max(o.price_eur_mwh for o in a) + shift > caps["price_cap_eur_mwh"]
-        ):
-            raise ValueError("Native translation would violate the product bounds")
-        changes[t] = shift
-    return [
-        replace(
-            o,
-            price_eur_mwh=float(np.round(o.price_eur_mwh + changes[o.delivery_utc], 4)),
-        )
-        for o in original
-    ]
+        counts[order.delivery_utc, order.side] += 1
+    if any(n != 10 for n in counts.values()):
+        raise ValueError("Incomplete native V3 product")
+    book = [order for order in original if order.delivery_utc.hour < 18]
+    for (hour, _), rung in evening.iterrows():
+        for side in ("buy", "sell"):
+            book.append(Order(hour.to_pydatetime(), side, float(rung[side]), float(rung.mw)))
+    return book

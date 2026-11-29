@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def strategy_snapshot():
     """Return the names and content digests of the strategy and live execution modules."""
     files = {}
-    for pattern in ("strategy*.py", "live*.py"):
+    for pattern in ("strategy*.py", "live*.py", "physical_probe.py"):
         for path in (ROOT / "src").glob(pattern):
             if path.is_file():
                 try:

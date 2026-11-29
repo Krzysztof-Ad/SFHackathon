@@ -205,7 +205,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("commit", help="Reviewed candidate commit SHA or tag")
     parser.add_argument("--incumbent", required=True, help="Expected full SHA of the currently pinned release")
-    parser.add_argument("--rounds", default=2, type=int, help="Maximum distinct attempted rounds (default 2)")
+    parser.add_argument("--rounds", default=1, choices=[1], type=int, help="One distinct attempted round")
     parser.add_argument("--minutes", default=4, type=int, help="Maximum wall-clock minutes (default 4)")
     parser.add_argument("--loss-eur", default=250.0, type=float, help="Early fallback after this released loss (default 250)")
     args = parser.parse_args()

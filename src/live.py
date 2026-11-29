@@ -16,7 +16,7 @@ import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
 from sfhackathon.trial_calibration import paired_edge
-from sfhackathon.physical_probe import POLICY, v5_centers, translated_book
+from sfhackathon.physical_probe import POLICY, registered_book, evening_book
 from sfhackathon import connect
 from sfhackathon.strategy import (
     CACHE,
@@ -656,9 +656,11 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
                     status = client.get_game_status()
                     if str(status["current_round"]["id"]) != round_id:
                         return
-                    centers, forecast_evidence = v5_centers(status, brief, directory)
-                    orders = translated_book(brief, original, centers)
-                    orders = validate_orders(brief, orders)
+                    evening, forecast_evidence = registered_book(status, brief, directory)
+                    requested = evening_book(brief, original, evening)
+                    orders = validate_orders(brief, requested)
+                    if orders != requested:
+                        raise ValueError("Validation changed a sealed evening policy order")
                     used = True
                 except (APIError, OSError, KeyError, ValueError, TypeError) as error:
                     log(f"Using full V3 book because the paper receipt is unavailable: {type(error).__name__}")
