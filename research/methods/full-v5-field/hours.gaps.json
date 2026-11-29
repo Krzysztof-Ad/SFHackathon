@@ -1,0 +1,10 @@
+[
+  {
+    "day": "2026-01-24",
+    "reason": "Unsettled delivery date 2026-01-24"
+  },
+  {
+    "day": "2026-01-28",
+    "reason": "[Errno 2] No such file or directory: '/private/tmp/sfh-thermal-gate/v5/forward/2026-01-28.json'"
+  }
+]
