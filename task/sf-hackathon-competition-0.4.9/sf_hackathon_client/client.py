@@ -346,11 +346,9 @@ class GameClient:
         round_id: UUID | str,
         submission: SubmissionRequest,
     ) -> dict[str, Any]:
-        """Replace your entire book; an empty order tuple withdraws all orders."""
-        if not isinstance(submission, SubmissionRequest):
-            raise TypeError("submission must be a SubmissionRequest")
-        return self._request(
-            "PUT", "api/game/orders", params=_round_params(round_id), json=submission.to_json()
+        """Blocked on branch 'tomek' to guarantee zero live order submissions."""
+        raise RuntimeError(
+            "submit_orders() is disabled on branch 'tomek' — offline research only."
         )
 
     def get_team_results(self, round_id: UUID | str) -> dict[str, Any]:

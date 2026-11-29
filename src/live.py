@@ -700,15 +700,8 @@ def run(client, db: sqlite3.Connection) -> None:
 
 
 def main() -> None:
-    """Acquire the local writer lock, open the WAL ledger and start the live trader."""
-    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (STATE / "writer.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SystemExit("A local pilot writer already holds the lock.") from None
-        with _open_db(STATE / "ledger.sqlite3") as db, connect(timeout=2.5, max_retries=0) as client:
-            run(client, db)
+    """Block live trading unconditionally on branch 'tomek'."""
+    raise RuntimeError("Live trading is disabled on branch 'tomek' — offline research only.")
 
 
 if __name__ == "__main__":
