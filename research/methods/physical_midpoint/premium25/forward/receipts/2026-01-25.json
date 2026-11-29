@@ -1,0 +1,15 @@
+{
+  "day": "2026-01-25",
+  "round_id": "45a88179-baf9-4acf-96a7-4339ab75625b",
+  "before": "2026-11-29 00:29:26.923978+00:00",
+  "after": "2026-11-29 00:29:27.012840+00:00",
+  "deadline": "2026-11-29 00:29:30+00:00",
+  "orders_sha": "57f9f0021662fe94cc67f292798bbbb8fa7963471cc839fc8274765fb21fa6ef",
+  "registration_sha": "753bb8ce3afb304a625612fce8551f911f879159f67d2e196465a640e1846459",
+  "using": false,
+  "max_center_error": 9.859395615750408,
+  "native_sha": "a8de966624aec1abecba50458d9b61c87d620277747d43f3981504f4bc2d727d",
+  "v5_forecast_sha": "5976c5c6bbdc3624b52ae27c52c7d009bea566cb2ec862c3c8c4759bce7c7e9e",
+  "v5_rungs_sha": "8188faa0ac670ee6a53ea61921639e06c276f1a458e53681592d2139278e3273",
+  "native_heads_sha": "f6cd832e87f357045c9f14a28b77b6012e839ac7eaf02912f884fce72b74fe93"
+}
