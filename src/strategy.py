@@ -38,6 +38,12 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from sfhackathon import connect
+from sfhackathon.pudzian_bazooka import (
+    PudzianBazookaModel,
+    build_pudzian_orders,
+    fit_pudzian_bazooka,
+    predict_pudzian_edge,
+)
 from sf_hackathon_client import Order, download_history
 
 CLEAR = "day_ahead_price_eur_mwh"
@@ -83,7 +89,7 @@ OPP_CAP_FRAC = 0.50  # Cut counter-trend side to 50% MW during high-conviction /
 # Crowding-aware Meta-Turbo switcher floor/ceiling
 META_MIN_WEIGHT = 0.55
 META_MAX_WEIGHT = 1.00
-DEFAULT_MODE = "el_primo_mega_turbo"  # "el_primo_mega_turbo" ("meta_turbo") | "el_primo" ("aggressive") | "safe_v3"
+DEFAULT_MODE = "pudzian_bazooka"  # "pudzian_bazooka" | "el_primo_mega_turbo" | "el_primo" | "safe_v3"
 
 # Empirically identified exact day-ahead auction forecaster weights (R^2 = 0.99999 across 2023-2024).
 DA_WEIGHTS: dict[str, dict[str, float]] = {
@@ -141,6 +147,7 @@ class FairValueModel:
     da_columns: tuple[str, ...]
     spread_columns: tuple[str, ...]
     v3_columns: tuple[str, ...]
+    pudzian: PudzianBazookaModel | None = None
 
 
 def indexed(frame: pd.DataFrame) -> pd.DataFrame:
@@ -772,6 +779,9 @@ def fit_settlement(train: pd.DataFrame) -> FairValueModel:
     # 4. Strictly OOF walk-forward Meta-Switcher (V3 <-> V7)
     meta_switcher = _fit_oof_meta_switcher(clean, xd, xs, v3_cols)
 
+    # 5. Pudzian 180 MW Orthogonal Bazooka (full-history nonlinear physics + S_pub proxy)
+    pudzian_model = fit_pudzian_bazooka(clean)
+
     return FairValueModel(
         da_ridge=da_ridge,
         da_hgb=da_hgb,
@@ -786,6 +796,7 @@ def fit_settlement(train: pd.DataFrame) -> FairValueModel:
         da_columns=tuple(xd.columns),
         spread_columns=tuple(xs.columns),
         v3_columns=tuple(v3_cols),
+        pudzian=pudzian_model,
     )
 
 
@@ -1110,10 +1121,33 @@ def plan_orders(
     cap_fraction: float = 1.0,
     mode: str = DEFAULT_MODE,
 ) -> list[Order]:
-    """Build the complete validated book from a fitted V7+V3 FairValueModel and Meta-Switcher."""
+    """Build the complete validated book (default: Pudzian 180 MW Orthogonal Bazooka w/ V7 fallback)."""
     outlook = indexed(pd.DataFrame(brief["outlook"])).reindex(brief["products"])
     outlook = attach_commodities(outlook, commodities)
     outlook = attach_revisions(outlook, revisions)
+
+    if mode == "pudzian_bazooka" and model.pudzian is not None:
+        try:
+            xd, _ = build_feature_matrices(outlook, history_context=history_context)
+            pred_da = model.da_ridge.predict(xd.reindex(columns=model.da_columns)) + model.da_hgb.predict(
+                xd.reindex(columns=model.da_columns)
+            )
+            edge, _, tail_mult, diag = predict_pudzian_edge(
+                model.pudzian, outlook, history_context=history_context
+            )
+            raw_orders = build_pudzian_orders(
+                brief,
+                pred_da,
+                edge,
+                diag["util"].to_numpy(dtype=float),
+                tail_mult,
+                cap_fraction=cap_fraction,
+            )
+            return list(validate_orders(brief, raw_orders))
+        except Exception as err:
+            warnings.warn(f"Pudzian Bazooka fallback to el_primo_mega_turbo: {err!r}", RuntimeWarning)
+            mode = "el_primo_mega_turbo"
+
     pred_da, pred_sp_v7, pred_sp_v3, util, pre = predict_all_components(
         model, outlook, history_context=history_context
     )
@@ -1173,16 +1207,28 @@ def replay(history: pd.DataFrame, commodities: pd.DataFrame | None = None, revis
         train = labels.loc[labels.index + pd.Timedelta(hours=1) <= gate]
         model = fit_settlement(train)
         pred_da, pred_sp_v7, pred_sp_v3, util, pre = predict_all_components(model, future, history_context=labels)
+        edge_p, p_pudzian, tail_p, diag_p = predict_pudzian_edge(model.pudzian, future, history_context=labels)
         print(f"\n{start} to {end} exclusive | train={len(train)} scored={len(future)} | "
               f"DA_MAE={np.abs(future[CLEAR] - pred_da).mean():.2f} "
-              f"corr(v7_sp)={np.corrcoef(pred_sp_v7, future[SETTLE] - future[CLEAR])[0, 1]:+.3f}")
-        for name, caps in [("v7_meta_60", caps_60mw), ("v7_meta_180", caps_180mw)]:
+              f"corr(v7_sp)={np.corrcoef(pred_sp_v7, future[SETTLE] - future[CLEAR])[0, 1]:+.3f} "
+              f"corr(pudzian)={np.corrcoef(p_pudzian, future[SETTLE] - future[CLEAR])[0, 1]:+.3f}")
+        for name, caps, use_pudzian in [
+            ("v7_meta_180", caps_180mw, False),
+            ("pudzian_60", caps_60mw, True),
+            ("pudzian_180", caps_180mw, True),
+        ]:
             brief = {"products": future.index, "order_constraints": caps}
-            orders = build_v7_orders(
-                brief, pred_da, pred_sp_v7, pred_sp_v3, util,
-                pregate_sp24=pre["pregate_sp24"].to_numpy(dtype=float),
-                mode=DEFAULT_MODE,
-            )
+            if use_pudzian:
+                orders = validate_orders(
+                    brief,
+                    build_pudzian_orders(brief, pred_da, edge_p, diag_p["util"].to_numpy(float), tail_p),
+                )
+            else:
+                orders = build_v7_orders(
+                    brief, pred_da, pred_sp_v7, pred_sp_v3, util,
+                    pregate_sp24=pre["pregate_sp24"].to_numpy(dtype=float),
+                    mode="el_primo_mega_turbo",
+                )
             filled, stressed = _replay_fills(orders, future[CLEAR])
             sp_actual = future[SETTLE] - future[CLEAR]
             stressed_pnl = (stressed * sp_actual - 5 * stressed.abs()).sum()

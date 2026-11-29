@@ -48,6 +48,18 @@ with $\beta_{\text{eff}} = 0.50$ and $m = €4.0/\text{MWh}$. At 1 row/side (Pha
    - **2024 Full Year OOS**: **+€82,402** (+€1.65M at 20 MW), H1 +€39,422 / H2 +€42,980, **12/12 positive months**, +€45,095 stressed (-€5).
    - **Live 50 days (Jan 1 – Feb 19, 2025)**: **+€16,266** (**+€325,313 at 20 MW**), **65.7% hit rate**, **36/50 positive days**, `corr(spread) = +0.320`, `DA_MAE = €5.46/MWh` (Feb 1–19: +€39,258 at 20 MW, 13/19 positive days).
 
+## Pudzian 180 MW Orthogonal Bazooka (`pudzian_bazooka`, branch `tomek`)
+
+High-EV, right-convexity Phase 4 (`180 MW` / `20s`) tournament comeback strategy in [src/pudzian_bazooka.py](src/pudzian_bazooka.py), wired as `DEFAULT_MODE = "pudzian_bazooka"` in [src/strategy.py](src/strategy.py) (with automatic fallback to `el_primo_mega_turbo`) plus live-Mac diagnostic/backtest/hot-reload CLI in [research/methods/live-highs/pudzian_bazooka_live.py](research/methods/live-highs/pudzian_bazooka_live.py).
+
+- **Uncrowded Orthogonal Nonlinear Physics (`r = +0.256` on 549d archive / `+0.263` on 80d real 2025 live):** Full-history decomposed (`load_err`, `wind_err`, `solar_err`, `th_gap`) Ridge + regHGB ensemble using nonlinear wind/solar capacity-factor curves, 12-month seasonal load waves, pre-gate forecast revisions (`−9h→−1h`, `−17h→−9h`), merit-order ramps/kinks, and PIT pre-gate errors.
+- **Two-Part Equilibrium Online Crowd Tracker (`E_hat = P_pudzian + g_pub * S_pub + 0.85 * R_dev + 0.30 * clip(R_lvl, ±12)`):** Strictly PIT (`<= D−2`) online ridge slope `g_pub` (`hl = 14d`) automatically learns and subtracts rivals' 180 MW over-crowding of public `S_pub` while preserving orthogonal physics, paired with fast `hl = 7d` within-day and `hl = 6d` daily-level residual trackers.
+- **Tail-Hunting Convex Sizing + Zero-Adverse-Selection Execution:** Almgren-Chriss convex sizing (`s = 0.82`, `tau = 3.5 EUR/MWh`, `p = 1.15`, tail multiplier `M_tail ∈ [1.0, 1.85]` on same-sign pre-gate morning + high volatility + day-wide conviction), entered 100% marketably (`DA_hat ± €65/MWh`) with **0 MW opposite-side passive orders** (`mean 184 ms` / `max 248 ms` per round).
+- **Walk-Forward Exact-Curve Benchmark @ `180 MW` (FB1 = `0.01843` / FB2 = `0.03686`):**
+  - 549d Archive WF: **`+€15,589k` FB1 / `+€10,576k` FB2** (`p95 +€186k`, `MaxDD −€766k` vs V3 `+€10,278k` / V7 `+€13,254k` & `FB2 +€7,574k`).
+  - 80d True 180 MW Crowding + Adverse-Selection Stress (`S_pub` killed to `−0.098`, `corr(da−fair, spread) = +0.18`): **`+€4,379k` FB1 / `+€3,531k` FB2** (`Last30d +€1,321k`, `p95 +€193k`) vs live `resid_block` (`+€2,401k` / `+€1,645k`), V3 (`−€2,832k`), and V7 (`−€893k`).
+  - 80d Sudden Crowd-Flip + Adverse-Selection Stress: **`+€2,952k` FB1 / `+€2,123k` FB2** (`Last30d +€827k`) vs live `resid_block` (`+€302k` / `−€299k`, `Last30d −€575k`).
+
 ## V7 El Primo Mega Turbo Switcher (branch `tomek`, Phase 4 04:00 CET / 180 MW)
 
 Experimental Phase 4 (`180 MW` / `10` rows / `20s`) high-upside challenger in [src/strategy.py](src/strategy.py) on offline research branch `tomek`, engineered specifically for 3× larger own self-impact (`~€4.87/MWh` at 180 MW) and 3× larger collective rival crowding across all 21 teams (live API/trading is hard-disabled on `tomek`; copy only `src/strategy.py` and restore `CACHE = Path.home() / ".cache" / "sfhackathon" / "history"` if promoted).
