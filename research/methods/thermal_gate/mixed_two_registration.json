@@ -1,0 +1,6 @@
+{
+  "start": "2025-12-22",
+  "end": "2026-01-02",
+  "registered_utc": "2026-11-29T00:11:42.732565+00:00",
+  "rule": "For all 24 hours stable sort native and original signed V5 no-trail tight ladder by descending buy and ascending sell. Replace native ranks 2 and 7 (zero-based) on both sides with original V5 corresponding ranks. Any crossed/touched book reverts native on both sides for that hour. Six MW/row. Score actual reinserted orders, native, pure V5 and mixed, nearest release only when every hour available. Missing seal is gap never imputed. Fixed cash peers gex, aLLMighty aLLMonds, Els Quantre Fant\u00e0stics. Stress five EUR times absolute changed net filled MWh/h. Future phase/cap change or game end creates explicit gap."
+}

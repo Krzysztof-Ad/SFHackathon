@@ -55,7 +55,8 @@
     "v5_score.py": "79c0e4d4b52779060e80552d0b4070e210adddef331ea2c2f642474f4522b038",
     "v5_verify.py": "a0a239e99ce2a9f9c892d0115ff2e0ac8251c54136a006f3cc46ca95bae0d225",
     "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c",
-    "v52_leaders.py": "57ff388b036054cf228775769190b5217cde3f8510f98ca7bed992e74573b68f"
+    "v52_leaders.py": "57ff388b036054cf228775769190b5217cde3f8510f98ca7bed992e74573b68f",
+    "mixed_two.py": "0d865193690a6cbcac15934c4da9295480a446dcf5723ba748b3ff1bb994f89e"
   },
   "private_artifact_sha256": {
     "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
@@ -241,6 +242,7 @@
     "registered_current_day": "2025-11-27",
     "start": "2025-11-28",
     "end": "2025-12-09",
-    "policy": "18–23 UTC inclusive on signed original V5 untrailed physical_spread >0 omit nearest (minimum-priced) native 6 MW sell. Matched placebo omit nearest (maximum-priced) buy on identical timestamp. All other rows native. Official 60 MW, static original V3 shadow, score same-market and report fixed public top three per identical noon windows."
-  }
+    "policy": "18\u201323 UTC inclusive on signed original V5 untrailed physical_spread >0 omit nearest (minimum-priced) native 6 MW sell. Matched placebo omit nearest (maximum-priced) buy on identical timestamp. All other rows native. Official 60 MW, static original V3 shadow, score same-market and report fixed public top three per identical noon windows."
+  },
+  "mixed_two_registration": "165038e25bf6ae0d712a33ed6b94d4b5005b0fd9175fa9891a6ee02d77dd9fc6"
 }
