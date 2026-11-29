@@ -4,6 +4,8 @@
 
 ## At the trading desk
 
+- [Does the calendar identify months for the original V5 book?](methods/seasonal-v5/method.md)
+
 | Decision | Where to look |
 |---|---|
 | How do the leading teams earn their advantage? | [Public return attribution and execution tests](application/top-three-public-returns.md) |
