@@ -20,7 +20,7 @@ Every figure below re-clears the alternative book against rivals' released order
 The live rule, for both the 60 and 180 MW caps:
 
 - Center = V3 fair + 0.5 × clip(Ŝ, ±10). Ŝ is a ridge forecast of settlement minus clearing from gate forecasts only: each forecaster's deviation from the auction's forecast mix, wind and solar level, residual load over announced thermal capacity, and hour dummies. Its walk-forward correlation with the spread is 0.12. [Predictor](../methods/live-highs/physical_tilt.py) · [Deployed coefficients](../methods/live-highs/s_hat_coef.csv)
-- Ten equal rungs per side at 4.5 + 14 × linspace(0, 1, 10)^1.35 from the center.
+- Ten equal rungs per side at 4.5 + 14 × linspace(0, 1, 10)^1.35 from the center at 60 MW. The 180 MW entry uses span 18: on 349 days of the 180 MW proxy it earned €1.51m over native at the estimated feedback against €1.60m for span 14, and €1.06m against €0.95m at twice the feedback. Front- or back-loaded rung weights changed either figure by less than 10%. [Weight and span check](../methods/live-highs/weights180.py)
 - For delivery hours 10–15 UTC, all sell MW sits on five rungs €18.31–35 above the center. Inner sells there faced a mean spread near +€8 in both halves of the sample.
 
 Independent reviewers reproduced the ladder and midday results and found no gate leakage. The tilt alone is weaker (t = 1.87 at 60 MW, most of its gain in the first half), which is why it runs at half strength with a clip. Shifting the center toward recent clearing, following or fading rival pressure, and walk-forward conditional tables added nothing after verification. [Reviewer scripts](../methods/live-highs/)

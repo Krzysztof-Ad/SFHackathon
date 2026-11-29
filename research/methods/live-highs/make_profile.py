@@ -1,7 +1,7 @@
 """Write the ladder profile JSON that the live/v3-highs writer reads at every round.
 
 Usage: python make_profile.py OUT.json [--k 0.5] [--clip 10] [--install]
-The profile is the verified candidate for both the 60 and 180 MW caps: span-14 ladder on both sides,
+The profile is the verified candidate for the 60 and 180 MW caps: a span-14 ladder (span 18 at 180 MW),
 all sell MW on the outer native offsets (>= 18 EUR) for delivery hours 10..15 UTC, and the center
 moved by k * clip(S_hat) with the linear spread forecast in s_hat_coef.csv. --install also appends
 the profile to ladder-history.jsonl with the current UTC time so shadow.py can recover each center.
@@ -42,9 +42,12 @@ if __name__ == "__main__":
     parser.add_argument("out")
     parser.add_argument("--k", type=float, default=0.5)
     parser.add_argument("--clip", type=float, default=10.0)
+    parser.add_argument("--span180", type=float, default=18.0)
     parser.add_argument("--install", action="store_true")
     args = parser.parse_args()
-    profile = {cap: entry(args.k, args.clip) for cap in ("60", "180")}
+    # 180 MW uses span 18: within 5% of span 14 at the estimated settlement feedback and 12% better at twice it.
+    profile = {"60": entry(args.k, args.clip),
+               "180": entry(args.k, args.clip, buy=(4.5, args.span180), sell=(4.5, args.span180))}
     target = Path(args.out)
     temporary = target.with_suffix(".next")
     temporary.write_text(json.dumps(profile))
