@@ -1,0 +1,22 @@
+{
+  "first": "2025-12-29",
+  "last": "2026-01-09",
+  "policy": "Original uncapped untrailed V5 limits and tapered MW 18\u201323 UTC, original V3 everywhere else",
+  "controls": [
+    "native V3",
+    "full untrailed V5"
+  ],
+  "stress_eur_changed_mwh": [
+    5,
+    15
+  ],
+  "splits": [
+    "Dec29\u2013Jan3",
+    "Jan4\u20139"
+  ],
+  "claims": "12 full delivery days, up to 11 complete common noon-to-noon peer windows; worst daily lift and remove best day",
+  "registered_server_time": "2026-11-29 00:14:36.368752+00:00",
+  "registration_round": "7bdf6c3e-768f-4305-a84c-4c75df50ca33",
+  "delivery": "2025-12-27",
+  "code_sha256": "ed4951291996aa1ca971f136dda1c472fcec7bdddbb72ecaeeb6c9fb06052bdf"
+}
