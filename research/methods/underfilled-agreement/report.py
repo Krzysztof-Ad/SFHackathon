@@ -4,10 +4,9 @@ import argparse
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
-from agreement import DAY, HERE
+from agreement import DAY, sha
 
 LEADERS = ["aLLMighty aLLMonds", "gex", "Els Quantre Fantàstics"]
 TEAM = "2Good2BeTrue"
@@ -51,11 +50,13 @@ def standings(board, date):
         pd.Timestamp(data["as_of_simulated_at"]) != date
         or data["history_revision"] != 0
         or data["frozen_at"] is not None
+        or len(data["entries"]) != 21
     ):
         raise ValueError(f"Invalid scoreboard {date}")
-    return pd.Series(
+    levels = pd.Series(
         {row["team_name"]: row["released_pnl_eur"] for row in data["entries"]}
     )
+    return levels, sha(raw)
 
 
 def peer_windows(data, board):
@@ -66,9 +67,14 @@ def peer_windows(data, board):
         .sum()
         .loc[groups.size().eq(24)]
     )
+    if output.empty:
+        return output
     for cut in output.index:
-        current = standings(board, cut)
-        delta = current - standings(board, cut - DAY)
+        current, end_sha = standings(board, cut)
+        prior, start_sha = standings(board, cut - DAY)
+        delta = current - prior
+        output.loc[cut, "start_board_sha256"] = start_sha
+        output.loc[cut, "end_board_sha256"] = end_sha
         for name in LEADERS + [TEAM]:
             output.loc[cut, name] = delta[name]
         peers = current.drop(labels=TEAM).nlargest(3)
