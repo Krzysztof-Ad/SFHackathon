@@ -60,3 +60,18 @@ To reproduce the daily comparison, use an environment with V3 release `f0b3bba` 
 uv run --project "$V3" --locked python "$STUDY/stale_lag_forecasts.py" "$RECON"
 uv run --locked python "$STUDY/stale_lag_replay.py" "$LEDGER" "$CURVES" "$RECON" /tmp/stale-lag-daily.csv
 ```
+
+## Lower morning sell exposure at 60 MW
+
+The original native V3 book earned €784,456 over 239 completed nontrial days from July 31, 2025 through April 3, 2026. We retained every submitted buy price and volume. At each morning sell price, the alternatives offered either 3 MW in place of 6 MW or zero. The existing attribution window covers 06 through 11 UTC inclusive. The second window covers 06:00–09:59 in Europe/Prague, equivalent to 05:00–08:59 UTC in winter and 04:00–07:59 UTC in summer. Settlement and the observation of a high spread enter scoring only. [Pre-existing time window](https://github.com/Krzysztof-Ad/SFHackathon/blob/8b73d46/research/application/top-three-public-returns.md) · [Auction replay](morning_sell_sizes.py)
+
+| Morning window | Sell volume | Full-book cash | Versus native | After €5 per changed net MWh | Gain excluding best two days | Before March | March 1–April 3 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 06–11 UTC | Half | €774,671 | −€9,784 | −€43,865 | −€29,195 | −€1,753 | −€8,031 |
+| 06–11 UTC | Zero | €760,241 | −€24,215 | −€92,985 | −€62,968 | −€7,956 | −€16,259 |
+| 06:00–09:59 Prague | Half | €751,514 | −€32,942 | −€53,301 | −€39,751 | −€12,104 | −€20,838 |
+| 06:00–09:59 Prague | Zero | €715,705 | −€68,750 | −€109,869 | −€82,367 | −€26,247 | −€42,504 |
+
+The 34 March and April days show the cost of protecting against a positive settlement spread. With no 06–11 UTC sells, the team saved €70,163 when settlement exceeded clearing by more than €50/MWh and €16,929 when spread was between €0 and €50. It gave up €103,350 on negative-spread hours. In the Prague window those amounts were €6,422, €12,396 and €61,322. Halving sells in the UTC window saved €34,832 on the high-spread hours, at a cost of €51,252 on negative-spread hours. April 1–3 alone cost €4,897 for the half-size UTC taper and €2,529 for the Prague taper. [All periods, volumes and spread ranges](morning_sell_summary.csv)
+
+Across 177 complete public noon-to-noon score changes, actual native books earned €422,241 and the published third-place threshold rose €422,601. The UTC alternatives earned €412,277 at half volume and €395,901 at zero after estimated signed feedback. For 33 windows wholly in the March/April period, the native book earned €27,501, the UTC alternatives earned €25,826 and €22,565, and the third-place threshold fell €116,820. These estimates hold opposing orders fixed, remove the team's original orders, reconcile their reinsertion and re-clear each variant at a uniform price. The optional feedback term is −0.0187 × candidate net × change in net relative to actual. These results price the upside protection of unconditional size cuts. [Matched scoreboard windows](morning_sell_public.csv) · [Report source](morning_sell_report.py)
