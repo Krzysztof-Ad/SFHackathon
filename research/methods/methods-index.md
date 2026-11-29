@@ -9,3 +9,4 @@ Start with [[live-simulation|the live simulation notes]] for the shared auction 
 | If scoring uses an index, which prices enter it? | [Sensitivity to the settlement mark](czech-settlement-sensitivity.md) · [Czech bids using pre-auction trades in the settlement average](czech-partial-vwap.md) |
 | Which historical price and volume baselines are worth comparing? | [Price-only models](czech-spread-model-comparison.md) · [Daily matched buys and sells](czech-adaptive-strategies.md) · [Attribution by quarter](czech-spread-attribution.md) · [Market and weather inputs](czech-market-inputs.md) · [Forecasting studies](forecasting-and-neural-networks.md) |
 | Which challenger improved on V4 in the simulator? | [[auction-challengers|Planned outage extensions, model blends, scenarios and directional persistence]] |
+| Do rival gains or losses persist until our next delivery? | [[field-phase-duration|Gate-time field phase probabilities and duration]] |
