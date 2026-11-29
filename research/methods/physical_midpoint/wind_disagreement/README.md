@@ -1,0 +1,15 @@
+# Wind disagreement and previous-morning settlement errors
+
+Across July 31–November 20 there were 16 delivery dates where the realised mean hourly spread exceeded €40/MWh. We assessed whether a fixed one-rung price change could anticipate some of that upside. A first rule ranks the four-provider wind forecast disagreement within each day, keeps its three largest hourly downside gaps, and requires both a negative 1h versus 9h wind revision and positive physical V5 spread. It raises only the inside 6 MW native buy, up to €5/MWh, bounded by V5 fair value and at least one tick below the lowest sell. [Design](design.json) · [Hourly inputs and re-cleared fills](hourly.parquet) · [Source fingerprints](hashes.csv)
+
+A second rule requires a mean underprediction of more than €25/MWh in the six 06–11 UTC hours of D−1. It uses the D−1 settlement and day-ahead prices actually present in the archived D gate briefing, plus the preceding original V5 forecast. A comparator uses the identical current 06–11 position and positive physical forecast filter while dropping the stale-error check. The two rules and the wind study are retrospective analyses of originally stamped forecasts. [Second rule](last_morning/design.json) · [Implementation](last_morning/signal.py)
+
+| Incremental EUR over native V3 | July 31–August 31 | September | October | November 1–20 | All 113 days | €5 per changed net MWh | Without two best dates |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Wind disagreement, revision and V5 direction | +721 | −63 | +1,011 | −243 | +1,426 | +676 | +492 |
+| Previous morning error and positive current V5 | +712 | +633 | +738 | −182 | +1,901 | +1,243 | −157 |
+| 06–11 UTC, positive current V5 | +1,792 | +717 | +1,847 | +381 | +4,738 | +2,425 | +2,564 |
+
+On 370 unflagged extreme-day hours the physical spread prediction averaged €8.48/MWh and the actual spread €58.92/MWh. Actual wind generation averaged 1,098 MW below the weighted gate estimate. The wind rule selected just 14 of the 384 extreme-day hours. Its 25 changed fills across all 113 days make the economic edge sparse. The fixed morning rule gained €5,879 on the extreme dates and lost €1,141 elsewhere. Realised day classification is available only after settlement. [Previous-morning hourly results](last_morning/residual/hourly.parquet) · [Fixed morning hourly results](last_morning/every_positive_morning/hourly.parquet)
+
+On the separate October 23–November 3 comparison, the nearest-bid change moved 48 limits, changed eight fills, added 48.0 net MWh and earned €431 over native V3. The team's published outer-rung rule changed 44 limits and 27 fills, adding 160.74 net MWh and €4,016.91. It starts from the deepest bid, applies a €5 minimum forecast and subtracts a €5 cushion from fair value. These settings and the affected rung jointly explain the difference. The nearest-limit guard keeps the bid below the ask, and raising an already-highest bid preserves its rank. No equal-price queue uncertainty altered its cash across the 113 dates.
