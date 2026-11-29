@@ -251,7 +251,7 @@ class LiveMarketStore:
                 self._context_frame = self._build_context(new_live)
 
     def save_live_revisions(self, rev_df: pd.DataFrame) -> None:
-        """Persist freshly computed live forecast revisions so future refits include them."""
+        """Persist freshly computed live forecast revisions to SQLite and in-memory cache."""
         if rev_df is None or rev_df.empty:
             return
         for ts, row in rev_df.iterrows():
@@ -262,6 +262,12 @@ class LiveMarketStore:
                 ON CONFLICT(delivery_utc) DO UPDATE SET rev_json=excluded.rev_json
             """, (key, json.dumps(payload)))
         self._db.commit()
+        with self._lock:
+            if self._live_revisions is not None and not self._live_revisions.empty:
+                merged = pd.concat([self._live_revisions, rev_df], axis=0, sort=False)
+                self._live_revisions = merged[~merged.index.duplicated(keep="last")].sort_index()
+            else:
+                self._live_revisions = rev_df.copy()
 
     def _load_commodities_from_db(self) -> pd.DataFrame:
         merged = self._base_commodities.copy()
@@ -417,8 +423,8 @@ class LiveMarketStore:
                 with self._lock:
                     self._active_model = model
                     self._fitted_live_count = completed_count
-                log(f"Refitted V7 model ({len(self._history)} archive + {completed_count} live hrs, "
-                    f"{model.train_180_days}d 180MW) in {time.monotonic() - t0:.2f}s")
+                log(f"Refitted V7.5 model ({len(self._history)} archive + {completed_count} live hrs, "
+                    f"{model.train_180_days}d 180MW, {model.train_rev_days}d rev) in {time.monotonic() - t0:.2f}s")
             except Exception as error:
                 log(f"Background refit failed: {error}")
             finally:
@@ -566,9 +572,23 @@ def _soft_fetch_round_data(client) -> dict | None:
         return None
 
 
+def _soft_fetch_outage_notices(client, delivery_day: date | None) -> list[dict] | None:
+    """Best-effort fetch of thermal outage notices covering [D-2, D+1) for planned extension overhang."""
+    if delivery_day is None:
+        return None
+    try:
+        payload = client.get_outage_notices(
+            delivery_from=delivery_day - timedelta(days=2),
+            delivery_to=delivery_day + timedelta(days=1),
+        )
+        return payload.get("rows") or []
+    except Exception:
+        return None
+
+
 def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_day: date | None,
          store: LiveMarketStore, deadline_mono: float, executor: ThreadPoolExecutor) -> None:
-    """Prepare at most one complete book for this round using fresh pre-gate D-1 data and revisions."""
+    """Prepare at most one complete book for this round using fresh pre-gate D-1 data, revisions and notices."""
     row = db.execute("SELECT state, payload FROM rounds WHERE round_id=?", (round_id,)).fetchone()
     if row:
         if row[0] != "pending":
@@ -577,17 +597,25 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         if not reconcile(db, client, round_id, request, closed=False):
             return
     else:
-        # Step 1: Fetch brief, current book AND fresh D-1 round data concurrently (3 in flight, <=4 cap).
+        # Step 1: Fetch brief, book, fresh D-1 data AND forecast revisions concurrently (4 in flight, exact cap).
         fut_brief = executor.submit(_call_with_deadline, lambda: client.get_round_brief(round_id), deadline_mono, retry_not_ready=True)
         fut_book = executor.submit(_call_with_deadline, lambda: client.get_orders(round_id), deadline_mono, retry_not_ready=False)
         fut_data = (
             executor.submit(_soft_fetch_round_data, client)
             if (deadline_mono - time.monotonic()) > 4.0 else None
         )
+        fut_rev = (
+            executor.submit(_soft_fetch_revisions, client, delivery_day)
+            if (deadline_mono - time.monotonic()) > 4.0 else None
+        )
         brief = fut_brief.result()
         book = fut_book.result()
 
-        # Step 2: Fold fresh pre-gate D-1 data into hot-path context before inference (V6 needs no forecast revisions).
+        # Step 2: Launch fast outage-notices fetch (~0.07s) while ingesting D-1 data and revisions.
+        fut_notices = (
+            executor.submit(_soft_fetch_outage_notices, client, delivery_day)
+            if (deadline_mono - time.monotonic()) > 3.5 else None
+        )
         if fut_data is not None:
             try:
                 wait_data = max(0.2, min(1.5, deadline_mono - time.monotonic() - 2.5))
@@ -595,11 +623,30 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             except Exception:
                 pass
         live_rev = None
+        if fut_rev is not None:
+            try:
+                wait_rev = max(0.2, min(1.5, deadline_mono - time.monotonic() - 2.5))
+                live_rev = fut_rev.result(timeout=wait_rev)
+            except Exception:
+                live_rev = None
+        live_notices = None
+        if fut_notices is not None:
+            try:
+                wait_nt = max(0.15, min(0.8, deadline_mono - time.monotonic() - 2.2))
+                live_notices = fut_notices.result(timeout=wait_nt)
+            except Exception:
+                live_notices = None
 
         if str(brief.get("round_id", round_id)) != round_id or str(brief.get("game_id", game_id)) != game_id:
             raise ValueError("Brief identifier mismatch")
         if str(book["round_id"]) != round_id or str(book["game_id"]) != game_id:
             raise ValueError("Book identifier mismatch")
+
+        if live_rev is not None and not live_rev.empty:
+            try:
+                store.save_live_revisions(live_rev)
+            except sqlite3.Error:
+                pass
 
         registration = (book.get("submission") or {}).get("submission_id") == REGISTRATION_ID
         if book.get("voided_by") or book["orders"] or (book["revision"] != 0 and not registration):
@@ -611,7 +658,14 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         try:
             orders = validate_orders(
                 brief,
-                plan_orders(model, brief, commodities, history_context=context, revisions=live_rev),
+                plan_orders(
+                    model,
+                    brief,
+                    commodities,
+                    history_context=context,
+                    revisions=live_rev,
+                    outage_notices=live_notices,
+                ),
             )
         except (KeyError, TypeError, ValueError) as error:
             record(db, round_id, "invalid_plan", evidence={"reason": str(error)})
@@ -623,11 +677,6 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             return
         request = SubmissionRequest(book["revision"], tuple(orders))
         record(db, round_id, "pending", payload=request.to_json())
-        if live_rev is not None and not live_rev.empty:
-            try:
-                store.save_live_revisions(live_rev)
-            except sqlite3.Error:
-                pass
 
     if (deadline_mono - time.monotonic()) <= SUBMIT_MARGIN:
         log(f"Round {round_id} missed submit margin ({deadline_mono - time.monotonic():.2f}s left)")
@@ -675,10 +724,10 @@ def run(client, db: sqlite3.Connection) -> None:
     commodities = load_commodities(summary.destination)
     revisions = load_revisions(summary.destination)
     store = LiveMarketStore(db, history, commodities, revisions)
-    log(f"Loaded V7 ({len(history)} archive + {store._fitted_live_count} live hrs, "
-        f"{store._active_model.train_180_days}d 180MW) for game {game_id}")
+    log(f"Loaded V7.5 ({len(history)} archive + {store._fitted_live_count} live hrs, "
+        f"{store._active_model.train_180_days}d 180MW, {store._active_model.train_rev_days}d rev) for game {game_id}")
 
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    with ThreadPoolExecutor(max_workers=4) as executor:
         while True:
             delay = POLL_IDLE
             try:

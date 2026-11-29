@@ -93,6 +93,21 @@ DAY_ORTH_TARGET_CLIP = 100.0
 DAY_ORTH_PRED_CLIP = 6.0
 DAY_ORTH_SCALE = 0.75
 
+# Pre-gate forecast revision engine (1h-17h / 1h-9h from /api/game/forecasts; +0.185 corr orthogonal to V7).
+REV_ORTH_COLS: tuple[str, ...] = ("rev_load_1_17", "rev_wind_1_17", "rev_solar_1_17", "rev_da_res_1_9")
+REV_ORTH_ALPHA = 600.0
+REV_ORTH_HALFLIFE_DAYS = 150.0
+REV_PRED_CLIP = 18.0
+REV_PRIOR_LOAD = 0.009
+REV_PRIOR_WIND = -0.005
+REV_PRIOR_SOLAR = -0.010
+
+# Planned thermal outage extension overhang (from /api/game/outage-notices; 73% of >48h planned outages extend).
+OUTAGE_PLANNED_LEAD_H = 48.0
+OUTAGE_OVERHANG_H = 24.0
+OUTAGE_SLOPE_EUR_PER_MW = 0.0025
+OUTAGE_CLIP_EUR = 12.0
+
 # Strictly PIT self-calibrating crowd-health dampener (protects across rapid seasonal/crowd regime flips).
 HEALTH_HALFLIFE_DAYS = 10.0
 HEALTH_FLOOR = 0.35
@@ -132,13 +147,15 @@ class WeightedRidge:
 
 @dataclass(frozen=True)
 class FairValueModel:
-    """V7 model holding the DA limit-guard, hourly HR6 edge, daily DAY3 synoptic edge and fallback DA."""
+    """V7.5 model holding DA guard, HR6 hourly edge, DAY3 synoptic edge, revision Ridge and fallback DA."""
 
     da_model: WeightedRidge
     orth_model: WeightedRidge | None
     day_orth_model: WeightedRidge | None
+    rev_model: WeightedRidge | None
     da_fallback: float
     train_180_days: int
+    train_rev_days: int = 0
 
 
 def indexed(frame: pd.DataFrame) -> pd.DataFrame:
@@ -541,13 +558,95 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
             w_d = 0.5 ** (age_d / DAY_ORTH_HALFLIFE_DAYS)
             day_orth_model = _weighted_ridge(x_day, y_day.to_numpy(dtype=float), w_d, alpha=DAY_ORTH_ALPHA, fit_intercept=False)
 
+    # 3. Fit adaptive 180 MW revision Ridge against residual (spread - V7_pred) when live revisions exist.
+    rev_model: WeightedRidge | None = None
+    n_rev_days = 0
+    if all(c in hist.columns for c in REV_ORTH_COLS):
+        rev_avail = hist[list(REV_ORTH_COLS)].notna().any(axis=1)
+        elig_rev = elig_180 & rev_avail
+        n_rev_days = int(full.loc[elig_rev, "day"].nunique())
+        if n_rev_days >= 15:
+            tr_r = full.loc[elig_rev]
+            base_r = tr_r["crowd_base"].to_numpy(dtype=float) * tr_r["crowd_health"].to_numpy(dtype=float)
+            if orth_model is not None:
+                oh = np.clip(orth_model.predict(tr_r[list(ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)),
+                             -ORTH_PRED_CLIP, ORTH_PRED_CLIP)
+                base_r = base_r + ORTH_SCALE * oh
+            if day_orth_model is not None:
+                dh = np.clip(day_orth_model.predict(tr_r[list(DAY_ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)),
+                             -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
+                base_r = base_r + DAY_ORTH_SCALE * dh
+            y_rev = (realised.loc[tr_r.index, "spread"].to_numpy(dtype=float) - base_r).clip(-ORTH_TARGET_CLIP, ORTH_TARGET_CLIP)
+            x_rev = hist.loc[tr_r.index, list(REV_ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
+            age_r = (tr_r.index.max() - tr_r.index).total_seconds().to_numpy(dtype=float) / 86400.0
+            w_r = 0.5 ** (age_r / REV_ORTH_HALFLIFE_DAYS)
+            rev_model = _weighted_ridge(x_rev, y_rev, w_r, alpha=REV_ORTH_ALPHA, fit_intercept=False)
+
     return FairValueModel(
         da_model=da_model,
         orth_model=orth_model,
         day_orth_model=day_orth_model,
+        rev_model=rev_model,
         da_fallback=da_fallback,
         train_180_days=n_180_days,
+        train_rev_days=n_rev_days,
     )
+
+
+def compute_outage_overhang(
+    notices: list[dict] | None,
+    products: pd.DatetimeIndex,
+    gate_utc: pd.Timestamp | None = None,
+) -> np.ndarray:
+    """Compute strictly PIT bullish overhang (EUR/MWh) from planned thermal outages scheduled to end within 24h.
+
+    Filters published_utc <= gate_utc, identifies planned outages (start - first_published >= 48h),
+    selects highest version per event_id, and sums unavailable_mw ending in (ts - 24h, ts].
+    """
+    out = np.zeros(len(products), dtype=float)
+    if not notices or len(products) == 0:
+        return out
+    cutoff = pd.Timestamp(gate_utc) if gate_utc is not None else (products.min().normalize() - pd.Timedelta(hours=12))
+    cutoff = cutoff.tz_localize("UTC") if cutoff.tzinfo is None else cutoff.tz_convert("UTC")
+    first_pub: dict[str, pd.Timestamp] = {}
+    latest: dict[str, tuple[int, pd.Timestamp, pd.Timestamp, float]] = {}
+    for row in notices:
+        try:
+            eid = str(row["event_id"])
+            pub = pd.Timestamp(row["published_utc"])
+            if pub.tzinfo is None:
+                pub = pub.tz_localize("UTC")
+            if pub > cutoff:
+                continue
+            ver = int(row.get("version", 1))
+            start = pd.Timestamp(row["start_utc"])
+            end = pd.Timestamp(row["end_utc"])
+            if start.tzinfo is None:
+                start = start.tz_localize("UTC")
+            if end.tzinfo is None:
+                end = end.tz_localize("UTC")
+            mw = float(row.get("unavailable_mw") or 0.0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if eid not in first_pub or pub < first_pub[eid]:
+            first_pub[eid] = pub
+        if eid not in latest or ver > latest[eid][0]:
+            latest[eid] = (ver, start, end, mw)
+    if not latest:
+        return out
+    prod_ns = products.asi8
+    mw_sum = np.zeros(len(products), dtype=float)
+    for eid, (_, start, end, mw) in latest.items():
+        if mw <= 0.0:
+            continue
+        lead_h = (start - first_pub[eid]).total_seconds() / 3600.0
+        if lead_h < OUTAGE_PLANNED_LEAD_H:
+            continue
+        # Count hours ts where outage was scheduled to end within the preceding 24h: 0 < ts - end <= 24h.
+        dt_h = (prod_ns - end.value) / 3.6e12
+        mask = (dt_h > 0.0) & (dt_h <= OUTAGE_OVERHANG_H)
+        mw_sum[mask] += mw
+    return np.clip(OUTAGE_SLOPE_EUR_PER_MW * mw_sum, 0.0, OUTAGE_CLIP_EUR)
 
 
 def predict_components(
@@ -555,24 +654,16 @@ def predict_components(
     outlook: pd.DataFrame,
     *,
     history_context: pd.DataFrame | None = None,
+    revisions: pd.DataFrame | None = None,
+    outage_notices: list[dict] | None = None,
+    gate_utc: pd.Timestamp | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Predict hourly (da_hat, spread_hat, util) for outlook strictly using pre-gate history_context.
-
-    Args:
-        model: Fitted V6 FairValueModel.
-        outlook: Hourly delivery-indexed gate outlook for the target delivery day(s).
-        history_context: Recent released market + fundamentals rows (ideally >= 60 days).
-
-    Returns:
-        Tuple of 1D numpy arrays (pred_da, pred_spread, util) aligned to outlook.index.
-    """
+    """Predict hourly (da_hat, spread_hat, util) for outlook strictly using pre-gate context, revisions and notices."""
     gate_feats = _extract_gate_features(outlook)
     if history_context is not None and not history_context.empty:
         ctx = history_context.sort_index()
         ctx = ctx[~ctx.index.duplicated(keep="last")]
-        # Strictly filter to timestamps before the earliest delivery day's gate (D-1 12:00 UTC).
         min_day = gate_feats["day"].min()
-        # Keep only completed hours ending <= D-1 11:00 UTC for the target day (and all earlier days).
         ctx = ctx.loc[ctx.index < min_day]
         ctx_gate = _extract_gate_features(ctx)
         ctx_realised = _compute_realised_errors(ctx, ctx_gate)
@@ -592,6 +683,29 @@ def predict_components(
         x_day = full[list(DAY_ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
         day_hat = np.clip(model.day_orth_model.predict(x_day), -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
         pred_sp = pred_sp + DAY_ORTH_SCALE * day_hat
+
+    # Engine 4: Pre-gate forecast revisions (50% conservative physics prior + 50% adaptive live 180 MW Ridge).
+    rev_df = attach_revisions(pd.DataFrame(index=full.index), revisions) if revisions is not None else outlook
+    if all(c in rev_df.columns for c in REV_ORTH_COLS):
+        rev_sub = rev_df.reindex(full.index)[list(REV_ORTH_COLS)]
+        has_rev = rev_sub.notna().any(axis=1).to_numpy()
+        if has_rev.any():
+            rl = rev_sub["rev_load_1_17"].fillna(0.0).to_numpy(dtype=float)
+            rw = rev_sub["rev_wind_1_17"].fillna(0.0).to_numpy(dtype=float)
+            rs = rev_sub["rev_solar_1_17"].fillna(0.0).to_numpy(dtype=float)
+            rev_prior = np.clip(REV_PRIOR_LOAD * rl + REV_PRIOR_WIND * rw + REV_PRIOR_SOLAR * rs,
+                                -REV_PRED_CLIP, REV_PRED_CLIP)
+            if model.rev_model is not None:
+                x_rev = rev_sub.replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
+                rev_wf = np.clip(model.rev_model.predict(x_rev), -REV_PRED_CLIP, REV_PRED_CLIP)
+                rev_hat = 0.50 * rev_prior + 0.50 * rev_wf
+            else:
+                rev_hat = rev_prior
+            pred_sp = pred_sp + np.where(has_rev, rev_hat, 0.0)
+
+    # Engine 5: Planned thermal outage extension overhang (strictly PIT <= gate_utc).
+    if outage_notices:
+        pred_sp = pred_sp + compute_outage_overhang(outage_notices, full.index, gate_utc=gate_utc)
 
     return pred_da, pred_sp, full["util"].to_numpy(dtype=float)
 
@@ -691,11 +805,19 @@ def plan_orders(
     *,
     history_context: pd.DataFrame | None = None,
     revisions: pd.DataFrame | None = None,
+    outage_notices: list[dict] | None = None,
     cap_fraction: float = 1.0,
 ) -> list[Order]:
-    """Build the complete validated V6 order book from a fitted model, brief and pre-gate context."""
+    """Build the complete validated V7.5 order book from fitted model, brief, context, revisions and notices."""
     outlook = indexed(pd.DataFrame(brief["outlook"])).reindex(brief["products"])
-    pred_da, pred_sp, _ = predict_components(model, outlook, history_context=history_context)
+    pred_da, pred_sp, _ = predict_components(
+        model,
+        outlook,
+        history_context=history_context,
+        revisions=revisions,
+        outage_notices=outage_notices,
+        gate_utc=brief.get("simulated_gate_at"),
+    )
     return list(build_convex_orders(brief, pred_da, pred_sp, cap_fraction=cap_fraction))
 
 
