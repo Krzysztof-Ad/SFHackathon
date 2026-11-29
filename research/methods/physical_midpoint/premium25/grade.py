@@ -13,7 +13,8 @@ def score(day,forward):
     if forward:
         path=OUT/f'{day}.json';order=OUT/f'{day}.orders.json'
         if not path.exists():return
-        r=json.loads(path.read_bytes());assert r['registration_sha']==sha(REG) and r['orders_sha']==sha(order) and pd.Timestamp(r['after'])<pd.Timestamp(r['deadline'])
+        r=json.loads(path.read_bytes());design=REG.with_name('supplemental-registration.json') if day=='2026-02-01' else REG
+        assert r['registration_sha']==sha(design) and r['orders_sha']==sha(order) and pd.Timestamp(r['after'])<pd.Timestamp(r['deadline'])
         hp=OUT/f'{day}.components.parquet';z=None if not hp.exists() else pd.read_parquet(hp)
         if z is not None:assert sha(hp)==r['native_heads_sha']
         variants,proof,detail=build(day,z);assert variants==json.loads(order.read_bytes()) and detail['using']==r['using']
@@ -58,10 +59,12 @@ def report(h,where,forward):
             totals.append(dict(period=period,book=k,days=len(b),verified=int(b.verified.sum()),wins=(b.lift_native>.01).sum(),worst=b.lift_native.min(),drop_best=b.lift_native.sum()-b.lift_native.max(),**b[fields].sum().to_dict()))
     pd.DataFrame(totals).to_csv(where/'totals.csv',index=False)
 if __name__=='__main__':
-    a=argparse.ArgumentParser();a.add_argument('--forward',action='store_true');a.add_argument('--watch',action='store_true');args=a.parse_args()
-    where=ROOT/('forward-grades' if args.forward else 'historic-grades');where.mkdir(exist_ok=True)
+    a=argparse.ArgumentParser();a.add_argument('--forward',action='store_true');a.add_argument('--supplement',action='store_true');a.add_argument('--watch',action='store_true');args=a.parse_args()
+    if args.supplement:args.forward=True
+    where=ROOT/('supplement-grades' if args.supplement else 'forward-grades' if args.forward else 'historic-grades');where.mkdir(exist_ok=True)
     while True:
         paths=list(pd.date_range(FIRST,LAST).strftime('%Y-%m-%d')) if args.forward else [p.stem for p in sorted((ROOT/'historical').glob('*.parquet'))]
+        if args.supplement:paths=['2026-02-01']
         parts=[]
         for day in paths:
             p=where/f'{day}.parquet'
@@ -71,5 +74,5 @@ if __name__=='__main__':
                 x.to_parquet(p,index=False)
             parts.append(pd.read_parquet(p))
         if parts:report(pd.concat(parts,ignore_index=True),where,args.forward)
-        if not args.watch or len(parts)==(12 if args.forward else 36):break
+        if not args.watch or (args.forward and (where/f'{paths[-1]}.parquet').exists()) or len(parts)==36:break
         time.sleep(7)
