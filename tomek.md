@@ -1,88 +1,96 @@
-# Analiza live V10 (`main`, `d1c24be`) + Porównanie V8 / V8.5 / V9 / V9.5 / V10 + Forensics Rywali (`tomek.md`)
+# Audyt V11 (`1dd341d`) pod finałowe 25 minut — tryb „WIN OR BUST” (`tomek.md`)
 
-**Aktualizacja:** `2026-11-29 ~07:14 CET` (`~45 min` do końca gry, końcówka fazy **Lato–Jesień 2028**, scoreboard zamrożony na **Round 1230 / `2028-05-14`**).  
-**Aktualny model na `main`:** **V10 (`d1c24be`)** — *V9.5 + Variance-Balanced Engine 4 (`REV_SCALE = 0.42`, `REV_OUT_CLIP = ±11 EUR`)*.  
-**Zakres pliku:** Czysta analiza i poprawki pod kolejną iterację (`V10.5`) — bez edycji kodu produkcyjnego.
-
----
-
-## 1. Werdykt: z którego modelu najlepiej teraz korzystać?
-
-**Jednoznacznie: `V10` (`d1c24be`) — i NIE wracać do V9, V9.5 ani V8.**
-
-Dlaczego `V10` miażdży wszystkie poprzednie wersje (zwłaszcza w aktualnym okresie **Maj–Listopad 2028**):
-1. **W `V8` (`87d080d`)** brakowało letniej fizyki dobowej (sierpień 2027 stracił `−€560k`), `da_res_curv` odwróciło się latem, a `rev_model` wyrzucał letnie rewizje z 2027 i nie miał pełnego self-debiasingu w `HR7`/`DAY3`/`rev_model`.
-2. **`V8.5` (`research/v8.5.md`, `bbbbd5f`)** nie był osobnym wdrożonym modelem — to dokument z 4 poprawkami, które zostały w 100% wdrożone bezpośrednio na bazie V9 jako **`V9.5` (`9b75c45`)**.
-3. **`V9` (`c210b1b`)** naprawił lato (`Aug: −€560k → +€114k`, 11/11 dodatnich miesięcy), ale wciąż miał bug self-debiasingu w 3 Ridge'ach i przesterowany Engine 4 (`1.0×`).
-4. **`V9.5` (`9b75c45`)** domknął wszystkie 4 poprawki z `v8.5.md` (`spread_pure` w `HR7`/`DAY4`/`rev_model`, `own_results` na hot-path, zanik `exp(-dt_h/24h)` + `1.25× NUC` w Engine 5, płynny deadzone + `1.20×` boost na podłodze solarnej `util < 0.25`), **ale zostawił Engine 4 w skali `1.0×` (`clip ±22 EUR`, `std ~10–12 EUR`)**, który zagłuszał bazę V9.5 i dał **`−€48k` na Wiośnie 2028 (`−€264k` w maju!)**.
-5. **`V10` (`d1c24be`)** zachowuje **100% V9.5** i dokłada idealne wyważenie wariancji Engine 4 (`REV_SCALE = 0.42`, `REV_OUT_CLIP = ±11 EUR`), co dało:
-   - **`+€811k` więcej** na 528 dniach (`+€6,314k → +€7,125k`),
-   - **`+€1,210k` więcej (+36%!)** pod podwójnym feedbackiem `FB45` (`+€3,355k → +€4,565k`),
-   - **`+€953k` zwrotu** na świeżej OOS Wiośnie 2028 (`−€48k → +€905k`),
-   - **`+€2,960k` (`t = +2.88`)** w analogu końcówki `May–Nov 2027` — **bijąc #1 Els Quantre Fantàstics (`+€2,686k`, `t = +2.80`) przy niemal zerowej korelacji (`r = +0.057`) z podium!**
-
-### Tabela porównawcza: V8 vs V8.5 vs V9 vs V9.5 vs V10
-
-| Wersja (commit) | Kluczowe zmiany | Base 433d (`FB26` / `FB45`) | Full 528d z rewizjami (`FB26` / `FB45`) | OOS Wiosna 2028 (`Mar–May`) | Analog `May–Nov 2027` | Największe wady / status |
-|---|---|---:|---:|---:|---:|---|
-| **V8** (`87d080d`) | Self-debias `crowd`, `f1+f2` rev, `all_end_24h`, linear Kelly `15·\|S\|` | `+€4,932k` (`t=+2.97`) / `+€2,912k` | — *(bez seasonal kernel)* | przesterowany E4 | `+€1,900k` (`t=+1.92`, Aug `−€544k`) | Słaby latem, `da_res_curv` ujemne latem, niedomknięty self-debiasing |
-| **V8.5** (`bbbbd5f`) | *Tylko dokument `research/v8.5.md`* (4 sugestie) | — | — | — | — | **Brak kodu** — w całości wchłonięte do **V9.5** |
-| **V9** (`c210b1b`) | `diurnal phys_dev` (`+0.75`), seasonal cosine kernel, `eve_solar_drop`, `DAY4`, coalesced `rev_model`, `HEALTH_FLOOR=0.50` | **`+€5,417k`** (`t=+3.25`, `11/11` mies.) / `+€3,288k` | — | przesterowany E4 | `+€2,443k` (`t=+2.57`, Aug `+€114k`) | Niedomknięty self-debiasing w Ridge'ach, płaski overhang, E4 `1.0×` |
-| **V9.5** (`9b75c45`) | V9 + wszystkie 4 poprawki z `v8.5.md`: pełny `spread_pure`, `own_results` hot-path, `exp`+`NUC` outage, `1.20×` solar Kelly | `+€5,546k` *(+€129k lato, +€172k FB45)* | `+€6,314k` (`t=+3.02`) / `+€3,355k` | **`−€48k`** (`May −€264k`!) | silna baza, ale E4 za głośny | **Engine 4 (`1.0×`, `±22`) zagłusza bazę V9.5!** |
-| **V10** (`d1c24be`, **LIVE**) | **V9.5 + `REV_SCALE = 0.42` / `REV_OUT_CLIP = ±11 EUR`** | jak V9.5 (top baza) | **`+€7,125k` (`t=+3.70`) / `+€4,565k`** | **`+€905k` (`+€953k` vs V9.5!)** | **`+€2,960k` (`t=+2.88` > #1 Els!)** | **NAJLEPSZY MODEL** — zostały 3 małe, czyste poprawki na V10.5 (poniżej!) |
+**Aktualizacja:** `2026-11-29 ~07:34 CET` (**zostało ~25 minut / ~75 rund**, końcówka **Sierpień–Listopad 2028**).  
+**Aktualny model na `main`:** **V11 (`1dd341d`)** — *Final-30m Anti-Crowd High-Conviction Sniper* (`1.25·E1 + 0.47·HR7 + 0.42·DAY4 + 0·E4 + E5`, `dz = 3.0 EUR`, `c = 24.0 / 28.8 solar`, zero-scan `live.py` z V10.5).  
+**Cel gry:** Jesteśmy #4 (`~€1.5M–€2.0M` za podium, `~€2.2M–€2.6M` za #1). **Bezpieczne #4 nie ma znaczenia — liczy się maksymalizacja szansy na +€2M+ w ostatnich ~75 rundach przy zachowaniu dodatniego EV.**
 
 ---
 
-## 2. Co JESZCZE zostało nienaprawione w V10 (`d1c24be`) — konkretne poprawki na V10.5
+## 1. Uczciwa ocena V11 (`1dd341d`): czy jest dobrze ryzykowny pod „wszystko albo nic”?
 
-Po dokładnym audycie linii kodu V10 ([src/live.py](src/live.py), [src/strategy.py](src/strategy.py)) **4 z 6 wcześniejszych problemów zostały już pięknie naprawione w V9.5/V10**, ale **3 konkretne rzeczy wciąż czekają** — w tym **P0 odpowiedzialne za 40% pustych rund!**
+**Krótki werdykt:** **V11 idzie w świetnym kierunku, jest najmocniejszym modelem z całej serii (`+€7,050k` na 604d, `t = +3.53`, `FB45 +€4,502k`, `Jun–Aug28 +€300k` lepiej od V10.5)**, ale pod czysty sprint **„wygrać albo nic” w 75 rund** ma **2 realne niedoróbki w kodzie** i **3 konkretne hamulce prawego ogona**, które można zdjąć jednym małym patchem (`V11.5 Turbo Sniper`).
 
-### Poprawka P0 (KRYTYCZNA — `src/live.py`, linie 551–554 i 821): Wyeliminować 40% opuszczonych rund (`0.00 EUR`)!
-W kodzie V10 (`d1c24be`) **`sync_cold_path()` nadal nie zostało odchudzone**:
-- Na **każdym ticku pętli** (linia 802 → 551–554) bot wciąż wczytuje z SQLite i parsuje `json.loads()` dla:
-  - wszystkich wierszy `live_revisions`,
-  - wszystkich **~30,000** wierszy `live_market` (`outlook_json`),
-  - wszystkich **`1,230+`** wielkich JSON-ów z tabeli `results` (`_load_own_fills_from_db()` dodane w V8 dokładnie w okolicach rundy 1209, kiedy skoczyły puste rundy z `2.3%` na **`40.9%` — 9/22 rund = `0.00 EUR`**!).
-- Do tego linia 821 nadal śpi nawet **`8.0s`** po wysłaniu rundy (`delay = max(0.3, min(8.0, rem_now - 0.5))`).
+### Co V11 już zrobił GENIALNIE (NIE PSUJ TEGO!):
+1. **Zero-scan `live.py` z V10.5 (`6230c76`):** usunęło nasze **40% pustych rund (`0.00 EUR`)** — bez tego nie ma żadnego sprintu.
+2. **Wyłączenie odwróconego Engine 4 (`REV_SCALE = 0.0`):** na świeżym live `May–Aug 2028` rewizje miały 4 kolejne miesiące inwersji (`Jun −0.161`, `Aug −0.163`, `w17 +0.34`, `d9 −0.36`). Wyłączenie tego krwawienia to czyste `+€300k` w `Jun–Aug 2028`.
+3. **Wysoki deadzone (`DEADZONE_EUR = 3.0`):** w trybie „wszystko albo nic” **nie wolno** kupować wariancji na ujemnym EV! Godziny `< 150 MW` / słabe sygnały straciły `−€409k` na live w 2028, podczas gdy pełne `180 MW` A+ dało **`+€2,308k`**. Zostawienie `dz = 3.0` (0 MW na szumie) + ładowanie pełnego 180 MW na mocnych godzinach to **dokładnie podręcznikowa wypukłość turniejowa**.
+4. **Wzmocnienie anty-tłumu (`CROWD_SCALE = 1.25`):** potwierdzone przez OLS (`beta_crowd = +1.30 ± 0.10`, `> 1.11` w każdej erze) — nasz najmocniejszy nieskorelowany z Top 3 silnik (`r = +0.057` z podium!).
 
-**Chirurgiczny patch (~20 linijek w `src/live.py`, ZERO ryzyka dla modelu V10):**
-1. **Cache `_own_fills` w pamięci:** wczytaj `_load_own_fills_from_db()` **tylko raz przy starcie** w `__init__`, a w `collect_result()` (gdy `complete=True`) dopisuj w pamięci wyłącznie wypełnienia tej jednej nowej rundy.
-2. **Dirty-flag w `sync_cold_path()`:** wywołuj `_load_commodities_from_db()` / `_load_revisions_from_db()` / `_load_live_from_db()` **tylko jeśli backfill lub commodities faktycznie zapisały nowe wiersze** (nigdy na pustym ticku!).
-3. **Budżet czasu i krótszy sleep:** pomijaj `sync_cold_path()` gdy `deadline_mono is None` (przerwa między rundami) albo `(deadline_mono - time.monotonic()) < 5.0`, i obniż max `delay` w linii 821 z `8.0s` do **`2.0s`**.
-- **Szacowany zysk na ostatnie ~45 min (~135 rund):** **`+€400k..+€1.2M`** samego odzyskanego uptime'u bez zmiany ani jednego parametru V10!
-
----
-
-### Poprawka P1 (`src/strategy.py`, linie 541–588 i 795 — wciąż obecna w V10): Wyciągnąć `phys_diurnal` spod `crowd_health`
-W V10 letni profil fizyczny `0.75 * EWM_30d(phys_dev)` (`+€12` południe / `−€8` noc) nadal siedzi **wewnątrz `crowd_base` (linia 550)**, więc w linii 795 (`pred_sp = crowd_base * crowd_health`) jest **tłumiony do 50% za każdym razem, gdy tłum obróci się latem!**
-- **Patch (~8 linijek):** policzyć `crowd_resid` (tylko tłum) i `phys_diurnal` (`0.75 * p_dev`) osobno, `crowd_health` liczyć wyłącznie na `crowd_resid`, a w `predict_components()` (i w `fit_settlement()` jako `crowd_eff_tr`) składać:
-  ```python
-  crowd_eff = full["crowd_resid"] * full["crowd_health"] + full["phys_diurnal"]
-  ```
-- **Zysk:** chroni cały letni `+€12` solarny profil fizyczny (źródło przewagi Els/Meow w Lecie 2027) przed zduszeniem podczas letniego flipu tłumu.
+### Gdzie V11 nadal hamuje nasz prawy ogon w ostatnich 75 rundach (i traci darmowe EV):
+1. **Zbyt ciasny `LIMIT_GUARD_EUR = 45.0` (linia 165):**
+   - Audyt [research/Krzysztof_v9.md](research/Krzysztof_v9.md) udowodnił, że **100% (`46/46`!) godzin zablokowanych przez guard `±€45` to były ekstremalne szpilki scarcity BUY (`da = €200–290/MWh`, `spread = +€53..+€66/MWh`, np. `Oct 6–7` 4/4 wygrane!)**.
+   - **Teraz wjeżdżamy dokładnie w jesienne `Sep–Nov 2028`!** Blokowanie `180 MW` BUY na szpilce wartej `+€60/MWh` (`+€10.8k/godz.`) to dosłowne wyrzucanie losów na #1 do kosza!
+2. **Sizing `c = 24.0` przy `dz = 3.0` wciąż zostawia ~80 MW na stole w dobrych godzinach `|S| = 6.5–9 EUR`:**
+   - W V11: `|S| = 5 EUR → 48 MW`, `|S| = 7 EUR → 96 MW`, pełne `180 MW` dopiero przy `|S| = 10.5 EUR` (`9.25 EUR` na solarze).
+   - Przy `λ_tot = 0.0251`, pełne `180 MW` ma dodatni krańcowy zysk już od **`|S| ≈ 7.0–7.5 EUR`**. Podniesienie `SIZE_C_AT_180` z `24.0 → 32.0–36.0` (przy zachowaniu `dz = 3.0`!) dobija do **pełnych `±180 MW` już przy `|S| = 8.0–8.6 EUR`**, mocno podbijając **p95 dzienny (`+€200k..+€280k`)** i szansę na dogonienie podium w 75 rund!
+3. **`LAM_DAY = 0.90` i zdławione `DAY4` (`0.42×` + zaszumione `dm2_eth`):**
+   - Aby odrobić `+€2M` w ~75 rund, potrzebujemy **mocnych całodniowych dni kierunkowych** (`+€150k..+€280k`), a nie tylko pojedynczych godzin.
+   - `LAM_DAY = 1.00` (1 liczba!) dało w audycie Krzysztofa **`+€177k..+€223k`** (`t_diff = +1.51..+2.03`, `12/17` mies. na plus) i naturalnie podnosi dzienną dźwignię.
+   - W `DAY4` wciąż siedzi czysty szum `dm2_eth` (`r = −0.014` w `May–Nov`, samo usunięcie to **`+€118k` ALL / `+€122k` May–Nov** za darmo!).
+4. **Dwa realne bugi techniczne w V11 (`src/strategy.py` + `src/live.py`):**
+   - **Bug A (`src/strategy.py`, linia 694 vs 810):** w `predict_components()` jest `CROWD_SCALE * crowd_base * crowd_health` (`1.25×`), ale w `fit_settlement()` nadal odejmuje `1.00 * crowd_base * crowd_health` (`crowd_eff_tr`) — `HR7` i `DAY4` douczają się na brakującym `0.25 * crowd_eff` i dublują sygnał!
+   - **Bug B (`src/live.py`, linia 653):** mimo że V11 wyłączył Engine 4 (`REV_SCALE = 0.0`), `play()` **nadal wysyła `get_forecasts()` na hot-path, czeka na niego do `1.5s` i zapisuje do SQLite przed `submit_orders()`**, marnując 1 z 4 slotów HTTP i opóźnienie na dane, których V11 w ogóle nie używa!
 
 ---
 
-### Poprawka P2 (`src/strategy.py`, linie 920 i 144–158): Górny klif `util > 0.45` w Kelly + paliwa w `DA_BASE_COLS` + poniedziałkowy tłumik
-1. **Dampener na stromych klifach `util > 0.45` (1 linijka w `build_convex_orders()`, linia 920):**
-   - V9.5/V10 dodał świetny **`1.20×` boost na płynnej podłodze solarnej (`util < 0.25`)**, ale zostawił pełne `1.0×` (`16.0`) na stromych klifach `util > 0.45`, gdzie realny `λ_DA` rośnie z `0.002` do `0.014–0.018` (stąd nasze pojedyncze ciosy `−€250k..−€337k` i `std €126k` vs Meow `€74k`!).
-   - **Zmiana:** `mult = 1.20 if u < 0.25 else (0.78 if u > 0.45 else 1.0)` — 1 linijka, tnie ogony strat na klifach przy zerowej stracie letniego solaru.
-2. **Kotwica `DA_BASE_COLS` (linia 144) + szerszy guard na dużych sygnałach:** dodać `gas`/`coal`/`co2` (pobierane i tak codziennie w `live.py`) oraz przetestować `LIMIT_GUARD = 60 EUR` przy `|S| > 10` (ochrona przed ominięciem uciekających dni ogonowych).
-3. **Poniedziałkowy bezpiecznik `m_erl_pm` (linia 607):** przetestować `0.5×` na `m_erl_pm` w poniedziałki (`dayofweek == 0`), bo 4 z naszych Top 15 najgorszych dywergencji względem Top 3 to poniedziałki po niedzielnym poranku solarnym (`03-13 −242k`, `04-17 −92k`, `05-01 −143k`, `05-08 −71k`).
+## 2. Konkretny patch „V11.5 Win-or-Bust Turbo Sniper” (5 chirurgicznych zmian, <15 linijek!)
+
+> **Zasada na ostatnie 25 minut:** Zrobić **JEDEN** szybki test walk-forward (15s na `604d` + `May–Nov 2027` + `Jun–Aug 2028`, porównując `FB26`, `FB45`, **`p95 Day`** i `Worst Day`) i **JEDEN** czysty deploy — **nie restartować bota kilka razy** (każdy restart to strata 1–2 rund!).
+
+### Zmiana 1 (P0 — darmowy prawy ogon, 1 liczba w `src/strategy.py` linia 165)
+```python
+LIMIT_GUARD_EUR = 120.0  # było 45.0 — odblokowuje 46/46 jesiennych szpilek BUY (+53..+66 EUR/MWh!)
+```
+- **Ryzyko:** praktycznie zerowe (`0/46` złych wypełnień, nadal chroni przed fat-fingerem).
+- **Upside:** pełne `180 MW` na jesiennych scarcity spike'ach `Sep–Nov 2028`.
+
+### Zmiana 2 (P0 — czysta wypukłość „win or bust”, 2 liczby w `src/strategy.py` linie 87 i 160)
+```python
+LAM_DAY = 1.00           # było 0.90 (+177k..+223k WF, mocniejsze pełnodniowe strzały kierunkowe)
+SIZE_C_AT_180 = 32.0     # było 24.0 (przetestować 28.0 / 32.0 / 36.0 przy dz=3.0; pełne 180 MW od |S|=8.6 EUR!)
+```
+- **Uczciwy tradeoff:** podbija dzienną wariancję i Worst Day (`−€317k → ~−€360k`), może lekko obniżyć `FB45` o `~5–8%`, ale **znacząco podnosi `p95 Day` i `P(+€2M w 75 rundach)`** bez dotykania ujemnego szumu `< 3 EUR`!
+
+### Zmiana 3 (P0 — naprawa spójności `CROWD_SCALE` w `fit_settlement`, 1 linijka `src/strategy.py` linia 694)
+```python
+crowd_eff_tr = CROWD_SCALE * tr["crowd_base"] * tr["crowd_health"]
+```
+- Spójne z linią 810; `HR7` i `DAY4` uczą się na prawdziwym rezyduum po `1.25 * E1`.
+
+### Zmiana 4 (P0 — darmowe przyspieszenie hot-path w `src/live.py` linia 653, ~3 linijki)
+- Skoro `REV_SCALE == 0.0`, **nie odpalać `fut_rev = executor.submit(_soft_fetch_revisions, ...)` przed `submit_orders()`** (zwalnia 1 z 4 połączeń i usuwa do `1.5s` czekania + zapis SQLite z hot-path, gwarantując ~100% trafionych rund w finałowym sprincie!).
+
+### Zmiana 5 (P1 — tylko jeśli przejdzie 15s test WF na `604d` + `Jun–Aug28`):
+1. **W `DAY` (`src/strategy.py` linia 109):** usunąć szum `dm2_eth` (`DAY_ORTH_COLS = ("day_mean_res_gap", "day_mean_dW4", "day_min_util")`), ustawić `SEASON_WEIGHT_FLOOR = 0.15` (z `0.25`) i przetestować `DAY_ORTH_SCALE: 0.42 → 0.60` (czystszy całodniowy sygnał na jesień!).
+2. **Podłoga `HEALTH_FLOOR: 0.50 → 0.65`:** tylko jeśli na `Jun–Aug 2028` nie pogarsza wyniku — w ostatnich 75 rundach nie chcemy, żeby po chwilowej zadyszce `E1` zszedł na pół gwizdka, gdy potrzebujemy pełnych 180 MW.
+3. **Refit cadence (`src/live.py` linia 475):** przetestować `+24h → +168h` (w audycie Krzysztofa rzadszy refit zmniejszył szum wag Ridge'a i dał `+€547k`).
 
 ---
 
-## 3. Referencyjne dane z live scoreboardu (`/screen/data`, zamrożone na Round 1230 / `2028-05-14`)
+## 3. Czego BEZWZGLĘDNIE NIE ROBIĆ w ostatnich 25 minutach
 
-- **Tabela:** `#1 Els` **+€7.37M** | `#2 bahnaci.cz` **+€6.80M** | `#3 Meow` **+€6.53M** | **`#4 2Good2BeTrue` +€4.77M** (`−€1.77M` do podium, `+€538k` nad `#5 Gaians +€4.23M`).
-- **Kiedy rywale zarabiali:**
-  - **Els (`corr = 0.017` z nami):** `+€2.67M` w Lecie 2027 (`Jun–Aug`) + znów `+€419k` w 14 dni maja 2028.
-  - **Meow (`corr = 0.45` z nami, `0.64` z bahnaci):** `+€1.92M` w Lecie 2027, najniższa zmienność (`std €74k/d`).
-  - **bahnaci.cz:** `+€3.43M` jesienią–zimą `2027-09..2028-01`, `−€758k` w kwietniu 2028.
-  - **2Good2BeTrue:** **`+€2.95M` w `2027-12..2028-05-14` (najwięcej w całej stawce!)**, aktywne tempo ostatnich 51 rund **`+€22.5k/d`** (`p95 +€195k`) — jedyną kotwicą były **9/22 opuszczonych rund (`0.00 EUR`)** od rundy 1209.
+- **NIE włączać z powrotem Engine 4 (`REV_SCALE > 0`)** bez sprawdzenia, czy pojedyncze `rev_load_1_17` nie odwróciło się tak samo w `Jun–Aug 2028` (4 kolejne miesiące inwersji `r = −0.16` to twardy sygnał, że rywale tam weszli).
+- **NIE obniżać `DEADZONE_EUR` z `3.0` w dół** (np. do `1.0` czy `0.0`) w pogoni za „większą agresją” — handel poniżej `€3` ma **ujemne EV (`−€409k` live)**; w trybie win-or-bust podnosimy dźwignię (`SIZE_C = 32`, `LAM_DAY = 1.0`, `LIMIT_GUARD = 120`) **wyłącznie na dodatnim EV!**
+- **NIE wracać do pasywnych drabinek** (V3/V4) ani do V8/V9/V9.5 — V11 już je wszystkie bije na 604 dniach i w lecie 2028.
+- **NIE robić wielu deployów pod rząd** — 1 szybki test 15s (`V11` vs `V11.5`: `GUARD=120 + LAM_DAY=1.0 + C=32 + fit_scale + no_hot_rev`), 1 deploy i nie dotykać do 08:00 CET!
 
 ---
 
-## 4. Log iteracji `tomek.md`
-- **Iteracja 1 (`07:03 CET`, baza: V9 `c210b1b`):** Forensics rywali z `/screen/data`, wykrycie 40.9% opuszczonych rund od V8, 4 poprawki pod V9.5.
-- **Iteracja 2 (`07:14 CET`, baza: V10 `d1c24be`):** Pełne porównanie `V8 / V8.5 / V9 / V9.5 / V10`. **Werdykt: zostać na `V10` (`d1c24be`)** (`+€7,125k`, `t=+3.70`, `May–Nov +€2,960k` > `#1 Els`), wdrożyć natychmiast **P0 (`src/live.py` — usunąć skan 1,230 JSON-ów w `sync_cold_path()` i `8s` sleep, żeby zatrzymać 40% pustych rund!)**, a w drugiej kolejności **P1 (`phys_diurnal` poza `crowd_health`)** i **P2 (`0.78×` klif `util > 0.45`)**.
+## 4. Zestawienie ewolucji modeli (`V8 → V11`)
+
+| Wersja | Kluczowa zmiana | Wynik WF (`FB26` / `FB45`) | Ocena pod ostatnie 25 min („win or bust”) |
+|---|---|---|---|
+| **V8** (`87d080d`) | Self-debias `crowd`, `f1+f2` rev, `15·\|S\|` | 433d: `+4,932k` / `+2,912k` | Przestarzały (słaby latem, bug self-debiasingu) |
+| **V9** (`c210b1b`) | Letni `phys_dev`, seasonal kernel, `DAY4` | 433d: `+5,417k` / `+3,288k` | Dobra baza letnia, ale przesterowany E4 |
+| **V9.5** (`9b75c45`) | Pełny `spread_pure`, `exp` outage, `1.20×` solar Kelly | 528d: `+6,314k` / `+3,355k` (`Spr28 −48k`) | E4 `1.0×` psuje 2028 |
+| **V10** (`d1c24be`) | E4 `REV_SCALE=0.42 / ±11` | 528d: `+7,125k` (`t=+3.70`) / `+4,565k` | Zbyt defensywny w `Jun–Aug 28` po inwersji E4 |
+| **V10.5** (`6230c76`) | **Zero-scan `live.py`**, pon. `0.5×`, E4 `0.25` | 604d: `+6,695k` (`t=+3.35`) / `+3,973k` | Krytyczna naprawa uptime'u, E4 nadal lekko szkodził |
+| **V11** (`1dd341d`, **LIVE**) | **`1.25·E1`, `REV=0`, `dz=3.0`, `c=24.0`** | **604d: `+7,050k` (`t=+3.53`) / `+4,502k`** (`Jun–Aug28 +300k`) | **Najlepsza baza live** — ale wciąż blokuje szpilki (`GUARD=45`) i zostawia MW na `\|S\|=6..9` |
+| **→ V11.5 (propozycja)** | V11 + `GUARD=120` + `LAM_DAY=1.0` + `C=32` + bugfix `CROWD_SCALE` w fit + wycięcie `fut_rev` z hot-path | *Do 15s testu na `604d`* | **Maksymalna pozytywna wypukłość na finałowe 75 rund!** |
+
+---
+
+## 5. Log iteracji `tomek.md`
+- **Iteracja 1 (`07:03 CET`, V9):** Forensics rywali (`/screen/data`), wykrycie 40.9% pustych rund w `live.py` *(naprawione w V10.5!)*, tłumik poniedziałkowy *(wdrożony w V10.5!)*.
+- **Iteracja 2 (`07:14 CET`, V10):** Porównanie V8/V8.5/V9/V9.5/V10, werdykt za V10.
+- **Iteracja 3 (`07:34 CET`, V11):** Audyt **V11 (`1dd341d`)** pod czystą strategię turniejową **„win or bust”** w ostatnich 25 minutach (~75 rund): wykryto 2 bugi w V11 (`CROWD_SCALE` pominięte w `fit_settlement` linia 694; nieużywane `fut_rev` wciąż blokuje hot-path `live.py`) oraz 3 najmocniejsze dźwignie prawego ogona o dodatnim EV (`LIMIT_GUARD_EUR = 120`, `LAM_DAY = 1.00`, `SIZE_C_AT_180 = 32` przy `dz = 3.0`, opcjonalnie usunięcie `dm2_eth` z `DAY4`).
