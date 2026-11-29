@@ -136,7 +136,9 @@ def grade(record,folder,dest,a):
                         official_fills=fill.buy+fill.sell,v3_fills=rfill))
     z=pd.DataFrame(out);z.to_csv(target/"hourly.csv",index=False)
     if abs(z.official_cash.sum()-outcome["score"]["pnl_eur"])>.02:raise ValueError("Official daily cash mismatch")
-    summary={**info,"curve_sha256":digest(curve.read_bytes()),"official_result_sha256":digest(result.encode()),"hours":len(z),
+    changed_net=(z.actual_buy-z.actual_sell-z.v3_buy+z.v3_sell).abs().sum()
+    summary={**info,"changed_net_mwh":float(changed_net),"difference_after_5":float(z.lift.sum()-5*changed_net),
+             "difference_after_15":float(z.lift.sum()-15*changed_net),"curve_sha256":digest(curve.read_bytes()),"official_result_sha256":digest(result.encode()),"hours":len(z),
              **z[["official_cash","v3_cash","lift","lower_lift","upper_lift","official_fills","v3_fills"]].sum().to_dict(),
              "max_official_price_error":z.price_error.max(),"max_queue_alternative_fill_mw":z.actual_fill_error.max()}
     (target/"grade.json").write_text(json.dumps(summary,indent=2));print("GRADED",summary,flush=True);print(z[z.selected].round(3).to_string(index=False),flush=True)
