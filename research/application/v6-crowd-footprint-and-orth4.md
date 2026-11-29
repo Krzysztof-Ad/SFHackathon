@@ -81,7 +81,20 @@ Auditing 453 settled 180 MW days (`2026-11-23..2028-02-18`), 95 live revision da
 |---|---:|---:|
 | 59 Winter 180 MW days (`FB26` / `FB45`) | `+€369k` / `−€98k` (`r=+0.125`) | **`+€1,223k` / `+€719k` (`r=+0.199`)** |
 | 18 Exact piecewise-cleared DA curve days | `+€514.7k` (`+€30.3k/d`) | **`+€1,054.9k` (`+€62.1k/d`)** |
-| 433-day full 180 MW base replay (no rev/notices) | `+€4,890k` (`t=+2.98`) | **`+€4,932k` (`t=+2.97`, `worst=−€299k`)** |
+| 433-day full 180 MW base replay (no rev/notices) | `+€4,890k` (`t=+2.98`) | `+€4,932k` (`t=+2.97`, `worst=−€299k`) |
+
+## V9 Final-Hour Upgrade (`May–Nov 2028` Blind-Leaderboard Summer–Autumn Dominator)
+
+Autopsying the exact final-hour seasonal analog (`2027-05-15..2027-11-15`, 185 days at 180 MW) exposed a major structural summer bias in `E1 = EWM(resid)` alone: in summer, `E[phys | hour]` is `+€12..+€15/MWh` at midday (`09–13 UTC`) and `−€10..−€14/MWh` at night (`19–03 UTC`), so subtracting `phys` caused `E1` to bet opposite to `spread` every summer night (`−€400k+`) and miss midday rallies. V9 fixes this and optimizes for the blind final hour (`07:00–08:00 CET`, `May–Nov 2028`):
+1. **Diurnal Physical Bias Recovery:** Adds `0.75 · EWM_30d(phys_dev)` (intraday shape only, strictly lag-2, `smooth = 0.35`) to `crowd_base` before computing `crowd_health` and orthogonal targets (`2027-08` flipped **`−€560k → +€114k`**!).
+2. **Seasonal-Analog Cosine Kernel (`floor = 0.25, hl = 240d`):** Weights `HR7`, `DAY4`, and `rev_model` toward same-season days (learning Summer–Autumn 2028 from Summer–Autumn 2027 + fresh 2028 rather than Winter 2028).
+3. **Summer-Clean Features:** Replaces `da_res_curv` (which flipped negative `−0.021` in May–Nov) with `eve_solar_drop` in `HR7` (`rs = +0.014`) and adds `day_min_util` (`v9f_err = +0.086`, H1 `+0.063` / H2 `+0.108`) to `DAY4`.
+4. **Blind-Hour `HEALTH_FLOOR = 0.50`** (lifted 433d by `+€127k` and aligns with lower rival panic-pivoting once public rankings hide at `07:00 CET`).
+5. **Coalesced All-History `rev_model`:** Coalesces `f1+f2` revision columns with legacy columns row-by-row so `rev_model` trains seasonally on ALL `150–300+` live revision days (never discarding Summer 2027 solar revisions `r = −0.242`!).
+
+- **433-day Production Walk-Forward (base without revisions/notices):** V8 `+€4,931.6k` (`t = +2.97`, `FB45 +€2,911.8k`, worst `−€299k`) → **V9 `+€5,416.6k` (`+€12.5k/d`, `t = +3.25`, `FB45 +€3,287.8k`, worst `−€226k`, 11/11 consecutive positive months `2026-12..2027-10`)**.
+- **Exact `May–Nov` 185-day analog:** V8 `+€1,900k` (`t = +1.92`, Aug `−€544k`) → **V9 `+€2,443k` (`t = +2.57`, Aug `+€114k`)**.
+- **17 Exact Piecewise-Cleared Live DA Curve Days (with revisions + notices):** **`+€764.9k` (`+€45.0k/d`, worst `−€68.0k`)**, `fit_settlement` in `0.14s`, `plan_orders` in `32ms`, zero warnings.
 
 ## Caveats
 
