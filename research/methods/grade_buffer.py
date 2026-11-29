@@ -65,9 +65,10 @@ def grade(receipt, state, curves, auction):
                 raw - 0.01843 * net * (net - net_actual),
                 net,
                 b0 + s0,
+                price,
             )
-        base_raw, base_feedback, base_net, base_gross = measures["native"]
-        for name, (raw, feedback, net, gross) in measures.items():
+        base_raw, base_feedback, base_net, base_gross, base_price = measures["native"]
+        for name, (raw, feedback, net, gross, price) in measures.items():
             changed = abs(net - base_net)
             rows.append(
                 dict(
@@ -76,6 +77,8 @@ def grade(receipt, state, curves, auction):
                     book=name,
                     raw_cash=raw,
                     raw_edge=raw - base_raw,
+                    extra_position_edge=(net - base_net) * (mark - base_price),
+                    clearing_move_edge=-net * (price - base_price),
                     feedback_edge=feedback - base_feedback,
                     changed_mwh=changed,
                     extra_fills=gross - base_gross,

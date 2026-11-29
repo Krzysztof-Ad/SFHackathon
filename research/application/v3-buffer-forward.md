@@ -18,10 +18,14 @@ Registered before February 12–23. Hold the buffer at EUR 4.50 and test spans o
 
 The teammate's proposed regime switch would choose between fixed books using information known at the gate. Its hurdle is to beat both always using the aggressive book and always using V3 on unseen dates. Define favorable and unfavorable regimes by the *relative* subsequent profit of the two books. That outcome can label historical examples but cannot select a book on the same date.
 
-## Historical evidence available at registration
+## Historical replay results
 
 Across 183 matched 60 MW delivery days through January 30, the highest cumulative cash in the 15-case sweep came from a EUR 2.50 buffer and EUR 14 span. It gained EUR 309,355 before settlement feedback, EUR 259,985 after estimated feedback, and lost EUR 58,977 relative to V3 when both books also paid a hypothetical EUR 5 per filled MWh. The same 60 MW cap applied to each side of every book. Holding the original buffer with a span of EUR 22 produced a smaller estimated gain of EUR 123,095 and retained EUR 40,190 under that stress, including EUR 4,795 in January. Two January noon windows overlapped a missing native book. Even the highest reconstructed January 30 score ranked sixth.
 
 At a hypothetical 180 MW against 164 days of released 60 MW competition, the EUR 4.50 buffer and EUR 22 span gained EUR 207,835 after estimated feedback, dropping to a EUR 5,973 loss with EUR 5 per changed MWh. In a separate 365-day zero-team archive the same comparison gained EUR 188,594 at the fitted feedback and lost EUR 277,316 at twice that coefficient. The actual 180 MW field can submit different rival orders.
 
 For reproduction, run the capture and grading scripts in research/methods. The grader takes the directory containing the [auction engine at the evaluated revision](https://github.com/Krzysztof-Ad/SFHackathon/blob/e3bdc2b9aaa926dae0fe32c0db78b07c574ed484/research/methods/score_wider_phase.py), the paper receipt directory, the live state directory, the curve directory and a daily output CSV. The forward stress applies only to the absolute change in net filled MW; the historical 60 MW all-fill stress charges each policy's entire filled volume.
+
+The [60 MW factorial replay](https://github.com/Krzysztof-Ad/SFHackathon/blob/d916003298ded621622318f48ed648e2353d9051/research/methods/thermal_gate/buffer_span.md) includes field ranks, missing dates, and monthly results. The [180 MW study](https://github.com/Krzysztof-Ad/SFHackathon/blob/0667674657307721ad9ed39a5c5e06925e5b2558/research/methods/physical_midpoint/buffer180/README.md) includes the 2024 archive and thinner 60 MW rival field as separate scenarios.
+
+To diagnose a gain or loss, the forward grader breaks the gross cash change into the additional signed MWh evaluated at the native clearing price, plus the change in clearing price applied to the new position. The two terms sum to the raw difference. Settlement feedback is estimated separately.
