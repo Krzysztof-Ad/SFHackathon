@@ -42,14 +42,17 @@ def report(h,dest):
     h=h.copy();native=h[h.policy.eq('native')].set_index('t')
     h['lift']=h.pnl-h.t.map(native.pnl);h['additional_mwh']=(h.net-h.t.map(native.net)).abs()
     h['stress5']=h.lift-5*h.additional_mwh;h['stress15']=h.lift-15*h.additional_mwh
+    v5=h[h.policy.eq('v5')].set_index('t');h['v5_lift']=h.pnl-h.t.map(v5.pnl);h['v5_changed']=(h.net-h.t.map(v5.net)).abs()
+    h['v5_stress5']=h.v5_lift-5*h.v5_changed;h['v5_stress15']=h.v5_lift-15*h.v5_changed
     h.to_parquet(dest/'hourly.parquet',index=False)
-    d=h.groupby(['day','policy'])[['pnl','actual','lift','additional_mwh','stress5','stress15','queue_cash']].sum().reset_index()
+    d=h.groupby(['day','policy'])[['pnl','actual','lift','additional_mwh','stress5','stress15','v5_lift','v5_changed','v5_stress5','v5_stress15','queue_cash']].sum().reset_index()
     d.to_csv(dest/'daily.csv',index=False)
     rows=[]
     for split,z in [('all',d),('Dec29-Jan3',d[d.day<='2026-01-03']),('Jan4-Jan9',d[d.day>='2026-01-04'])]:
         for name,b in z.groupby('policy'):
             rows.append(dict(split=split,policy=name,days=len(b),cash=b.pnl.sum(),actual=b.actual.sum(),lift=b.lift.sum(),
                              versus_actual=(b.pnl-b.actual).sum(),versus_full_v5=b.pnl.sum()-z[z.policy.eq('v5')].pnl.sum(),changed=b.additional_mwh.sum(),
+                             changed_against_v5=b.v5_changed.sum(),v5_stress5=b.v5_stress5.sum(),v5_stress15=b.v5_stress15.sum(),
                              stress5=b.stress5.sum(),stress15=b.stress15.sum(),worst=b.lift.min(),best=b.lift.max(),drop_best=b.lift.sum()-b.lift.max(),wins=(b.lift>0.01).sum(),queue_cash=b.queue_cash.sum()))
     pd.DataFrame(rows).to_csv(dest/'summary.csv',index=False)
     snaps={}
@@ -62,7 +65,9 @@ def report(h,dest):
         start=end-pd.Timedelta(days=1);hours=pd.date_range(start,periods=24,freq='h')
         if start not in snaps or not hours.isin(cash.index).all():continue
         diffs={k:now[k]-snaps[start][k] for k in TEAMS+['third']};assert abs(actual.loc[hours].sum()-diffs[TEAMS[0]])<=.2
-        peer.append(dict(end=end,**diffs,**cash.loc[hours].sum().to_dict()))
+        e=h[h.policy.eq('evening')].set_index('t').loc[hours];ew=e.pnl.sum();mwh=e.additional_mwh.sum()
+        peer.append(dict(end=end,**diffs,**cash.loc[hours].sum().to_dict(),
+                         evening_cash_after5=ew-5*mwh,evening_cash_after15=ew-15*mwh))
     pd.DataFrame(peer).to_csv(dest/'peers.csv',index=False)
 
 if __name__=='__main__':
