@@ -19,6 +19,8 @@
     "connection.py": "cf9d913eb69413eb4ce04bd610ce0ae2060c3f130b3d818b929964c419232d79",
     "dose.py": "b3e56e2ce1b031c26ffb5f79ee9713824b39a1004e8ea35258e064c24359b0a0",
     "dose_asymmetric.py": "96114daaacd24da579a219c928b9d147c19cc6048d59e142455ef5acfe1b1230",
+    "evening_deferral.py": "7b748496d21ef2eba930774c85cd17827481cb8d5f7aa7802a671541083bf179",
+    "evening_grade.py": "354cf92502baffdfb79086412aafa637752bfd94a06bb0c8b3d977e15009cbb6",
     "explain.py": "4c37d80c984120a7d8a48147c35b17eb8d3e818d1f22d9fccc57d3f5d743d8a7",
     "feeds.py": "256407b0c9da9d5073f8538c0cafda6413e26e08a28cef9d5c354252d602572f",
     "follow.py": "70c381aedd6e60d5664cff77d75defcb67334c8d22ac15f53851fee5cd31a32f",
@@ -37,6 +39,7 @@
     "physical.py": "3e35e87328d83c94eb2d88c133d9e17589bbf343d31b2cb66bf96386b877fc13",
     "probe_cohort.py": "2b350721138ab5df78acec6128b97538604004d74a846b4c79288a1260df4626",
     "score.py": "e492cc553bf29d297169facdd0e0c566c58254bb3f6da1e57b88d0e64186c263",
+    "short_deferral.py": "e3c3195d3b87b7db310e23128311b0913fc46838db32fe97d2bc31452d4ca3b4",
     "shortage.py": "f4ac85f510fa422b0cf8de900097ae6bff6eaf9e61e74acb13eaa07815d86513",
     "shortage_grade.py": "1afc238a3846773f527052b9af113931e5ec2c36f29083230f9b3956d353c635",
     "shortage_physical.py": "64549a44afc59d4e3f84539781d57223380bd56f3fd64e84a6a0ee19e94a9b49",
@@ -230,5 +233,13 @@
       "heads_sha256": "088a2928de0305e793d92a9db3d9862b2f43eb6dc168020d9f6d598b8d450410",
       "code_sha256": "fc8d5fafdb8b0637c3a4ab38ddc9f11530818ec9728d68df823f7c6c3815defb"
     }
+  },
+  "evening_deferral_registration": {
+    "registered_server": "2026-11-28 23:59:52.191747+00:00",
+    "registered_current_round": "b23a7c41-ae8a-4f95-97ad-c7a318474e28",
+    "registered_current_day": "2025-11-27",
+    "start": "2025-11-28",
+    "end": "2025-12-09",
+    "policy": "18\u201323 UTC inclusive on signed original V5 untrailed physical_spread >0 omit nearest (minimum-priced) native 6 MW sell. Matched placebo omit nearest (maximum-priced) buy on identical timestamp. All other rows native. Official 60 MW, static original V3 shadow, score same-market and report fixed public top three per identical noon windows."
   }
 }
