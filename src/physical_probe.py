@@ -11,6 +11,7 @@ import pandas as pd
 POLICY = "60mw_v5_mixed_two_native"
 PRICING_SHA = "bcd02e26040c8bec7d56b96d519a4fd64bb9472dc3a6c7c94789bb5ace26f9de"
 FITS = {
+    "2026-01-28": "1d60e4360704495f83f39f63e76e99d8cc7ae699758db7d59d15fb630859a21b",
     "2025-12-31": "dcefc2699735c76bf60cdc37cc3f72e1ee4548e37a8cc2e5ddb5fe25b792fd98",
     "2026-01-14": "d7fc88ae3aadb0fcdfeb0b822f7c1fa2ef66823e0ee308f5973570d53b7d150e",
 }

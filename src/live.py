@@ -12,6 +12,11 @@ import threading
 import time
 from uuid import UUID
 
+# Apply before numerical imports, including when a separately pinned watchdog starts this candidate.
+if __name__ == "__main__" and os.environ.get("SF_HACKATHON_TRIAL_ID"):
+    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+        os.environ[variable] = "1"
+
 import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
