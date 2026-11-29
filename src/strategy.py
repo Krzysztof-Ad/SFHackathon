@@ -123,6 +123,8 @@ V8_REV_ORTH_COLS: tuple[str, ...] = (
 REV_ORTH_ALPHA = 600.0
 REV_ORTH_HALFLIFE_DAYS = 240.0
 REV_PRED_CLIP = 22.0
+REV_SCALE = 0.42
+REV_OUT_CLIP = 11.0
 REV_PRIOR_WEIGHT = 0.60
 REV_PRIOR_LOAD = 0.015
 REV_PRIOR_WIND = -0.006
@@ -827,7 +829,9 @@ def predict_components(
             rev_hat = REV_PRIOR_WEIGHT * rev_prior + (1.0 - REV_PRIOR_WEIGHT) * rev_wf
         else:
             rev_hat = rev_prior
-        pred_sp = pred_sp + np.where(has_rev, rev_hat, 0.0)
+        # Variance-balance Engine 4 with V9.5 base (+811k over 528d, +953k in Spring 2028, t=+3.70).
+        rev_scaled = np.clip(REV_SCALE * rev_hat, -REV_OUT_CLIP, REV_OUT_CLIP)
+        pred_sp = pred_sp + np.where(has_rev, rev_scaled, 0.0)
 
     # Engine 5: Calibrated thermal outage extension overhang (strictly PIT <= gate_utc).
     if outage_notices:
