@@ -39,3 +39,24 @@ Before scoring the switch on 28 November at 22:09 UTC, we fixed the following ru
 The typical daily switching advantage was €0 in both cohorts. The gate retained V3 on 24 April and 23 May because median DA corrections were only €2.21 and €1.83. The prior-auction correction is insufficient to recognize these future settlement shocks. 11 June is the first book whose predeadline receipt records both the chosen policy and trigger magnitude. No live trading rule changed.
 
 To reproduce, run `score.py` and `score.py --forward` first. Then use `explain.py history --end 2025-05-10 --dates 2025-04-24 --fundamentals 2025-04-24T11:00` and `explain.py forward --end 2025-06-07 --dates 2025-05-23 --fundamentals 2025-05-23T10:00`. [Threshold and model fit](README.md)
+
+## Refreshing the previous day's inputs
+
+The €4.69/MWh average shortfall of V3's submitted midpoint against settlement covered 3,912 native 60 MW hours from July 31, 2025 through January 15, 2026. Paired forecasts cover the 3,888 hours from August 1. Their shortfall was €4.60/MWh. Restoring the D−1 inputs raised the reconstructed fair by €2.81/MWh on average. Its clearing forecast fell €3.77 and its spread forecast rose €6.58. Adding the difference to the submitted midpoint moved mean absolute settlement error from €41.01 to €41.42/MWh. The reconstructed stale fair differed from the submitted midpoint by €6.28/MWh in mean absolute terms. [Forecast reconstruction](stale_lag_forecasts.py)
+
+| Native 60 MW cohort | Days | Native P&L | Refresh gain | Gain after €5 per changed net MWh |
+|---|---:|---:|---:|---:|
+| Aug 1–Jan 15 matched sample | 162 | €580,924 | +€127,377 | −€102,815 |
+| Nov 1–Jan 15 subset | 74 | €316,301 | −€37,469 | −€137,285 |
+| Jan 16–22 beyond the original result snapshot | 7 | €58,888 | −€1,621 | −€8,745 |
+
+We added the hourly difference between refreshed and stale fair to every submitted rung, kept all volumes and offsets, and re-cleared each alternative against the released curve after removing the team's orders. Reinserting the submitted orders recovered official prices and side fills within 0.002 on all 4,056 hours. The stress charge uses the absolute change from the native signed hourly fill. Both policies use published settlement. Rival responses and settlement feedback remain unknown. August alone contributed €144,073 of the full-sample gain. The seven later days support keeping native V3. [Replay source](stale_lag_replay.py) · [Daily results](stale_lag_daily.csv)
+
+At noon UTC on D−1, the preceding day's auction prices and released outcomes for 00–11 UTC are eligible. The reconstruction uses historical releases and monthly refits. Its stale case drops all D−1 rows and assumes complete D−2 information. Pinned V3 refreshed the cache after submitting and could refit after 24 new completed hours. Its precise per-gate cache and fitted coefficients were not preserved. [Release rules](../../../task/data-and-timing.md) · [Pinned writer](https://github.com/Krzysztof-Ad/SFHackathon/blob/f0b3bba/src/live.py)
+
+To reproduce the daily comparison, use an environment with V3 release `f0b3bba` installed for the forecast script and this branch for the scorer. The first command reads the local historical archive and ledger. The second reads the same ledger, released auction Parquets and recorded cohort dates in the CSV alongside the script. The original private forecast Parquet has SHA-256 `5e3f2b354eb964ca6b013facea5f3a04d157908e650750b65fe1a9b81f6c8720`. Rebuilding after subsequent upstream revisions can change forecasts.
+
+```sh
+uv run --project "$V3" --locked python "$STUDY/stale_lag_forecasts.py" "$RECON"
+uv run --locked python "$STUDY/stale_lag_replay.py" "$LEDGER" "$CURVES" "$RECON" /tmp/stale-lag-daily.csv
+```
