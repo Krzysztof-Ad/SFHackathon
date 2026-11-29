@@ -1,0 +1,21 @@
+{
+  "registered_utc": "2026-11-29T01:06:39.539537+00:00",
+  "window": "06,07,08,09,10 inclusive Europe/Prague hour starts under delivery-date DST",
+  "metric": "At delivery hour take the median across the four provider-aligned load minus wind minus solar forecasts. Require all four finite. Compare only to 28 previously released, individually timestamped, same Prague hour gate forecasts. Strict exceedance of linear empirical 90th percentile selects.",
+  "primary": "At rare morning hours reduce all native ask quantities from 6 MW to 3 MW. Retain native bids, all 480 price levels and other 19 hours unchanged.",
+  "controls": [
+    "native",
+    "same scarcity hours halve bids",
+    "all morning halve asks"
+  ],
+  "blocks": [
+    "August\u2013September 2025",
+    "October\u2013November",
+    "December\u2013January",
+    "February",
+    "March",
+    "April 1\u20138 if available"
+  ],
+  "cash": "Strip official book, validate observed clearing and fill bounds, reclear with 0x/1x/2x feedback of .01843 and \u20ac5/\u20ac15 per net MWh changed; remove best two nominal and stressed dates",
+  "mode": "Outcome-blind specification written before this replay. Method chosen after hearing of aggregate morning losses; retrospective evidence."
+}
