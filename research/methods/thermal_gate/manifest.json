@@ -57,7 +57,8 @@
     "verify.py": "776b439f8d3936cc93893995e6d806d965edd3f68fada4ee6553189ba3a65e4c",
     "v52_leaders.py": "57ff388b036054cf228775769190b5217cde3f8510f98ca7bed992e74573b68f",
     "mixed_two.py": "ce5b27c0b5da4a6678663c3351268acfb86a1d2009148885646829f681c080d7",
-    "cross_switch.py": "1bdd289d2591a30a061e5136f782ac9c7b61d1fa89853d3405f31b8f03c22e29"
+    "cross_switch.py": "1bdd289d2591a30a061e5136f782ac9c7b61d1fa89853d3405f31b8f03c22e29",
+    "watch_scores.py": "f53693e35a9ced4e08f116b4d9b3bd771ac172d1cab90acfa17108ce4e3e6463"
   },
   "private_artifact_sha256": {
     "model.pkl": "581b7e12730760cb0d5d41410d8ac7ecb5c6f8e02f5e5547428dfc691cee31e0",
