@@ -1,0 +1,22 @@
+{
+  "day": "2026-02-25",
+  "round": "8d613671-4d4f-475a-80ca-ecd8e44b63e3",
+  "server_time": "2026-11-29 00:44:37.449126+00:00",
+  "deadline": "2026-11-29 00:45:00+00:00",
+  "source_sha256": "5da2ed147d6112c31286385fbfae1f09c3c1e548fd76a4d962d995c4fbd3ba5e",
+  "registration_sha256": "eef88d185f2213b19ea45f0fbcafa6568667e2bf54f833cf58f37414f58a95fe",
+  "routes": [
+    {
+      "cap": 60,
+      "p": 0.5341515627418699,
+      "hard": false,
+      "usable": true
+    },
+    {
+      "cap": 180,
+      "p": 0.4902416049402793,
+      "hard": false,
+      "usable": true
+    }
+  ]
+}

@@ -12,3 +12,5 @@ For delivery D, features and training labels end on D−4. Features are D−4 ti
 | Same released rival books | 180 MW | +€134,990 | −€165,943 | +€144,096 | −€156,837 | 48% |
 
 On released markets, the hard switch chose tight on 115 of 164 days at 60 MW and 96 at simulated 180 MW. It selected the better book on 54% and 50% of days respectively. The soft book gave up part of the tight book's upside while reducing the penalty on days when tight lost. Neither switch exceeded both fixed books on released data. The 180 MW case holds rival 60 MW books fixed. The router's regime label is the sign of the two policies' payoff difference, so switch accuracy does not describe a direct forecast of market direction. [Every day](historical/daily.parquet) · [All windows, transitions, upside capture and drawdown](historical/summary.csv)
+
+Ten of the twelve registered February 15–26 dates had a sealed decision. At 60 MW, hard and soft beat native by €12,755 and €12,929, while finishing €18,098 and €17,924 below always tight. At simulated 180 MW, hard and soft also trailed always tight. [Prospective outcomes, coverage and official peers](forward/README.md)
