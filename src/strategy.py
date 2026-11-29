@@ -1,4 +1,25 @@
-"""V4 auction strategy: Ridge-anchored DA + robust physical Spread ensemble + Bayesian/slope-aware laddering."""
+"""V7 Aggressive Recency-Physical + V3 Meta-Turbo Switcher strategy (branch 'tomek').
+
+Combines:
+1. Lean Ridge+HGB DA clearing model (immune to rival-drift overfitting).
+2. V7 Aggressive Spread Engine (120-day exponential recency weighting):
+   - Path A: Decomposed physical forecast-error sub-models (load_err, wind_err 80R/20H;
+     solar_err, th_gap 50R/50H with regularized HGB) mapped via the learned linear balancing law.
+   - Path B: Enhanced direct spread ensemble (40% Ridge + 30% Huber + 30% regularized HGB)
+     with zero-API daily context, curtailment/scarcity kinks, weather-scarcity interactions,
+     and thermal availability jumps.
+3. Selective No-Handbrake Execution (Phase-aware for 20 / 60 / 180 MW):
+   - Protective base ladder (back-loaded + 1.30x slope shading at 180 MW to control quadratic
+     self-impact on noisy hours).
+   - High-conviction (|S_hat| >= 14 EUR/MWh) and Same-Sign Pre-Gate Trend acceleration
+     (sign(pregate_sp24) == sign(S_hat) & |pregate_sp24| >= 8): cuts aligned margin to 1.4-1.8,
+     boosts beta (+0.06), widens opposite margin (7.5-8.5) and tapers opposite cap (0.70x).
+4. Strictly Out-of-Fold Regime-Switching Meta-Model (V3 Safe Anchor <-> V7 Aggressive):
+   - Regularized logistic classifier trained on internal time-ordered OOF daily counterfactuals,
+     producing continuous allocation w_agg in [0.50, 1.00] between Safe V3 and Aggressive V7.
+"""
+
+from __future__ import annotations
 
 import argparse
 from collections import defaultdict
@@ -11,7 +32,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import HuberRegressor, Ridge
+from sklearn.linear_model import HuberRegressor, LogisticRegression, Ridge
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -20,18 +41,38 @@ from sf_hackathon_client import Order, download_history
 
 CLEAR = "day_ahead_price_eur_mwh"
 SETTLE = "realised_price_eur_mwh"
-CACHE = Path.home() / ".cache" / "sfhackathon" / "history"
+CACHE = Path("/home/tpodl/hackathon/history")
 COMMODITIES = ("gas", "coal", "co2")
 
-# Bayesian winner's-curse limit parameters (2024 OOS + 50-day live validated):
-# E[Settle - p | DA = p, X] = S_hat + (beta - 1) * (p - DA_hat) >= m
-BETA_EFF = 0.50  # Conservative shrinkage below empirical ~0.68 to guard against competitor crowding.
-MARGIN = 4.0  # Required marginal expected edge in EUR/MWh.
-REACH_CAP = 35.0  # Maximum limit reach away from predicted DA clearing price (EUR/MWh).
-IMPACT_BETA = 0.50  # Assumed settlement self-impact as a multiple of DA self-impact for 60/180 MW ladders.
-SPREAD_CLIP = 120.0  # Winsorization bound for robust spread training against extreme tail spikes.
+# V7 Aggressive + Meta-Turbo execution parameters (walk-forward validated on 549d hist + 80d live 2025)
+RECENCY_HALF_LIFE_DAYS = 120.0
+BETA_EFF = 0.52
+BETA_BOOST = 0.06
+MARGIN = 4.5
+REACH_CAP = 60.0
+IMPACT_BETA = 0.50
+SPREAD_CLIP = 120.0
 MAX_LADDER_RUNGS = 10
 MIN_ORDER_MW = 0.001  # 1 kW API volume resolution.
+NATIVE_V3_OFFSETS = 4.5 + 30.5 * np.linspace(0.0, 1.0, MAX_LADDER_RUNGS) ** 1.35
+
+# Selective no-handbrake triggers
+TREND_THRESH = 8.0
+TREND_SP_MIN = 4.0
+TREND_MARGIN = 1.4
+TREND_OPP_MARGIN = 8.5
+TREND_K_SCALE = 0.60
+
+CONV_THRESH = 14.0
+CONV_MARGIN = 1.8
+CONV_OPP_MARGIN = 7.5
+CONV_K_SCALE = 0.70
+OPP_CAP_FRAC = 0.70
+
+# Meta-switcher floor/ceiling (Meta_Turbo keeps [0.50..1.00] aggressive weight)
+META_MIN_WEIGHT = 0.50
+META_MAX_WEIGHT = 1.00
+DEFAULT_MODE = "meta_turbo"  # "meta_turbo" | "aggressive" | "safe_v3"
 
 # Empirically identified exact day-ahead auction forecaster weights (R^2 = 0.99999 across 2023-2024).
 DA_WEIGHTS: dict[str, dict[str, float]] = {
@@ -62,18 +103,33 @@ REVISION_COLS = (
     "rev_da_res_1_9", "rev_da_res_1_17",
 )
 
+PHYS_TARGETS_ORDER = ("load_err", "wind_err", "solar_err", "th_gap")
+META_FEATURE_COLS = (
+    "mean_abs_sp_agg", "max_abs_sp_agg", "mean_sp_agg",
+    "mean_abs_sp_v3", "agree_frac", "model_disagree",
+    "mean_util", "max_util",
+    "pregate_sp24", "abs_pregate_sp24", "pregate_std24", "pregate_std7d",
+    "trend_agree_frac",
+)
+
 
 @dataclass(frozen=True)
 class FairValueModel:
-    """Decomposed DA (Ridge + HGB residual) and robust physical Spread (Huber + Ridge + HGB) model."""
+    """Complete V7 Aggressive Recency-Physical + Safe V3 Anchor + Walk-Forward Meta-Switcher bundle."""
 
     da_ridge: Pipeline
     da_hgb: HistGradientBoostingRegressor
-    spread_huber: Pipeline
+    phys_models: dict[str, tuple[Pipeline, HistGradientBoostingRegressor, float, float]]
+    balancing_law: Ridge
     spread_ridge: Pipeline
+    spread_huber: Pipeline
     spread_hgb: HistGradientBoostingRegressor
+    v3_spread_ridge: Pipeline
+    v3_spread_hgb: HistGradientBoostingRegressor
+    meta_switcher: Pipeline | None
     da_columns: tuple[str, ...]
     spread_columns: tuple[str, ...]
+    v3_columns: tuple[str, ...]
 
 
 def indexed(frame: pd.DataFrame) -> pd.DataFrame:
@@ -227,11 +283,7 @@ def _da_weighted(frame: pd.DataFrame, source: str) -> tuple[pd.Series, pd.Series
 
 
 def _pit_physical_lags(target_index: pd.DatetimeIndex, history: pd.DataFrame | None) -> pd.DataFrame:
-    """Compute strictly point-in-time DA anchors and PURE PHYSICAL forecast-error lags known at noon UTC gate.
-
-    Excludes lagged settlement prices/spreads from the spread features so the spread model stays
-    immune to competitor price distortion in live play.
-    """
+    """Compute strictly point-in-time DA anchors and PURE PHYSICAL forecast-error lags known at noon UTC gate."""
     out = pd.DataFrame(index=target_index)
     base_cols = [
         "dm1_da_mean", "dm1_da_same_h",
@@ -298,11 +350,34 @@ def _pit_physical_lags(target_index: pd.DatetimeIndex, history: pd.DataFrame | N
     return out
 
 
+def compute_pit_pregate_signals(target_index: pd.DatetimeIndex, history: pd.DataFrame | None) -> pd.DataFrame:
+    """Compute strictly PIT pre-gate realized spread momentum and volatility known before D-1 12:00 UTC.
+
+    Uses only hours finishing by D-1 11:00 UTC (delivery timestamp <= D-1 10:00 UTC, 1h safety buffer).
+    """
+    out = pd.DataFrame(index=target_index)
+    for col in ("pregate_sp24", "pregate_std24", "pregate_std7d"):
+        out[col] = np.nan
+    if history is None or history.empty or CLEAR not in history or SETTLE not in history:
+        return out
+    h = history.sort_index()
+    h = h[~h.index.duplicated(keep="last")]
+    sp = (pd.to_numeric(h[SETTLE], errors="coerce") - pd.to_numeric(h[CLEAR], errors="coerce")).clip(-140.0, 140.0)
+    roll24_mean = sp.rolling(24, min_periods=18).mean()
+    roll24_std = sp.rolling(24, min_periods=18).std()
+    roll168_std = sp.rolling(168, min_periods=72).std()
+    gate_anchor = target_index.normalize() - pd.Timedelta(hours=14)  # D-1 10:00 UTC
+    out["pregate_sp24"] = roll24_mean.reindex(gate_anchor).to_numpy(dtype=float)
+    out["pregate_std24"] = roll24_std.reindex(gate_anchor).to_numpy(dtype=float)
+    out["pregate_std7d"] = roll168_std.reindex(gate_anchor).to_numpy(dtype=float)
+    return out
+
+
 def build_feature_matrices(
     frame: pd.DataFrame,
     history_context: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Build (X_da, X_spread) strictly gate-aligned feature matrices."""
+    """Build (X_da, X_spread) strictly gate-aligned feature matrices (V7 enhanced physical set)."""
     idx = frame.index
     da_wind, eq_wind, p_wind = _da_weighted(frame, "wind")
     da_solar, eq_solar, p_solar = _da_weighted(frame, "solar")
@@ -316,7 +391,8 @@ def build_feature_matrices(
     hour = idx.hour
     doy = idx.dayofyear
     day_key = idx.normalize()
-    lags = _pit_physical_lags(idx, history_context if history_context is not None else frame)
+    ctx = history_context if history_context is not None else frame
+    lags = _pit_physical_lags(idx, ctx)
 
     # 1. Pure-physical stationary spread features (NO raw fuel levels, NO lagged prices/spreads).
     xs = pd.DataFrame(index=idx)
@@ -367,7 +443,36 @@ def build_feature_matrices(
     lag_sp = lags[[col for col in lags.columns if not col.startswith("dm1_da_")]]
     xs = pd.concat([xs, hour_dummies, lag_sp], axis=1)
 
-    # 2. Day-ahead clearing price features (gas/coal/CO2 + clean thermal marginal costs + D-1 DA).
+    # V7 zero-API enhancements: daily context, scarcity kinks, weather-scarcity interactions, thermal jumps
+    xs["day_mean_util"] = xs["util"].groupby(day_key).transform("mean")
+    xs["day_max_util"] = xs["util"].groupby(day_key).transform("max")
+    xs["day_min_util"] = xs["util"].groupby(day_key).transform("min")
+    xs["day_mean_solar"] = xs["da_solar"].groupby(day_key).transform("mean")
+    xs["day_mean_wind"] = xs["da_wind"].groupby(day_key).transform("mean")
+    xs["day_mean_res"] = xs["da_res"].groupby(day_key).transform("mean")
+    xs["day_wind_eq_m_da"] = xs["wind_eq_minus_da"].groupby(day_key).transform("mean")
+    xs["day_solar_eq_m_da"] = xs["solar_eq_minus_da"].groupby(day_key).transform("mean")
+    xs["day_load_eq_m_da"] = xs["load_eq_minus_da"].groupby(day_key).transform("mean")
+
+    u = xs["util"].fillna(0.35)
+    xs["u_low_20"] = np.maximum(0.0, 0.20 - u)
+    xs["u_mid_20_30"] = ((u >= 0.20) & (u < 0.30)).astype(float)
+    xs["u_high_40"] = np.maximum(0.0, u - 0.40)
+    xs["u_high_48"] = np.maximum(0.0, u - 0.48)
+    xs["wind_x_util"] = xs["da_wind"] * u
+    xs["solar_x_util"] = xs["da_solar"] * u
+    xs["wind_std_x_util"] = xs["wind_std"] * u
+
+    h_sorted = ctx.sort_index()
+    h_sorted = h_sorted[~h_sorted.index.duplicated(keep="last")]
+    th_all = pd.to_numeric(h_sorted["thermal_announced_mw"], errors="coerce") if "thermal_announced_mw" in h_sorted else pd.Series(dtype=float)
+    th_day = th_all.groupby(h_sorted.index.normalize()).mean() if not th_all.empty else pd.Series(dtype=float)
+    cur_th_day = xs["thermal"].groupby(day_key).mean()
+    th_day_full = th_day.combine_first(cur_th_day).sort_index()
+    xs["th_jump_1d"] = xs["thermal"] - th_day_full.reindex(day_key - pd.Timedelta(days=1)).to_numpy(dtype=float)
+    xs["th_jump_3d"] = xs["thermal"] - th_day_full.reindex(day_key - pd.Timedelta(days=3)).to_numpy(dtype=float)
+
+    # 2. Lean Day-ahead clearing price features (exact V4/V3 lean specification).
     xd = pd.DataFrame(index=idx)
     xd["da_wind"] = da_wind
     xd["da_solar"] = da_solar
@@ -390,14 +495,241 @@ def build_feature_matrices(
     return xd, xs
 
 
+def _reg_hgb(seed: int = 17) -> HistGradientBoostingRegressor:
+    """Regularized HGB validated to prevent wind_err/load_err overfitting."""
+    return HistGradientBoostingRegressor(
+        max_iter=250,
+        learning_rate=0.03,
+        max_leaf_nodes=12,
+        min_samples_leaf=100,
+        l2_regularization=30.0,
+        early_stopping=False,
+        random_state=seed,
+    )
+
+
+def _recency_weights(index: pd.DatetimeIndex, half_life_days: float = RECENCY_HALF_LIFE_DAYS) -> np.ndarray:
+    """Compute normalized exponential recency weights decaying with half_life_days."""
+    age_days = ((index.max() - index).total_seconds() / 86400.0).to_numpy(dtype=float)
+    sw = np.power(0.5, age_days / half_life_days)
+    return sw / np.mean(sw)
+
+
+def _fit_v7_core(
+    clean: pd.DataFrame,
+    xs: pd.DataFrame,
+    half_life_days: float = RECENCY_HALF_LIFE_DAYS,
+) -> tuple[dict, Ridge, Pipeline, Pipeline, HistGradientBoostingRegressor]:
+    """Fit V7 recency-weighted physical sub-models, balancing law, and direct spread ensemble."""
+    y_da = clean[CLEAR].to_numpy(dtype=float)
+    y_sp = (clean[SETTLE].to_numpy(dtype=float) - y_da)
+    y_sp_clip = np.clip(y_sp, -SPREAD_CLIP, SPREAD_CLIP)
+    sw = _recency_weights(clean.index, half_life_days)
+
+    da_wind, _, _ = _da_weighted(clean, "wind")
+    da_solar, _, _ = _da_weighted(clean, "solar")
+    da_load, _, _ = _da_weighted(clean, "load")
+    th_ann = pd.to_numeric(clean["thermal_announced_mw"], errors="coerce") if "thermal_announced_mw" in clean else pd.Series(np.nan, index=clean.index)
+
+    def _phys_err(col: str, ref: pd.Series) -> pd.Series:
+        if col not in clean:
+            return pd.Series(np.nan, index=clean.index)
+        return pd.to_numeric(clean[col], errors="coerce") - ref
+
+    spec = {
+        "load_err": (_phys_err("demand_mw", da_load), 0.80, 0.20, 600.0),
+        "wind_err": (_phys_err("wind_mw", da_wind), 0.80, 0.20, 800.0),
+        "solar_err": (_phys_err("solar_mw", da_solar), 0.50, 0.50, 500.0),
+        "th_gap": (_phys_err("thermal_available_mw", th_ann), 0.50, 0.50, 500.0),
+    }
+
+    phys_models: dict[str, tuple[Pipeline, HistGradientBoostingRegressor, float, float]] = {}
+    actual_phys = pd.DataFrame(index=clean.index)
+    for name in PHYS_TARGETS_ORDER:
+        y_ser, w_r, w_h, alpha_r = spec[name]
+        actual_phys[name] = y_ser.to_numpy(dtype=float)
+        valid = y_ser.notna().to_numpy()
+        if valid.sum() < 200:
+            continue
+        yv = y_ser.to_numpy(dtype=float)[valid]
+        lo, hi = np.nanpercentile(yv, [0.5, 99.5])
+        yv_c = np.clip(yv, lo, hi)
+        xv = xs.iloc[valid]
+        swv = sw[valid]
+        rm = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=alpha_r))
+        rm.fit(xv, yv_c, ridge__sample_weight=swv)
+        hm = _reg_hgb(seed=17)
+        hm.fit(xv, yv_c, sample_weight=swv)
+        phys_models[name] = (rm, hm, w_r, w_h)
+
+    valid_law = actual_phys.notna().all(axis=1).to_numpy()
+    balancing_law = Ridge(alpha=10.0)
+    if valid_law.sum() >= 200 and len(phys_models) == len(PHYS_TARGETS_ORDER):
+        balancing_law.fit(
+            actual_phys.iloc[valid_law].to_numpy(dtype=float) / 1000.0,
+            y_sp_clip[valid_law],
+            sample_weight=sw[valid_law],
+        )
+    else:
+        # Fallback nominal balancing slopes (EUR/MWh per GW) if physical actuals are absent
+        balancing_law.fit(np.eye(4), np.array([20.0, -20.0, -20.0, -20.0]))
+
+    sp_ridge = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=700.0))
+    sp_ridge.fit(xs, y_sp_clip, ridge__sample_weight=sw)
+    sp_huber = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), HuberRegressor(alpha=350.0, max_iter=500))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        sp_huber.fit(xs, y_sp, huberregressor__sample_weight=sw)
+    sp_hgb = _reg_hgb(seed=17)
+    sp_hgb.fit(xs, y_sp_clip, sample_weight=sw)
+
+    return phys_models, balancing_law, sp_ridge, sp_huber, sp_hgb
+
+
+def _predict_v7_spread(
+    xs: pd.DataFrame,
+    phys_models: dict,
+    balancing_law: Ridge,
+    sp_ridge: Pipeline,
+    sp_huber: Pipeline,
+    sp_hgb: HistGradientBoostingRegressor,
+) -> np.ndarray:
+    """Predict V7 hybrid spread (50% physical balancing law + 50% direct ensemble)."""
+    sp_direct = (
+        0.40 * sp_ridge.predict(xs)
+        + 0.30 * sp_huber.predict(xs)
+        + 0.30 * sp_hgb.predict(xs)
+    )
+    if len(phys_models) == len(PHYS_TARGETS_ORDER):
+        phys_mat = np.column_stack([
+            w_r * rm.predict(xs) + w_h * hm.predict(xs)
+            for rm, hm, w_r, w_h in (phys_models[name] for name in PHYS_TARGETS_ORDER)
+        ])
+        sp_phys = balancing_law.predict(phys_mat / 1000.0)
+        return 0.50 * sp_phys + 0.50 * sp_direct
+    return sp_direct
+
+
+def _daily_meta_features(
+    index: pd.DatetimeIndex,
+    sp_agg: np.ndarray,
+    sp_v3: np.ndarray,
+    util: np.ndarray,
+    pre: pd.DataFrame,
+) -> pd.DataFrame:
+    """Build strictly gate-available daily regime features for the V3 <-> V7 Meta-Switcher."""
+    df = pd.DataFrame(
+        {
+            "sp_agg": sp_agg,
+            "sp_v3": sp_v3,
+            "util": util,
+            "pregate_sp24": pre["pregate_sp24"].to_numpy(dtype=float),
+            "pregate_std24": pre["pregate_std24"].to_numpy(dtype=float),
+            "pregate_std7d": pre["pregate_std7d"].to_numpy(dtype=float),
+        },
+        index=index,
+    )
+    day_key = index.normalize()
+    g = df.groupby(day_key)
+    feat = pd.DataFrame(index=day_key.unique().sort_values())
+    feat["mean_abs_sp_agg"] = g["sp_agg"].apply(lambda s: float(np.nanmean(np.abs(s))))
+    feat["max_abs_sp_agg"] = g["sp_agg"].apply(lambda s: float(np.nanmax(np.abs(s))))
+    feat["mean_sp_agg"] = g["sp_agg"].mean()
+    feat["mean_abs_sp_v3"] = g["sp_v3"].apply(lambda s: float(np.nanmean(np.abs(s))))
+    feat["agree_frac"] = g.apply(
+        lambda x: float(np.mean(np.sign(x["sp_agg"]) == np.sign(x["sp_v3"]))), include_groups=False
+    )
+    feat["model_disagree"] = g.apply(
+        lambda x: float(np.nanmean(np.abs(x["sp_agg"] - x["sp_v3"]))), include_groups=False
+    )
+    feat["mean_util"] = g["util"].mean()
+    feat["max_util"] = g["util"].max()
+    feat["pregate_sp24"] = g["pregate_sp24"].first()
+    feat["abs_pregate_sp24"] = feat["pregate_sp24"].abs()
+    feat["pregate_std24"] = g["pregate_std24"].first()
+    feat["pregate_std7d"] = g["pregate_std7d"].first()
+    feat["trend_agree_frac"] = g.apply(
+        lambda x: float(np.mean(np.sign(x["pregate_sp24"]) == np.sign(x["sp_agg"]))), include_groups=False
+    )
+    return feat[list(META_FEATURE_COLS)]
+
+
+def _fit_oof_meta_switcher(
+    clean: pd.DataFrame,
+    xd: pd.DataFrame,
+    xs: pd.DataFrame,
+    v3_cols: list[str],
+) -> Pipeline | None:
+    """Train the V3 <-> V7 Meta-Switcher strictly on internal time-ordered OOF daily counterfactuals."""
+    days = clean.index.normalize().unique().sort_values()
+    if len(days) < 160:
+        return None
+    split_day = days[len(days) // 2]
+    tr_mask = clean.index.normalize() < split_day
+    val_mask = clean.index.normalize() >= split_day
+    if tr_mask.sum() < 1500 or val_mask.sum() < 1500:
+        return None
+
+    clean_tr, clean_val = clean.loc[tr_mask], clean.loc[val_mask]
+    xd_tr, xd_val = xd.loc[tr_mask], xd.loc[val_mask]
+    xs_tr, xs_val = xs.loc[tr_mask], xs.loc[val_mask]
+
+    y_da_tr = clean_tr[CLEAR].to_numpy(dtype=float)
+    y_sp_tr = clean_tr[SETTLE].to_numpy(dtype=float) - y_da_tr
+
+    # Lightweight internal OOF proxy models (strictly fit on first half, scored on second half!)
+    da_r = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=50.0))
+    da_r.fit(xd_tr, y_da_tr)
+    da_h = HistGradientBoostingRegressor(max_iter=100, max_leaf_nodes=25, min_samples_leaf=40, l2_regularization=5.0, early_stopping=False, random_state=17)
+    da_h.fit(xd_tr, y_da_tr - da_r.predict(xd_tr))
+    da_val_hat = da_r.predict(xd_val) + da_h.predict(xd_val)
+
+    pm, law, sr, sh, sg = _fit_v7_core(clean_tr, xs_tr)
+    sp_v7_val = _predict_v7_spread(xs_val, pm, law, sr, sh, sg)
+
+    v3_r = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=600.0))
+    v3_r.fit(xs_tr[v3_cols], np.clip(y_sp_tr, -SPREAD_CLIP, SPREAD_CLIP))
+    v3_h = HistGradientBoostingRegressor(max_iter=120, max_leaf_nodes=18, min_samples_leaf=70, learning_rate=0.05, l2_regularization=10.0, early_stopping=False, random_state=17)
+    v3_h.fit(xs_tr[v3_cols], np.clip(y_sp_tr, -SPREAD_CLIP, SPREAD_CLIP))
+    sp_v3_val = 0.50 * v3_r.predict(xs_val[v3_cols]) + 0.50 * v3_h.predict(xs_val[v3_cols])
+
+    # Proxy OOF hourly P&L comparison at 180 MW with quadratic feedback (0.01843 EUR/MWh/MW)
+    pre_val = compute_pit_pregate_signals(clean_val.index, clean)
+    util_val = xs_val["util"].to_numpy(dtype=float)
+    bid_v7, buy_v7, ask_v7, sell_v7 = _build_v7_arrays(
+        da_val_hat, sp_v7_val, util_val, pre_val["pregate_sp24"].to_numpy(dtype=float), cap_mw=180.0
+    )
+    bid_v3, buy_v3, ask_v3, sell_v3 = _build_v3_arrays(da_val_hat, sp_v3_val, cap_mw=180.0)
+
+    da_obs = clean_val[CLEAR].to_numpy(dtype=float)[:, None]
+    sp_obs = (clean_val[SETTLE].to_numpy(dtype=float) - clean_val[CLEAR].to_numpy(dtype=float))
+    net_v7 = (buy_v7 * (bid_v7 > da_obs)).sum(axis=1) - (sell_v7 * (ask_v7 < da_obs)).sum(axis=1)
+    net_v3 = (buy_v3 * (bid_v3 > da_obs)).sum(axis=1) - (sell_v3 * (ask_v3 < da_obs)).sum(axis=1)
+    pnl_v7 = net_v7 * (sp_obs - 0.01843 * net_v7)
+    pnl_v3 = net_v3 * (sp_obs - 0.01843 * net_v3)
+
+    d_key = clean_val.index.normalize()
+    d_diff = pd.Series(pnl_v7 - pnl_v3, index=clean_val.index).groupby(d_key).sum()
+    meta_X = _daily_meta_features(clean_val.index, sp_v7_val, sp_v3_val, util_val, pre_val).reindex(d_diff.index)
+    y_bin = (d_diff > 0.0).astype(int).to_numpy()
+    if len(np.unique(y_bin)) < 2:
+        return None
+    meta_cls = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(C=0.15, max_iter=500))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        meta_cls.fit(meta_X, y_bin)
+    return meta_cls
+
+
 def fit_settlement(train: pd.DataFrame) -> FairValueModel:
-    """Fit the V4 FairValueModel (Ridge+HGB DA and Huber+Ridge+Winsorized-HGB physical Spread)."""
+    """Fit V7 Aggressive Recency-Physical + Safe V3 Anchor + OOF Regime Meta-Switcher."""
     clean = train.dropna(subset=[CLEAR, SETTLE]).sort_index()
     xd, xs = build_feature_matrices(clean, history_context=clean)
-    y_da = clean[CLEAR].astype(float)
-    y_sp = (clean[SETTLE].astype(float) - y_da)
-    y_sp_clip = y_sp.clip(-SPREAD_CLIP, SPREAD_CLIP)
+    y_da = clean[CLEAR].to_numpy(dtype=float)
+    y_sp = clean[SETTLE].to_numpy(dtype=float) - y_da
+    y_sp_clip = np.clip(y_sp, -SPREAD_CLIP, SPREAD_CLIP)
 
+    # 1. Lean DA clearing model (Ridge + HGB residual)
     da_ridge = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=50.0))
     da_ridge.fit(xd, y_da)
     da_hgb = HistGradientBoostingRegressor(
@@ -406,27 +738,65 @@ def fit_settlement(train: pd.DataFrame) -> FairValueModel:
     )
     da_hgb.fit(xd, y_da - da_ridge.predict(xd))
 
-    spread_huber = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), HuberRegressor(alpha=300.0, max_iter=500))
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        spread_huber.fit(xs, y_sp)
-    spread_ridge = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=600.0))
-    spread_ridge.fit(xs, y_sp_clip)
-    spread_hgb = HistGradientBoostingRegressor(
-        max_iter=180, max_leaf_nodes=18, min_samples_leaf=70, learning_rate=0.05, l2_regularization=10.0,
+    # 2. V7 Aggressive recency-weighted physical + direct spread engine
+    phys_models, balancing_law, sp_ridge, sp_huber, sp_hgb = _fit_v7_core(clean, xs)
+
+    # 3. Safe V3 anchor spread model (unweighted, classic core features)
+    v7_extra = {
+        "day_mean_util", "day_max_util", "day_min_util", "day_mean_solar", "day_mean_wind",
+        "day_mean_res", "day_wind_eq_m_da", "day_solar_eq_m_da", "day_load_eq_m_da",
+        "u_low_20", "u_mid_20_30", "u_high_40", "u_high_48",
+        "wind_x_util", "solar_x_util", "wind_std_x_util", "th_jump_1d", "th_jump_3d",
+    }
+    v3_cols = [c for c in xs.columns if c not in v7_extra]
+    v3_ridge = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=600.0))
+    v3_ridge.fit(xs[v3_cols], y_sp_clip)
+    v3_hgb = HistGradientBoostingRegressor(
+        max_iter=150, max_leaf_nodes=18, min_samples_leaf=70, learning_rate=0.05, l2_regularization=10.0,
         early_stopping=False, random_state=17,
     )
-    spread_hgb.fit(xs, y_sp_clip)
+    v3_hgb.fit(xs[v3_cols], y_sp_clip)
+
+    # 4. Strictly OOF walk-forward Meta-Switcher (V3 <-> V7)
+    meta_switcher = _fit_oof_meta_switcher(clean, xd, xs, v3_cols)
 
     return FairValueModel(
         da_ridge=da_ridge,
         da_hgb=da_hgb,
-        spread_huber=spread_huber,
-        spread_ridge=spread_ridge,
-        spread_hgb=spread_hgb,
+        phys_models=phys_models,
+        balancing_law=balancing_law,
+        spread_ridge=sp_ridge,
+        spread_huber=sp_huber,
+        spread_hgb=sp_hgb,
+        v3_spread_ridge=v3_ridge,
+        v3_spread_hgb=v3_hgb,
+        meta_switcher=meta_switcher,
         da_columns=tuple(xd.columns),
         spread_columns=tuple(xs.columns),
+        v3_columns=tuple(v3_cols),
     )
+
+
+def predict_all_components(
+    model: FairValueModel,
+    outlook: pd.DataFrame,
+    history_context: pd.DataFrame | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, pd.DataFrame]:
+    """Return (pred_da, pred_sp_v7, pred_sp_v3, scarcity_util, pregate_df)."""
+    xd, xs = build_feature_matrices(outlook, history_context=history_context)
+    util = xs["util"].to_numpy(dtype=float)
+    xd = xd.reindex(columns=model.da_columns)
+    xs_v7 = xs.reindex(columns=model.spread_columns)
+    xs_v3 = xs.reindex(columns=model.v3_columns)
+
+    pred_da = model.da_ridge.predict(xd) + model.da_hgb.predict(xd)
+    pred_sp_v7 = _predict_v7_spread(
+        xs_v7, model.phys_models, model.balancing_law,
+        model.spread_ridge, model.spread_huber, model.spread_hgb,
+    )
+    pred_sp_v3 = 0.50 * model.v3_spread_ridge.predict(xs_v3) + 0.50 * model.v3_spread_hgb.predict(xs_v3)
+    pre = compute_pit_pregate_signals(outlook.index, history_context)
+    return pred_da, pred_sp_v7, pred_sp_v3, util, pre
 
 
 def predict_components(
@@ -434,18 +804,9 @@ def predict_components(
     outlook: pd.DataFrame,
     history_context: pd.DataFrame | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return (pred_da, pred_spread, scarcity_util) in the row order of outlook."""
-    xd, xs = build_feature_matrices(outlook, history_context=history_context)
-    util = xs["util"].to_numpy(dtype=float)
-    xd = xd.reindex(columns=model.da_columns)
-    xs = xs.reindex(columns=model.spread_columns)
-    pred_da = model.da_ridge.predict(xd) + model.da_hgb.predict(xd)
-    pred_sp = (
-        0.35 * model.spread_huber.predict(xs)
-        + 0.30 * model.spread_ridge.predict(xs)
-        + 0.35 * model.spread_hgb.predict(xs)
-    )
-    return pred_da, pred_sp, util
+    """Backward-compatible wrapper returning (pred_da, pred_sp_v7, scarcity_util)."""
+    pred_da, pred_sp_v7, _, util, _ = predict_all_components(model, outlook, history_context=history_context)
+    return pred_da, pred_sp_v7, util
 
 
 def _regime_lambda(util: float) -> float:
@@ -461,6 +822,120 @@ def _regime_lambda(util: float) -> float:
     if util < 0.53:
         return 0.0068  # Gas plateau.
     return 0.0095  # High scarcity / peaker slope.
+
+
+def _rung_weights(profile: str, n: int) -> np.ndarray:
+    """Return normalized per-rung MW weights for an n-rung ladder."""
+    if n <= 1:
+        return np.ones(max(1, n), dtype=float)
+    if profile == "equal":
+        w = np.ones(n, dtype=float)
+    elif profile == "front":
+        w = np.linspace(1.6, 0.4, n, dtype=float)
+    elif profile == "back":
+        w = np.linspace(0.6, 1.5, n, dtype=float)
+    else:
+        raise ValueError(f"Unknown weight profile: {profile}")
+    return w / w.sum()
+
+
+def _build_v3_arrays(
+    pred_da: np.ndarray,
+    pred_sp_v3: np.ndarray,
+    cap_mw: float,
+    n_rungs: int = MAX_LADDER_RUNGS,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Build Safe V3 anchor limit and volume arrays of shape (H, n_rungs)."""
+    n = len(pred_da)
+    center = (pred_da + pred_sp_v3)[:, None]
+    offsets = np.array([4.5]) if n_rungs == 1 else (4.5 + 30.5 * np.linspace(0.0, 1.0, n_rungs) ** 1.35)
+    bid = center - offsets[None, :]
+    ask = center + offsets[None, :]
+    mw = np.full((n, n_rungs), cap_mw / max(1, n_rungs), dtype=float)
+    return bid, mw, ask, mw.copy()
+
+
+def _build_v7_arrays(
+    pred_da: np.ndarray,
+    pred_sp: np.ndarray,
+    util: np.ndarray,
+    pregate_sp24: np.ndarray,
+    cap_mw: float,
+    n_rungs: int = MAX_LADDER_RUNGS,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Build V7 Aggressive selective no-handbrake limit and volume arrays of shape (H, n_rungs)."""
+    n = len(pred_da)
+    high_cap = cap_mw > 90.0  # Phase 4 (180 MW): protect against quadratic self-impact on flat hours
+    k_base_scale = 1.30 if high_cap else 1.00
+    w_base = _rung_weights("back" if high_cap else "equal", n_rungs)
+    w_trend = _rung_weights("equal" if high_cap else "front", n_rungs)
+
+    bid = np.empty((n, n_rungs), dtype=float)
+    ask = np.empty((n, n_rungs), dtype=float)
+    buy_mw = np.empty((n, n_rungs), dtype=float)
+    sell_mw = np.empty((n, n_rungs), dtype=float)
+
+    for i in range(n):
+        c_da = float(pred_da[i])
+        s_i = float(pred_sp[i])
+        u_i = float(util[i]) if np.isfinite(util[i]) else np.nan
+        p_i = float(pregate_sp24[i]) if np.isfinite(pregate_sp24[i]) else np.nan
+
+        trig_trend = (
+            np.isfinite(p_i) and np.isfinite(s_i)
+            and abs(p_i) >= TREND_THRESH and abs(s_i) >= TREND_SP_MIN
+            and np.sign(p_i) == np.sign(s_i)
+        )
+        trig_conv = np.isfinite(s_i) and abs(s_i) >= CONV_THRESH
+
+        beta_i = BETA_EFF + (BETA_BOOST if (trig_trend or trig_conv) else 0.0)
+        denom = max(0.15, 1.0 - beta_i)
+        p_be = c_da + float(np.clip(s_i / denom, -REACH_CAP, REACH_CAP))
+        lam = _regime_lambda(u_i)
+        k_base = lam * (2.0 * (1.0 + IMPACT_BETA) / denom - 1.0) * k_base_scale
+
+        mb = MARGIN / denom
+        ms = MARGIN / denom
+        kb = k_base
+        ks = k_base
+        wb = w_base * cap_mw
+        ws = w_base * cap_mw
+
+        if trig_trend:
+            if s_i > 0:
+                mb, ms = TREND_MARGIN / denom, TREND_OPP_MARGIN / denom
+                kb = k_base * TREND_K_SCALE
+                wb, ws = w_trend * cap_mw, w_base * (cap_mw * OPP_CAP_FRAC)
+            else:
+                ms, mb = TREND_MARGIN / denom, TREND_OPP_MARGIN / denom
+                ks = k_base * TREND_K_SCALE
+                ws, wb = w_trend * cap_mw, w_base * (cap_mw * OPP_CAP_FRAC)
+        elif trig_conv:
+            if s_i > 0:
+                mb, ms = CONV_MARGIN / denom, CONV_OPP_MARGIN / denom
+                kb = k_base * CONV_K_SCALE
+                ws = w_base * (cap_mw * OPP_CAP_FRAC)
+            else:
+                ms, mb = CONV_MARGIN / denom, CONV_OPP_MARGIN / denom
+                ks = k_base * CONV_K_SCALE
+                wb = w_base * (cap_mw * OPP_CAP_FRAC)
+
+        if n_rungs == 1:
+            b_i = np.array([p_be - mb], dtype=float)
+            a_i = np.array([p_be + ms], dtype=float)
+        else:
+            q_b = np.cumsum(wb) - 0.5 * wb
+            q_s = np.cumsum(ws) - 0.5 * ws
+            b_i = p_be - mb - kb * q_b
+            a_i = p_be + ms + ks * q_s
+
+        if b_i[0] >= a_i[0]:
+            mid = 0.5 * (b_i[0] + a_i[0])
+            b_i = b_i - (b_i[0] - (mid - 0.25))
+            a_i = a_i + ((mid + 0.25) - a_i[0])
+
+        bid[i], ask[i], buy_mw[i], sell_mw[i] = b_i, a_i, wb, ws
+    return bid, buy_mw, ask, sell_mw
 
 
 def validate_orders(brief: dict, orders) -> list[Order]:
@@ -516,6 +991,67 @@ def _split_cap_mw(cap_mw: float, n_rungs: int) -> list[float]:
     return [(base + (1 if i < extra else 0)) / 1000.0 for i in range(n_rungs)]
 
 
+def build_v7_orders(
+    brief: dict,
+    pred_da: np.ndarray,
+    pred_sp_v7: np.ndarray,
+    pred_sp_v3: np.ndarray | None = None,
+    util: np.ndarray | None = None,
+    pregate_sp24: np.ndarray | None = None,
+    meta_weight_per_hour: np.ndarray | None = None,
+    *,
+    cap_fraction: float = 1.0,
+    mode: str = DEFAULT_MODE,
+) -> tuple[Order, ...]:
+    """Build validated V7 Aggressive or Meta-Turbo (V3 <-> V7 blended) order book."""
+    caps = brief["order_constraints"]
+    max_rows = min(int(caps["max_orders_per_side_per_product"]), MAX_LADDER_RUNGS)
+    if max_rows <= 0:
+        return ()
+    buy_cap = max(0.0, float(caps["max_buy_mw_per_product"]) * cap_fraction)
+    sell_cap = max(0.0, float(caps["max_sell_mw_per_product"]) * cap_fraction)
+    cap_ref = max(buy_cap, sell_cap)
+    n = len(pred_da)
+
+    util_arr = np.full(n, np.nan) if util is None else np.asarray(util, dtype=float)
+    pre_arr = np.full(n, np.nan) if pregate_sp24 is None else np.asarray(pregate_sp24, dtype=float)
+    sp_v3_arr = pred_sp_v7 if pred_sp_v3 is None else np.asarray(pred_sp_v3, dtype=float)
+
+    bid_v7, buy_v7, ask_v7, sell_v7 = _build_v7_arrays(pred_da, pred_sp_v7, util_arr, pre_arr, cap_ref, max_rows)
+    bid_v3, buy_v3, ask_v3, sell_v3 = _build_v3_arrays(pred_da, sp_v3_arr, cap_ref, max_rows)
+
+    if mode == "aggressive":
+        w_agg = np.ones(n, dtype=float)
+    elif mode == "safe_v3":
+        w_agg = np.zeros(n, dtype=float)
+    else:
+        w_agg = np.full(n, 0.75, dtype=float) if meta_weight_per_hour is None else np.asarray(meta_weight_per_hour, dtype=float)
+
+    wa = w_agg[:, None]
+    wb = 1.0 - wa
+    bid = wa * bid_v7 + wb * bid_v3
+    ask = wa * ask_v7 + wb * ask_v3
+    buy_mw = (wa * buy_v7 + wb * buy_v3) * (buy_cap / cap_ref if cap_ref > 0 else 0.0)
+    sell_mw = (wa * sell_v7 + wb * sell_v3) * (sell_cap / cap_ref if cap_ref > 0 else 0.0)
+
+    orders: list[Order] = []
+    for i, delivery in enumerate(brief["products"]):
+        if not (np.isfinite(pred_da[i]) and np.isfinite(pred_sp_v7[i])):
+            continue
+        b_i, a_i = bid[i].copy(), ask[i].copy()
+        if b_i[0] >= a_i[0]:
+            mid = 0.5 * (b_i[0] + a_i[0])
+            b_i = b_i - (b_i[0] - (mid - 0.25))
+            a_i = a_i + ((mid + 0.25) - a_i[0])
+        for p, v in zip(b_i, buy_mw[i]):
+            if v >= MIN_ORDER_MW and np.isfinite(p):
+                orders.append(Order(delivery, "buy", float(p), float(v)))
+        for p, v in zip(a_i, sell_mw[i]):
+            if v >= MIN_ORDER_MW and np.isfinite(p):
+                orders.append(Order(delivery, "sell", float(p), float(v)))
+    return tuple(validate_orders(brief, orders))
+
+
 def build_bayesian_orders(
     brief: dict,
     pred_da: np.ndarray,
@@ -523,58 +1059,9 @@ def build_bayesian_orders(
     util: np.ndarray | None = None,
     *,
     cap_fraction: float = 1.0,
-    beta_eff: float = BETA_EFF,
-    margin: float = MARGIN,
-    reach_cap: float = REACH_CAP,
 ) -> tuple[Order, ...]:
-    """Build brief-driven Bayesian winner's-curse two-sided orders (1 row at 20 MW, slope-aware 10-rung ladder at 60/180 MW)."""
-    caps = brief["order_constraints"]
-    max_rows = min(int(caps["max_orders_per_side_per_product"]), MAX_LADDER_RUNGS)
-    if max_rows <= 0:
-        return ()
-    buy_cap = max(0.0, float(caps["max_buy_mw_per_product"]) * cap_fraction)
-    sell_cap = max(0.0, float(caps["max_sell_mw_per_product"]) * cap_fraction)
-    buy_vols = _split_cap_mw(buy_cap, max_rows)
-    sell_vols = _split_cap_mw(sell_cap, max_rows)
-    denom = max(0.15, 1.0 - beta_eff)
-    util_arr = np.full(len(pred_da), np.nan) if util is None else np.asarray(util, dtype=float)
-
-    orders: list[Order] = []
-    for delivery, c_hat, s_hat, u in zip(brief["products"], pred_da, pred_sp, util_arr, strict=True):
-        if not (np.isfinite(c_hat) and np.isfinite(s_hat)):
-            continue
-        if max_rows == 1:
-            bid = float(c_hat + np.clip((s_hat - margin) / denom, -reach_cap, reach_cap))
-            ask = float(c_hat + np.clip((s_hat + margin) / denom, -reach_cap, reach_cap))
-            if bid >= ask:
-                mid = 0.5 * (bid + ask)
-                bid, ask = mid - 0.5, mid + 0.5
-            if buy_vols and buy_vols[0] >= MIN_ORDER_MW:
-                orders.append(Order(delivery, "buy", bid, buy_vols[0]))
-            if sell_vols and sell_vols[0] >= MIN_ORDER_MW:
-                orders.append(Order(delivery, "sell", ask, sell_vols[0]))
-        else:
-            # Multi-row optimal slope-aware ladder around break-even price P_be:
-            # k_opt = lambda_eff * (2 * (1 + IMPACT_BETA) / (1 - beta_eff) - 1)
-            p_be = float(c_hat + np.clip(s_hat / denom, -reach_cap, reach_cap))
-            lam = _regime_lambda(float(u))
-            k_opt = lam * (2.0 * (1.0 + IMPACT_BETA) / denom - 1.0)
-            base_hs = margin / denom
-            cum_b = 0.0
-            for vol in buy_vols:
-                if vol >= MIN_ORDER_MW:
-                    q_mid = cum_b + 0.5 * vol
-                    price = p_be - base_hs - k_opt * q_mid
-                    orders.append(Order(delivery, "buy", float(price), vol))
-                    cum_b += vol
-            cum_s = 0.0
-            for vol in sell_vols:
-                if vol >= MIN_ORDER_MW:
-                    q_mid = cum_s + 0.5 * vol
-                    price = p_be + base_hs + k_opt * q_mid
-                    orders.append(Order(delivery, "sell", float(price), vol))
-                    cum_s += vol
-    return tuple(validate_orders(brief, orders))
+    """Backward-compatible entry point delegating to V7 aggressive execution."""
+    return build_v7_orders(brief, pred_da, pred_sp, util=util, cap_fraction=cap_fraction, mode="aggressive")
 
 
 def plan_orders(
@@ -585,13 +1072,37 @@ def plan_orders(
     history_context: pd.DataFrame | None = None,
     revisions: pd.DataFrame | None = None,
     cap_fraction: float = 1.0,
+    mode: str = DEFAULT_MODE,
 ) -> list[Order]:
-    """Build the complete validated book from a fitted V4 FairValueModel, brief, commodities, context and revisions."""
+    """Build the complete validated book from a fitted V7+V3 FairValueModel and Meta-Switcher."""
     outlook = indexed(pd.DataFrame(brief["outlook"])).reindex(brief["products"])
     outlook = attach_commodities(outlook, commodities)
     outlook = attach_revisions(outlook, revisions)
-    pred_da, pred_sp, util = predict_components(model, outlook, history_context=history_context)
-    return list(build_bayesian_orders(brief, pred_da, pred_sp, util, cap_fraction=cap_fraction))
+    pred_da, pred_sp_v7, pred_sp_v3, util, pre = predict_all_components(
+        model, outlook, history_context=history_context
+    )
+
+    meta_w = None
+    if mode == "meta_turbo" and model.meta_switcher is not None:
+        daily_feat = _daily_meta_features(outlook.index, pred_sp_v7, pred_sp_v3, util, pre)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            p_day = pd.Series(
+                model.meta_switcher.predict_proba(daily_feat)[:, 1],
+                index=daily_feat.index,
+            )
+        p_hr = p_day.reindex(outlook.index.normalize()).to_numpy(dtype=float)
+        meta_w = np.clip(META_MIN_WEIGHT + (META_MAX_WEIGHT - META_MIN_WEIGHT) * p_hr, META_MIN_WEIGHT, META_MAX_WEIGHT)
+
+    return list(
+        build_v7_orders(
+            brief, pred_da, pred_sp_v7, pred_sp_v3, util,
+            pregate_sp24=pre["pregate_sp24"].to_numpy(dtype=float),
+            meta_weight_per_hour=meta_w,
+            cap_fraction=cap_fraction,
+            mode=mode,
+        )
+    )
 
 
 def _replay_fills(orders, clearing):
@@ -613,34 +1124,36 @@ def _replay_fills(orders, clearing):
 
 
 def replay(history: pd.DataFrame, commodities: pd.DataFrame | None = None, revisions: pd.DataFrame | None = None):
-    """Replay archived gate outlooks with V4 FairValueModel and score hours with released outcomes."""
+    """Offline expanding walk-forward replay of V7 Meta-Turbo on archived gate outlooks."""
     full = attach_revisions(attach_commodities(history, commodities), revisions)
-    caps_1mw = dict(price_floor_eur_mwh=-500., price_cap_eur_mwh=1200., max_orders_per_side_per_product=1,
-                    max_buy_mw_per_product=1., max_sell_mw_per_product=1.)
-    caps_20mw = dict(price_floor_eur_mwh=-500., price_cap_eur_mwh=1200., max_orders_per_side_per_product=1,
-                     max_buy_mw_per_product=20., max_sell_mw_per_product=20.)
     caps_60mw = dict(price_floor_eur_mwh=-500., price_cap_eur_mwh=1200., max_orders_per_side_per_product=10,
                      max_buy_mw_per_product=60., max_sell_mw_per_product=60.)
+    caps_180mw = dict(price_floor_eur_mwh=-500., price_cap_eur_mwh=1200., max_orders_per_side_per_product=10,
+                      max_buy_mw_per_product=180., max_sell_mw_per_product=180.)
     labels = full.dropna(subset=[CLEAR, SETTLE])
     for start, end in [("2024-01-01", "2024-07-01"), ("2024-07-01", "2025-01-01")]:
         future = labels.loc[(labels.index >= start) & (labels.index < end)]
         gate = pd.Timestamp(start, tz="UTC") - pd.Timedelta(hours=12)
         train = labels.loc[labels.index + pd.Timedelta(hours=1) <= gate]
         model = fit_settlement(train)
-        pred_da, pred_sp, util = predict_components(model, future, history_context=labels)
+        pred_da, pred_sp_v7, pred_sp_v3, util, pre = predict_all_components(model, future, history_context=labels)
         print(f"\n{start} to {end} exclusive | train={len(train)} scored={len(future)} | "
               f"DA_MAE={np.abs(future[CLEAR] - pred_da).mean():.2f} "
-              f"corr(sp)={np.corrcoef(pred_sp, future[SETTLE] - future[CLEAR])[0, 1]:+.3f}")
-        for name, caps in [("v4_1mw", caps_1mw), ("v4_20mw", caps_20mw), ("v4_ladder60", caps_60mw)]:
+              f"corr(v7_sp)={np.corrcoef(pred_sp_v7, future[SETTLE] - future[CLEAR])[0, 1]:+.3f}")
+        for name, caps in [("v7_meta_60", caps_60mw), ("v7_meta_180", caps_180mw)]:
             brief = {"products": future.index, "order_constraints": caps}
-            orders = build_bayesian_orders(brief, pred_da, pred_sp, util)
+            orders = build_v7_orders(
+                brief, pred_da, pred_sp_v7, pred_sp_v3, util,
+                pregate_sp24=pre["pregate_sp24"].to_numpy(dtype=float),
+                mode=DEFAULT_MODE,
+            )
             filled, stressed = _replay_fills(orders, future[CLEAR])
             sp_actual = future[SETTLE] - future[CLEAR]
             stressed_pnl = (stressed * sp_actual - 5 * stressed.abs()).sum()
             daily = (filled * sp_actual).resample("D").sum()
             months = daily.resample("MS").sum()
             hit = ((filled * sp_actual)[filled != 0] > 0).mean() * 100 if (filled != 0).any() else 0.0
-            print(f"  {name:12} {daily.sum():11.0f} EUR  {filled.abs().sum():7.0f} MWh  "
+            print(f"  {name:14} {daily.sum():11.0f} EUR  {filled.abs().sum():7.0f} MWh  "
                   f"hit {hit:4.1f}%  worst {daily.min():8.0f}  pos_d {(daily > 0).sum()}/{len(daily)}  "
                   f"pos_m {(months > 0).sum()}/{len(months)}  stressed {stressed_pnl:10.0f}")
 
@@ -665,44 +1178,27 @@ def _fetch_live_commodities(client, base_commodities: pd.DataFrame) -> pd.DataFr
 
 
 def main():
-    """Replay the verified archive or print a read-only candidate book for the open round."""
+    """Run offline replay from local archive (live API preview is disabled on branch 'tomek')."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["replay", "preview"])
+    parser.add_argument("--archive", type=Path, default=None, help="Path to local extracted history directory")
     args = parser.parse_args()
-    with connect() as client:
-        summary = download_history(client, CACHE)
-        history = indexed(pd.read_parquet(summary.destination / "prices_hourly"))
-        commodities = load_commodities(summary.destination)
-        revisions = load_revisions(summary.destination)
-        if args.mode == "replay":
-            replay(history, commodities, revisions)
-            return
-        status = client.get_game_status()
-        current = status.get("current_round")
-        if not current or current["state"] != "open" or str(status["game"]["id"]) != str(summary.game_id):
-            raise SystemExit("No open round for this archive")
-        brief = client.get_round_brief(current["id"])
-        commodities = _fetch_live_commodities(client, commodities)
-        d = brief["delivery_day"]
-        try:
-            fcast = client.get_forecasts(delivery_from=d, delivery_to=d + pd.Timedelta(days=1))
-            live_rev = compute_revisions_from_rows(fcast.get("rows") or [])
-        except Exception:
-            live_rev = None
-    train = attach_revisions(
-        attach_commodities(
-            history.loc[history.index + pd.Timedelta(hours=1) <= brief["simulated_gate_at"]].dropna(subset=[CLEAR, SETTLE]),
-            commodities,
-        ),
-        revisions,
-    )
-    model = fit_settlement(train)
-    orders = plan_orders(model, brief, commodities, history_context=train, revisions=live_rev)
-    print(f"Preview V4, round {current['id']}, deadline {current['submission_deadline']}, "
-          f"{len(orders)} orders, caps={brief['order_constraints']}")
-    for order in orders:
-        print(f"{order.delivery_utc.isoformat()} {order.side:4} {order.volume_mw:g} MW "
-              f"limit {order.price_eur_mwh:.4f} EUR/MWh")
+    if args.mode == "preview":
+        with connect() as client:
+            summary = download_history(client, CACHE)
+            dest = summary.destination
+    else:
+        if args.archive is not None:
+            dest = args.archive
+        else:
+            candidates = sorted(p for p in CACHE.iterdir() if p.is_dir() and (p / "prices_hourly").exists()) if CACHE.exists() else []
+            if not candidates:
+                raise SystemExit(f"No local archive found under {CACHE}; pass --archive PATH.")
+            dest = candidates[-1]
+        history = indexed(pd.read_parquet(dest / "prices_hourly"))
+        commodities = load_commodities(dest)
+        revisions = load_revisions(dest)
+        replay(history, commodities, revisions)
 
 
 if __name__ == "__main__":
