@@ -543,7 +543,8 @@ def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
     The JSON file maps a cap such as "180" (or "default") to an entry with buy_offsets, sell_offsets
     (EUR/MWh from the center, positive), buy_weights, sell_weights (relative MW shares of the side cap),
     and optionally center_shift (EUR/MWh), hour_overrides (a list of {"hours": [UTC hours], plus either
-    side's offsets and weights}) and tilt ({"k", "clip", "intercept", "features": {name: [mu, sd, beta]}},
+    side's offsets and weights}), shape_b and shape_clip (center moves by clip(-shape_b * (fair - the day's
+    mean fair), +-shape_clip)) and tilt ({"k", "clip", "intercept", "features": {name: [mu, sd, beta]}},
     a linear spread forecast added to the center, see spread_tilt). A missing, unreadable or malformed
     file returns None, so the writer falls back to the native ladder.
     """
@@ -587,7 +588,10 @@ def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
             if (not np.isfinite(numbers).all() or not 0.0 <= tilt["k"] <= 3.0 or not 0.0 <= tilt["clip"] <= 60.0
                     or any(len(row) != 3 or row[1] <= 0.0 for row in rows)):
                 return None
-        return {"center_shift": shift, "by_hour": by_hour, "tilt": tilt}
+        shape_b, shape_clip = float(entry.get("shape_b", 0.0)), float(entry.get("shape_clip", 10.0))
+        if not (0.0 <= shape_b <= 0.5 and 0.0 <= shape_clip <= 30.0):
+            return None
+        return {"center_shift": shift, "by_hour": by_hour, "tilt": tilt, "shape_b": shape_b, "shape_clip": shape_clip}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 
@@ -750,6 +754,10 @@ def plan_orders(
     if profile is not None:
         try:
             tilt_shift = spread_tilt(outlook, profile["tilt"])
+            if profile["shape_b"] > 0.0:
+                # V3 overstates the intraday price profile: pull each hour's center toward the day's mean fair.
+                tilt_shift = tilt_shift + np.clip(-profile["shape_b"] * (fair - np.nanmean(fair)),
+                                                  -profile["shape_clip"], profile["shape_clip"])
             orders = build_ladder_orders(brief, fair, cap_fraction=cap_fraction, profile=profile, tilt_shift=tilt_shift)
             if orders:
                 return list(orders)
