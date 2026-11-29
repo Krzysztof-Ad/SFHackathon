@@ -60,3 +60,17 @@ To reproduce the daily comparison, use an environment with V3 release `f0b3bba` 
 uv run --project "$V3" --locked python "$STUDY/stale_lag_forecasts.py" "$RECON"
 uv run --locked python "$STUDY/stale_lag_replay.py" "$LEDGER" "$CURVES" "$RECON" /tmp/stale-lag-daily.csv
 ```
+
+## Correcting only the V3 clearing forecast
+
+The teammate's zero-team archive audit found that a correction based on recent clearing residuals improved V3 price accuracy. It gained €118,700 over native 60 MW V3 after modeled feedback, with a €35,000 loss in the second half of 2024. The audit gives weights of 0.45 for the daily correction and 0.35 for the seven-day same-hour term. It does not specify the smoothing weights inside the daily term. Here the daily term is the unweighted mean across all 24 hours of D−1. The same-hour term averages that hour on the seven preceding UTC calendar dates, requiring all seven. Use zero correction during the initial seven-day warm-up. [Original forecast audit](https://github.com/Krzysztof-Ad/SFHackathon/blob/1fa10c8/research/application/forecast-accuracy-audit-and-regularization.md) · [Residual and replay source](da_residual_replay.py)
+
+| Native cohort | Scored days | Reconstructed DA MAE before → after | P&L gain | Gain excluding best two days | Gain with signed feedback | Gain after €5 per changed net MWh |
+|---|---:|---:|---:|---:|---:|---:|
+| Aug 1–Jan 15 | 162 | €7.57 → €6.49 | +€3,943 | −€44,970 | −€1,125 | −€114,459 |
+| Nov 1–Jan 15 subset | 74 | €6.53 → €5.67 | −€42,295 | −€68,487 | −€43,772 | −€86,437 |
+| Jan 16–22, beyond original snapshot | 7 | €6.94 → €4.38 | +€12,591 | −€6,599 | +€12,358 | +€7,144 |
+
+The daily UTC price residual is official clearing minus the original monthly fit's reconstructed **stale-input DA** forecast. Each prior date's residual uses that date's own fitted model and only its earlier inputs. All 24 D−1 clearing prices are eligible before the current noon gate. We add the correction to every recorded native limit and keep the spread forecast, volumes and ladder offsets fixed. The 4,056 hourly auctions each passed the official price and gross fill reinsertion check. Settlement feedback changes the candidate mark by −0.0187 × candidate net × (candidate net − observed net). Applying both feedback and the €5 charge gave −€119,528 in the original sample and +€6,911 in the extension. Removing the two largest feedback gains gave −€49,956 and −€6,709, respectively. [Daily marks](da_residual_daily.csv) · [Gate rules](../../../task/data-and-timing.md)
+
+A lower point forecast error did not establish an earnings improvement large enough to cover the 23,680 changed net MWh in the original period. The seven later days improved before and after the charge, but the two best days accounted for more than the gain. These findings support keeping the native ladder pending a longer independent test with the actual predeadline DA forecasts. The ledger preserves full submitted prices, while the separate DA head is reconstructed. Reproduce the marks by running `da_residual_replay.py LEDGER CURVE_DIRECTORY RECONSTRUCTION_PARQUET OUTPUT_CSV` with the same inputs as the stale-lag study.

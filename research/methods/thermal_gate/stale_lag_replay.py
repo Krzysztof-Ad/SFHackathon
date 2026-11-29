@@ -19,6 +19,16 @@ def score(ledger, curve_folder, reconstruction_path):
         reconstruction.da_fresh + reconstruction.sp_fresh
         - reconstruction.da_stale - reconstruction.sp_stale
     )
+    frame = score_hours(ledger, curve_folder, sample, shift)
+    return frame.groupby(["date", "post_snapshot"]).agg(
+        hours=("shift", "size"), mean_fair_shift=("shift", "mean"), native_eur=("base_eur", "sum"),
+        refresh_eur=("refresh_eur", "sum"), changed_net_mwh=("changed_mwh", "sum"),
+        stressed_lift_eur=("stressed_lift_eur", "sum"),
+    )
+
+
+def score_hours(ledger, curve_folder, sample, shift):
+    """Return hourly EUR marks after shifting every native rung by the supplied EUR/MWh."""
     records = []
     with sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True) as db:
         for (raw,) in db.execute(
@@ -51,15 +61,15 @@ def score(ledger, curve_folder, reconstruction_path):
                 changed = abs(net - (buy.filled_mw.sum() - sell.filled_mw.sum()))
                 base = actual.pnl_eur.sum()
                 cash = net * (actual.realised_price_eur_mwh.iloc[0] - price)
-                records.append((day, sample[str(day)], change, base, cash, changed, cash - base - 5 * changed))
-    frame = pd.DataFrame(records, columns=[
-        "date", "post_snapshot", "shift", "base_eur", "refresh_eur", "changed_mwh", "stressed_lift_eur"
+                actual_net = buy.filled_mw.sum() - sell.filled_mw.sum()
+                feedback = -0.0187 * net * (net - actual_net)
+                records.append((hour, day, sample[str(day)], change, base, cash, changed,
+                                cash - base - 5 * changed, feedback))
+    return pd.DataFrame(records, columns=[
+        "hour", "date", "post_snapshot", "shift", "base_eur", "refresh_eur", "changed_mwh",
+        "stressed_lift_eur", "feedback_effect_eur"
     ])
-    return frame.groupby(["date", "post_snapshot"]).agg(
-        hours=("shift", "size"), mean_fair_shift=("shift", "mean"), native_eur=("base_eur", "sum"),
-        refresh_eur=("refresh_eur", "sum"), changed_net_mwh=("changed_mwh", "sum"),
-        stressed_lift_eur=("stressed_lift_eur", "sum"),
-    )
+
 
 
 if __name__ == "__main__":

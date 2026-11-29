@@ -1,5 +1,7 @@
 # Current trading strategy
 
+The DA-only residual correction improved 60 MW clearing forecasts, with a €3,943 fixed-settlement gain and a €114,459 loss after €5 per changed net MWh over 162 matched native days. [Independent comparison](research/methods/thermal_gate/failures.md#correcting-only-the-v3-clearing-forecast)
+
 A paper replay of the 60 MW native ladder shifted only its fair value using refreshed D−1 inputs. It lost €1,621 against V3 on seven later days, or €8,745 after a €5 charge per changed net MWh. [Paired replay and daily results](research/methods/thermal_gate/failures.md#refreshing-the-previous-days-inputs)
 
 V3 release `f0b3bba` is the live baseline and default fallback. It resumed its normal 20 MW book after the three-book calibration trial. The candidate earned −€541.47 against −€433.52 for the original V3 limits at the same 1 MW size. [Settled live comparison](research/application/auction-challengers.md#three-live-calibration-books-against-pinned-v3)
