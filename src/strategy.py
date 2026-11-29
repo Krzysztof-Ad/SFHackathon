@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 from dataclasses import dataclass
+import json
 import math
 from pathlib import Path
 
@@ -26,6 +27,8 @@ LADDER_SPAN = 30.5  # EUR/MWh additional spread across multi-row ladders (phases
 LADDER_POWER = 1.35  # Concentrate ladder rungs closer to BUFFER while reserving tail capacity.
 MAX_LADDER_RUNGS = 10
 MIN_ORDER_MW = 0.001  # 1 kW API volume resolution.
+# Optional per-cap ladder override read at every round; absent or invalid means the native V3 ladder.
+LADDER_PROFILE_PATH = Path.home() / ".local" / "state" / "sfhackathon" / "live" / "ladder.json"
 
 # Empirically identified exact day-ahead auction forecaster weights (R^2 = 0.99999 across 2023-2024).
 DA_WEIGHTS: dict[str, dict[str, float]] = {
@@ -523,34 +526,90 @@ def _split_cap_mw(cap_mw: float, n_rungs: int) -> list[float]:
     return [(base + (1 if i < extra else 0)) / 1000.0 for i in range(n_rungs)]
 
 
+def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
+    """Return the ladder override for this round's per-side MW cap, or None for the native V3 ladder.
+
+    The JSON file maps a cap such as "180" (or "default") to buy_offsets, sell_offsets (EUR/MWh from the
+    V3 center, non-negative), buy_weights, sell_weights (relative MW shares of the side cap) and an
+    optional center_shift in EUR/MWh. A missing, unreadable or malformed profile returns None.
+    """
+    try:
+        raw = json.loads((path or LADDER_PROFILE_PATH).read_text())
+        max_rows = min(int(caps["max_orders_per_side_per_product"]), MAX_LADDER_RUNGS)
+        cap_key = str(int(round(float(caps["max_buy_mw_per_product"]))))
+        entry = raw.get(cap_key, raw.get("default"))
+        if not isinstance(entry, dict) or max_rows <= 0:
+            return None
+        profile = {"center_shift": float(entry.get("center_shift", 0.0))}
+        for side in ("buy", "sell"):
+            offsets = np.asarray(entry[f"{side}_offsets"], dtype=float)
+            weights = np.asarray(entry[f"{side}_weights"], dtype=float)
+            if (offsets.ndim != 1 or offsets.shape != weights.shape or not 1 <= len(offsets) <= max_rows
+                    or not np.isfinite(offsets).all() or not np.isfinite(weights).all()
+                    or offsets.min() < 0.0 or weights.min() < 0.0 or weights.sum() <= 0.0):
+                return None
+            profile[f"{side}_offsets"], profile[f"{side}_weights"] = offsets, weights
+        # Our best buy must stay below our best sell, and the shift must stay modest.
+        if profile["buy_offsets"].min() + profile["sell_offsets"].min() <= 0.0 or abs(profile["center_shift"]) > 60.0:
+            return None
+        return profile
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def _split_weighted_mw(cap_mw: float, weights: np.ndarray) -> list[float]:
+    """Split a side's MW cap by relative weights in whole kW; the sum never exceeds cap_mw."""
+    total_kw = int(math.floor(cap_mw * 1000.0 + 1e-9))
+    if total_kw <= 0:
+        return [0.0] * len(weights)
+    share = weights / weights.sum()
+    alloc = np.floor(total_kw * share + 1e-9).astype(int)
+    # Hand the rounding remainder to the heaviest rungs, one kW each.
+    for i in np.argsort(-share)[: max(0, total_kw - int(alloc.sum()))]:
+        alloc[i] += 1
+    return [kw / 1000.0 for kw in alloc]
+
+
 def build_ladder_orders(
     brief: dict,
     fair_values: np.ndarray,
     *,
     cap_fraction: float = 1.0,
     buffer: float = BUFFER,
+    profile: dict | None = None,
 ) -> tuple[Order, ...]:
-    """Build brief-driven two-sided limit orders (single row or 10-rung elastic ladder)."""
+    """Build brief-driven two-sided limit orders (single row or 10-rung elastic ladder).
+
+    With a profile from load_ladder_profile, each side uses its own offsets and MW weights around the
+    V3 center plus center_shift. Without one, the book is the native equal-MW V3 ladder.
+    """
     caps = brief["order_constraints"]
     max_rows = min(int(caps["max_orders_per_side_per_product"]), MAX_LADDER_RUNGS)
     if max_rows <= 0:
         return ()
     buy_cap = max(0.0, float(caps["max_buy_mw_per_product"]) * cap_fraction)
     sell_cap = max(0.0, float(caps["max_sell_mw_per_product"]) * cap_fraction)
-    offsets = _ladder_offsets(max_rows, buffer=buffer)
-    buy_vols = _split_cap_mw(buy_cap, len(offsets))
-    sell_vols = _split_cap_mw(sell_cap, len(offsets))
+    if profile is None:
+        shift = 0.0
+        buy_offsets = sell_offsets = _ladder_offsets(max_rows, buffer=buffer)
+        buy_vols = _split_cap_mw(buy_cap, len(buy_offsets))
+        sell_vols = _split_cap_mw(sell_cap, len(sell_offsets))
+    else:
+        shift = profile["center_shift"]
+        buy_offsets, sell_offsets = profile["buy_offsets"], profile["sell_offsets"]
+        buy_vols = _split_weighted_mw(buy_cap, profile["buy_weights"])
+        sell_vols = _split_weighted_mw(sell_cap, profile["sell_weights"])
 
     orders: list[Order] = []
     for delivery, fair in zip(brief["products"], fair_values, strict=True):
         if not np.isfinite(fair):
             continue
-        for offset, vol in zip(offsets, buy_vols):
+        for offset, vol in zip(buy_offsets, buy_vols):
             if vol >= MIN_ORDER_MW:
-                orders.append(Order(delivery, "buy", float(fair - offset), vol))
-        for offset, vol in zip(offsets, sell_vols):
+                orders.append(Order(delivery, "buy", float(fair + shift - offset), vol))
+        for offset, vol in zip(sell_offsets, sell_vols):
             if vol >= MIN_ORDER_MW:
-                orders.append(Order(delivery, "sell", float(fair + offset), vol))
+                orders.append(Order(delivery, "sell", float(fair + shift + offset), vol))
     return tuple(validate_orders(brief, orders))
 
 
@@ -568,7 +627,8 @@ def plan_orders(
     outlook = attach_commodities(outlook, commodities)
     outlook = attach_revisions(outlook, revisions)
     _, _, fair = predict_components(model, outlook, history_context=history_context)
-    return list(build_ladder_orders(brief, fair, cap_fraction=cap_fraction))
+    profile = load_ladder_profile(brief["order_constraints"])
+    return list(build_ladder_orders(brief, fair, cap_fraction=cap_fraction, profile=profile))
 
 
 def _replay_fills(orders, clearing):
