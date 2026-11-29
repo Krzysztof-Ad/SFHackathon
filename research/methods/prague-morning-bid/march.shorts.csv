@@ -1,0 +1,5 @@
+condition,hours,v3,conditional_lift,unconditional_lift,conditional_net_change,unconditional_net_change,conditional_buy_moves,unconditional_buy_moves
+all morning,124,32883.603632,1451.711125,1173.330514,60.000000,72.000000,14,122
+short + positive premium,31,-17356.565935,0.000000,0.000000,0.000000,0.000000,1,31
+short + premium above EUR10,24,-16757.264199,0.000000,0.000000,0.000000,0.000000,1,24
+short + top-decile morning settlement,5,-5491.943021,0.000000,0.000000,0.000000,0.000000,1,5
