@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+LABEL="dev.sfhackathon.live"
+DOMAIN="gui/$(id -u)"
+STATE="$HOME/.local/state/sfhackathon/live"
+PLIST="$STATE/$LABEL.plist"
+LOG="$STATE/writer.log"
+
+is_running() {
+    launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1
+}
+
+case "${1:-status}" in
+    on|ON|start)
+        if [ ! -f "$PLIST" ]; then
+            echo "Brak pliku $PLIST — najpierw skonfiguruj serwis."
+            exit 1
+        fi
+        if is_running; then
+            echo "TRADING: ON (już działa)"
+        else
+            launchctl bootstrap "$DOMAIN" "$PLIST"
+            sleep 1
+            echo "TRADING: ON (uruchomiono $LABEL)"
+        fi
+        ;;
+    off|OFF|stop)
+        if is_running; then
+            launchctl bootout "$DOMAIN/$LABEL"
+            echo "TRADING: OFF (zatrzymano $LABEL)"
+        else
+            echo "TRADING: OFF (już wyłączony)"
+        fi
+        ;;
+    status)
+        if is_running; then
+            PID=$(launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk '/pid = / {print $3; exit}')
+            REL=$(/usr/libexec/PlistBuddy -c 'Print :WorkingDirectory' "$PLIST" 2>/dev/null | xargs basename 2>/dev/null || echo "?")
+            echo "TRADING: ON  | PID=${PID:-?} | release=${REL:0:7}"
+        else
+            echo "TRADING: OFF"
+        fi
+        if [ -f "$LOG" ]; then
+            echo "--- Ostatnie wpisy ($LOG) ---"
+            tail -n 6 "$LOG"
+        fi
+        ;;
+    log|logs)
+        tail -f "$LOG"
+        ;;
+    *)
+        echo "Użycie: ./trade {on|off|status|log}"
+        exit 1
+        ;;
+esac
