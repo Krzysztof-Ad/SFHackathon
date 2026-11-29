@@ -26,7 +26,7 @@ for (evidence, data) in db.execute(q):
         continue
     hrs = pd.DatetimeIndex(sorted(o.delivery_utc.unique()))
     entry = profile_at(pd.Timestamp(json.loads(evidence)["accepted_at"]), cap) or entry  # profile in force for this book
-    tilt = cand.spread_tilt(outlook.reindex(hrs), entry["tilt"])
+    tilt = cand.spread_tilt(outlook.reindex(hrs), entry.get("tilt"))
     prev = net_by_day.get(day - pd.Timedelta(days=1))
     lean = entry.get("net_lean_c", 0) * float(np.clip(prev / cap, -1, 1)) if prev is not None else 0.0
     best = o[o.side == "buy"].groupby("delivery_utc").price_eur_mwh.max().reindex(hrs).to_numpy()
@@ -37,7 +37,7 @@ for (evidence, data) in db.execute(q):
     g = o.groupby("delivery_utc").agg(da=("day_ahead_price_eur_mwh", "first"), settle=("realised_price_eur_mwh", "first")).reindex(hrs)
     active = sum(w for w, off in zip(entry["buy_weights"], entry["buy_offsets"]) if off < 100) / sum(entry["buy_weights"])
     for i, h in enumerate(hrs):
-        rows.append(dict(h=h, day=day, cap=cap, active=active, k=entry["tilt"]["k"], da=g.da.iloc[i], settle=g.settle.iloc[i], net=net.reindex(hrs).iloc[i], center=center[i],
+        rows.append(dict(h=h, day=day, cap=cap, active=active, k=(entry.get("tilt") or {}).get("k", 0.0), da=g.da.iloc[i], settle=g.settle.iloc[i], net=net.reindex(hrs).iloc[i], center=center[i],
                          fair=fair[i], tilt=tilt[i], lean=lean, shape=center[i] - tilt[i] - lean - fair[i]))
 H = pd.DataFrame(rows).set_index("h")
 H["spread"] = H.settle - H.da
