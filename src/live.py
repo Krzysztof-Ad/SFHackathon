@@ -417,7 +417,7 @@ class LiveMarketStore:
                 with self._lock:
                     self._active_model = model
                     self._fitted_live_count = completed_count
-                log(f"Refitted V6 model ({len(self._history)} archive + {completed_count} live hrs, "
+                log(f"Refitted V7 model ({len(self._history)} archive + {completed_count} live hrs, "
                     f"{model.train_180_days}d 180MW) in {time.monotonic() - t0:.2f}s")
             except Exception as error:
                 log(f"Background refit failed: {error}")
@@ -675,7 +675,7 @@ def run(client, db: sqlite3.Connection) -> None:
     commodities = load_commodities(summary.destination)
     revisions = load_revisions(summary.destination)
     store = LiveMarketStore(db, history, commodities, revisions)
-    log(f"Loaded V6 ({len(history)} archive + {store._fitted_live_count} live hrs, "
+    log(f"Loaded V7 ({len(history)} archive + {store._fitted_live_count} live hrs, "
         f"{store._active_model.train_180_days}d 180MW) for game {game_id}")
 
     with ThreadPoolExecutor(max_workers=3) as executor:

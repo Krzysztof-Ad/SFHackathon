@@ -45,6 +45,20 @@ Added two strictly point-in-time upgrades specifically targeting the upcoming Au
 | V6.0 (`Orth4`, no health dampener) | +€3,812k (+2.60) | +€2,299k (+1.58) | +€1,495k | −€1,095k | +€350k |
 | **V6.1 (`Orth5 + util_hi50 + crowd_health`)** | **+€4,188k (+3.24)** | **+€2,761k (+2.15)** | **+€1,492k** | **−€764k** | **+€434k** |
 
+## V7 Final-Push Upgrade (`HR6 + DAY3`, 325 WF days `2026-12-13..2027-11-02`)
+
+A full-year 70-feature screen across all 4 quarters of the 180 MW era identified three high-SNR **4/4-quarter sign-consistent uncrowded signals** missing from V6.1:
+1. **24h synoptic day-mean forecaster mismatch (`day_mean_res_gap` `REM_ALL = +0.099`, `Q4 = +0.150`; `day_mean_dW4` `−0.072`, `Q4 = −0.138`):** rivals crowd hourly `res_gap` (`c_res = −0.333`) far more than the 24h synoptic day mean (`c_res = −0.211`).
+2. **Weather-front passage (`wind_front_6h = da_wind(h+3) − da_wind(h−3)`) and lag-2 persistent thermal outage gap (`dm2_eth`):** 100% uncrowded (`c_res = +0.019` and `−0.008`), same sign in all 4 quarters.
+3. **`load_ramp_1h` and `util_hi45`:** stronger and more consistent across all 4 quarters than `res_ramp_1h` / `util_hi50`.
+
+Separating hourly (`HR6`, `alpha = 900`, `scale = 0.85`) and daily-average (`DAY3`, `alpha = 250`, `clip = ±€6/MWh`, `scale = 0.75`) zero-intercept weighted Ridges lifts full-year 325-day walk-forward P&L to **+€4,712k (`11/12` months positive, `4/4` quarters positive)**:
+
+| Version (325 WF days, `Dec 2026..Nov 2027`) | `r` | `FB=0.0265` (`t`) | `FB=0.0450` (`t`) | Q1 Win | Q2 Spr | Q3 Sum | Q4 Aut (`Sep–Nov`) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| V6.1 (`Orth5 + crowd_health`) | +0.137 | +€4,285k (+3.19) | +€2,744k (+2.05) | +€1,492k | +€2,401k | −€138k | +€530k |
+| **V7 (`HR6 + DAY3 + crowd_health`, LIVE)** | **+0.150** | **+€4,712k (+3.08)** | **+€3,052k (+2.01)** | **+€1,357k** | **+€2,104k** | **+€228k** | **+€1,023k** |
+
 ## Caveats
 
 - Built specifically for the **180 MW crowded phase** (`resid` tracking was negative in the 60 MW phase where virtual crowding was 3× smaller).

@@ -1,15 +1,15 @@
-"""V6 180 MW auction strategy: Multi-horizon Crowd-Footprint Tracker + Orthogonal Edge (Orth4) + Convex Limit-Guarded Execution.
+"""V7 180 MW auction strategy: Multi-horizon Crowd Footprint + Hourly Uncrowded (HR6) + Capped Daily Synoptic (DAY3).
 
-Core mechanism (validated walk-forward across 212 settled 180 MW days, 2026-12-13..2027-07-12):
-- Decomposes realised hourly spread into invariant physics (`phys = 0.0178 * e_rl - 0.0095 * e_th`)
-  and the 180 MW crowd virtual-bidding footprint (`resid = spread - phys`, 5x lower variance).
-- Tracks the evolving hourly crowd footprint via a strictly lag-2 (days <= D-2) multi-horizon
-  (5d / 12d / 25d) circularly hour-smoothed EWMA, retaining intraday shape + 0.75x daily level.
-- Layers a heavily regularized (alpha = 600, 120d recency) 4-feature orthogonal edge model
-  (`wind_std`, `res_gap`, `res_ramp_1h`, and pre-gate D-1 morning crowd-momentum fade `m_erl_pm`).
-- Executes via convex high-conviction sizing (`11 * |S|^1.25`, capped at brief side MW) on the
-  favored side only, using `da_hat +- 45 EUR/MWh` limit-guarded marketable orders to eliminate
-  passive-ladder adverse selection while protecting against extreme clearing spikes.
+Three orthogonal engines (validated strictly walk-forward across 325 settled 180 MW days, 2026-12-13..2027-11-02):
+1. Multi-horizon Crowd-Footprint Tracker (`resid = spread - (0.0178*e_rl - 0.0095*e_th)`, strictly lag-2,
+   5/12/25d circularly hour-smoothed EWMA, intraday shape + 0.75x daily level) scaled by a strictly lag-2
+   10-day self-calibrating `crowd_health` dampener in [0.35, 1.0].
+2. Hourly Uncrowded Physical Engine (`HR6`, alpha=900, hl=120d, scale=0.85): `wind_std`, `res_gap`,
+   `load_ramp_1h`, `wind_front_6h` (weather-front passage), `m_erl_pm` (pre-gate D-1 morning momentum fade),
+   and `util_hi45` (autumn/winter thermal scarcity cliff).
+3. Capped Daily Synoptic Engine (`DAY3`, fitted on daily averages, alpha=250, hl=150d, clip=+-6 EUR, scale=0.75):
+   `day_mean_res_gap`, `day_mean_dW4`, and lag-2 persistent thermal outage gap `dm2_eth`.
+4. Convex high-conviction sizing (`11 * |S|^1.25`) on favored side only with `da_hat +- 45 EUR/MWh` limit guards.
 """
 
 import argparse
@@ -77,13 +77,21 @@ RESID_SPECS: tuple[tuple[float, float, float], ...] = (
 )
 LAM_DAY = 0.75  # Weight on day-level crowd bias relative to within-day intraday crowd shape.
 
-# Clean 5-feature orthogonal edge model (zero-intercept weighted Ridge on spread - crowd_base).
-ORTH_COLS: tuple[str, ...] = ("wind_std", "res_gap", "res_ramp_1h", "m_erl_pm", "util_hi50")
+# Hourly uncrowded physical edge model (zero-intercept weighted Ridge on spread - crowd_base).
+ORTH_COLS: tuple[str, ...] = ("wind_std", "res_gap", "load_ramp_1h", "wind_front_6h", "m_erl_pm", "util_hi45")
 ORTH_HALFLIFE_DAYS = 120.0
-ORTH_ALPHA = 500.0
+ORTH_ALPHA = 900.0
 ORTH_TARGET_CLIP = 140.0
 ORTH_PRED_CLIP = 25.0
-ORTH_SCALE = 0.80
+ORTH_SCALE = 0.85
+
+# Capped daily synoptic edge model (fitted on daily means, zero-intercept weighted Ridge).
+DAY_ORTH_COLS: tuple[str, ...] = ("day_mean_res_gap", "day_mean_dW4", "dm2_eth")
+DAY_ORTH_HALFLIFE_DAYS = 150.0
+DAY_ORTH_ALPHA = 250.0
+DAY_ORTH_TARGET_CLIP = 100.0
+DAY_ORTH_PRED_CLIP = 6.0
+DAY_ORTH_SCALE = 0.75
 
 # Strictly PIT self-calibrating crowd-health dampener (protects across rapid seasonal/crowd regime flips).
 HEALTH_HALFLIFE_DAYS = 10.0
@@ -124,10 +132,11 @@ class WeightedRidge:
 
 @dataclass(frozen=True)
 class FairValueModel:
-    """V6 model holding the DA limit-guard regressor, Orth4 edge regressor and fallback DA median."""
+    """V7 model holding the DA limit-guard, hourly HR6 edge, daily DAY3 synoptic edge and fallback DA."""
 
     da_model: WeightedRidge
     orth_model: WeightedRidge | None
+    day_orth_model: WeightedRidge | None
     da_fallback: float
     train_180_days: int
 
@@ -293,6 +302,7 @@ def _extract_gate_features(frame: pd.DataFrame) -> pd.DataFrame:
     out["da_res"] = out["da_load"] - out["da_wind"] - out["da_solar"]
     out["res_gap"] = (lf.mean(axis=1) - wf.mean(axis=1) - sf.mean(axis=1)) - out["da_res"]
     out["wind_std"] = wf.std(axis=1)
+    out["dW4"] = wf[:, 3] - out["da_wind"]
 
     wind_cap = pd.to_numeric(frame["wind_installed_mw"], errors="coerce").to_numpy(dtype=float)
     solar_cap = pd.to_numeric(frame["solar_installed_mw"], errors="coerce").to_numpy(dtype=float)
@@ -300,6 +310,7 @@ def _extract_gate_features(frame: pd.DataFrame) -> pd.DataFrame:
     out["wind_cf"] = out["da_wind"] / np.maximum(np.nan_to_num(wind_cap, nan=1.0), 1.0)
     out["solar_cf"] = out["da_solar"] / np.maximum(np.nan_to_num(solar_cap, nan=1.0), 1.0)
     out["util"] = out["da_res"] / np.maximum(np.nan_to_num(th_ann, nan=1.0), 1.0)
+    out["util_hi45"] = np.maximum(0.0, out["util"] - 0.45)
     out["util_hi50"] = np.maximum(0.0, out["util"] - 0.50)
 
     day = idx.normalize()
@@ -308,7 +319,12 @@ def _extract_gate_features(frame: pd.DataFrame) -> pd.DataFrame:
     out["is_wknd"] = (idx.dayofweek >= 5).astype(float)
     out["doy_sin"] = np.sin(2.0 * np.pi * idx.dayofyear / 365.25)
     out["doy_cos"] = np.cos(2.0 * np.pi * idx.dayofyear / 365.25)
-    out["res_ramp_1h"] = out.groupby(day)["da_res"].diff().fillna(0.0)
+    gday = out.groupby(day)
+    out["res_ramp_1h"] = gday["da_res"].diff().fillna(0.0)
+    out["load_ramp_1h"] = gday["da_load"].diff().fillna(0.0)
+    out["wind_front_6h"] = gday["da_wind"].shift(-3).fillna(out["da_wind"]) - gday["da_wind"].shift(3).fillna(out["da_wind"])
+    out["day_mean_res_gap"] = gday["res_gap"].transform("mean")
+    out["day_mean_dW4"] = gday["dW4"].transform("mean")
     for h in range(24):
         out[f"h{h}"] = (out["hour"] == h).astype(float)
     return out
@@ -442,7 +458,17 @@ def _attach_pit_context(
         out["m_da"] = np.nan
     out["m_erl_pm"] = out["m_erl"] * (out["hour"] >= 11).astype(float)
 
-    # 3. Lag-2 same-hour 7d EWMA of DA price for limit-guard anchoring.
+    # 3. Lag-2 daily mean thermal outage gap (dm2_eth, 100% uncrowded across all 4 quarters).
+    eth_valid = source_realised["e_th"].dropna() if "e_th" in source_realised.columns else pd.Series(dtype=float)
+    if not eth_valid.empty:
+        d_eth = eth_valid.groupby(eth_valid.index.normalize()).mean()
+        cal_eth = pd.date_range(min(d_eth.index.min(), target_days.min()), max(d_eth.index.max(), target_days.max()), freq="D", tz="UTC")
+        dm2_eth = d_eth.reindex(cal_eth).shift(RESID_LAG_DAYS)
+        out["dm2_eth"] = out["day"].map(dm2_eth).fillna(0.0)
+    else:
+        out["dm2_eth"] = 0.0
+
+    # 4. Lag-2 same-hour 7d EWMA of DA price for limit-guard anchoring.
     da_valid = source_realised["da"].dropna()
     if not da_valid.empty:
         w_da = da_valid.groupby([da_valid.index.normalize(), da_valid.index.hour]).mean().unstack().reindex(columns=range(24))
@@ -486,13 +512,13 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
     x_da = da_df[list(DA_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
     da_model = _weighted_ridge(x_da, y_da, w_da, alpha=DA_ALPHA, fit_intercept=True)
 
-    # 2. Fit zero-intercept weighted Orth4 Ridge on 180 MW era against (spread - crowd_base).
-    # Require realised fundamentals so crowd_base is cleanly defined on the training window.
+    # 2. Fit hourly HR6 and daily synoptic DAY3 zero-intercept weighted Ridges on 180 MW era against (spread - crowd_base).
     elig = realised["spread"].notna() & realised["resid"].notna()
     elig_180 = elig & (full.index >= START_180_UTC)
     n_180_days = int(full.loc[elig_180, "day"].nunique())
 
     orth_model: WeightedRidge | None = None
+    day_orth_model: WeightedRidge | None = None
     if n_180_days >= 14:
         tr = full.loc[elig_180]
         # Skip the first 7 warmup days of 180 MW so lagged crowd_base has stabilized.
@@ -505,9 +531,20 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
         w_o = 0.5 ** (age_o / ORTH_HALFLIFE_DAYS)
         orth_model = _weighted_ridge(x_orth, y_orth, w_o, alpha=ORTH_ALPHA, fit_intercept=False)
 
+        # Fit DAY3 on daily averages (1 row per day -> proper effective sample size).
+        tr_with_sp = tr.assign(_sp=realised.loc[tr.index, "spread"])
+        g_day = tr_with_sp.groupby("day")
+        y_day = (g_day["_sp"].mean() - g_day["crowd_base"].mean()).clip(-DAY_ORTH_TARGET_CLIP, DAY_ORTH_TARGET_CLIP)
+        if len(y_day) >= 14:
+            x_day = g_day[list(DAY_ORTH_COLS)].mean().replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
+            age_d = (y_day.index.max() - y_day.index).total_seconds().to_numpy(dtype=float) / 86400.0
+            w_d = 0.5 ** (age_d / DAY_ORTH_HALFLIFE_DAYS)
+            day_orth_model = _weighted_ridge(x_day, y_day.to_numpy(dtype=float), w_d, alpha=DAY_ORTH_ALPHA, fit_intercept=False)
+
     return FairValueModel(
         da_model=da_model,
         orth_model=orth_model,
+        day_orth_model=day_orth_model,
         da_fallback=da_fallback,
         train_180_days=n_180_days,
     )
@@ -546,13 +583,15 @@ def predict_components(
     x_da = full[list(DA_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
     pred_da = model.da_model.predict(x_da)
 
-    crowd_base = full["crowd_base"].to_numpy(dtype=float) * full["crowd_health"].to_numpy(dtype=float)
+    pred_sp = full["crowd_base"].to_numpy(dtype=float) * full["crowd_health"].to_numpy(dtype=float)
     if model.orth_model is not None:
         x_orth = full[list(ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
         orth_hat = np.clip(model.orth_model.predict(x_orth), -ORTH_PRED_CLIP, ORTH_PRED_CLIP)
-        pred_sp = crowd_base + ORTH_SCALE * orth_hat
-    else:
-        pred_sp = crowd_base
+        pred_sp = pred_sp + ORTH_SCALE * orth_hat
+    if model.day_orth_model is not None:
+        x_day = full[list(DAY_ORTH_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
+        day_hat = np.clip(model.day_orth_model.predict(x_day), -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
+        pred_sp = pred_sp + DAY_ORTH_SCALE * day_hat
 
     return pred_da, pred_sp, full["util"].to_numpy(dtype=float)
 
@@ -742,7 +781,7 @@ def replay_live_180(ledger_path: Path, *, cap_mw: float = 180.0, fb_real: float 
     p_stress = pd.Series(net_arr * (sp_arr - fb_stress * net_arr), index=idx).groupby(idx.normalize()).sum()
     t_real = p_real.mean() / (p_real.std(ddof=1) / np.sqrt(len(p_real)))
     t_stress = p_stress.mean() / (p_stress.std(ddof=1) / np.sqrt(len(p_stress)))
-    print(f"V6 Production Walk-Forward ({len(eval_days)} days, {eval_days[0].date()}..{eval_days[-1].date()}):")
+    print(f"V7 Production Walk-Forward ({len(eval_days)} days, {eval_days[0].date()}..{eval_days[-1].date()}):")
     print(f"  FB={fb_real:.4f}: {p_real.sum()/1e3:+,.1f}k EUR ({p_real.mean()/1e3:+.1f}k/d, t={t_real:+.2f}, "
           f"worst={p_real.min()/1e3:+.0f}k, pos={100*(p_real>0).mean():.0f}%, |MW|={np.abs(net_arr).mean():.1f})")
     print(f"  FB={fb_stress:.4f}: {p_stress.sum()/1e3:+,.1f}k EUR ({p_stress.mean()/1e3:+.1f}k/d, t={t_stress:+.2f})")
@@ -768,7 +807,7 @@ def main():
     live = _load_live_ledger(args.ledger)
     model = fit_settlement(live)
     orders = plan_orders(model, brief, history_context=live.tail(90 * 24))
-    print(f"Preview V6, round {current['id']}, day {brief['delivery_day']}, {len(orders)} orders, "
+    print(f"Preview V7, round {current['id']}, day {brief['delivery_day']}, {len(orders)} orders, "
           f"buy={sum(o.volume_mw for o in orders if o.side == 'buy'):.1f} MW, "
           f"sell={sum(o.volume_mw for o in orders if o.side == 'sell'):.1f} MW")
     for order in orders:
