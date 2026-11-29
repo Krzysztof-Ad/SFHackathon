@@ -31,6 +31,8 @@ The study data ended on 2026-05-25. On the following 37 delivery days (May 26 to
 
 Shifting the center toward recent clearing or recent settlement (EWMA half-lives of 3 and 10 days, λ of 0.25 to 1) moved profit from low-spread to high-spread days without adding to the total, including over those 37 days, so it stays off.
 
+A day-level forecast built from morning, midday and evening averages of the same features raised the daily out-of-sample correlation from 0.15 to 0.19 and added €153k at 60 MW over the live forecast (t = 1.4). It lost €12k over the last 60 days and needs new writer code, so it stays on paper. A small gradient-boosted model, recency weighting and a two-stage residual-load-error target were all worse than the live ridge. [Predictor search](../methods/live-highs/pred2_search.py)
+
 ## Caveats
 
 - Ladder constants were chosen in-sample from a neighbourhood that is positive in every quarter at 60 MW. The third quarter (December–February) is the weakest for every variant and is slightly negative at 180 MW with the tilt.
