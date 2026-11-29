@@ -1,0 +1,256 @@
+{
+  "day": "2026-03-25",
+  "round": "5fd6d032-5762-47c5-85fe-bd83727cc003",
+  "opened_check": "2026-11-29 00:58:43.070319+00:00",
+  "server_time": "2026-11-29 00:58:43.135640+00:00",
+  "deadline": "2026-11-29 00:59:00+00:00",
+  "registration_sha": "b6eb6a71d654f5d1f5b64bccb416c66fc59ee1c80e46e3c56af8d893421f232a",
+  "orders_sha": "f101f800aaa45ceda31bd2494674823bff145f8faeec66d3fc7bd498b79e1d98",
+  "moves": [
+    {
+      "t": "2026-03-25 00:00:00+00:00",
+      "physical": 1.704515165612988,
+      "da": 86.78252953605282,
+      "expected_native_net": -18,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 01:00:00+00:00",
+      "physical": 4.6256624820820695,
+      "da": 63.5472075599335,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 02:00:00+00:00",
+      "physical": 6.534988130133233,
+      "da": 61.68464000393755,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 03:00:00+00:00",
+      "physical": 8.360131477718028,
+      "da": 68.92231441409908,
+      "expected_native_net": 6,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 04:00:00+00:00",
+      "physical": 11.786523586858689,
+      "da": 90.10628459353343,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 05:00:00+00:00",
+      "physical": 11.098179407869882,
+      "da": 94.18303703071504,
+      "expected_native_net": 6,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 06:00:00+00:00",
+      "physical": 14.364902787513074,
+      "da": 102.13002573991874,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 07:00:00+00:00",
+      "physical": 15.569940557180807,
+      "da": 105.00729015910072,
+      "expected_native_net": 12,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 08:00:00+00:00",
+      "physical": 6.720525381083425,
+      "da": 100.46786336412998,
+      "expected_native_net": 6,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 09:00:00+00:00",
+      "physical": -3.2429904678862194,
+      "da": 96.65456637963682,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 10:00:00+00:00",
+      "physical": -11.36804222771832,
+      "da": 78.69623089648114,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 11:00:00+00:00",
+      "physical": -11.146426592082872,
+      "da": 60.626833020879424,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 12:00:00+00:00",
+      "physical": -5.834629570044398,
+      "da": 61.56551821445241,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 13:00:00+00:00",
+      "physical": -14.313716425153292,
+      "da": 60.633895579621395,
+      "expected_native_net": -12,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 14:00:00+00:00",
+      "physical": -13.429574733490604,
+      "da": 70.30530281570674,
+      "expected_native_net": -6,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 15:00:00+00:00",
+      "physical": -12.721560688172634,
+      "da": 84.14199620355345,
+      "expected_native_net": -6,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 16:00:00+00:00",
+      "physical": -5.501270640237829,
+      "da": 97.64412908719004,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 17:00:00+00:00",
+      "physical": -0.3301627430116607,
+      "da": 100.02598332477858,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 18:00:00+00:00",
+      "physical": 3.4360278589361766,
+      "da": 105.84644211647095,
+      "expected_native_net": 12,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 19:00:00+00:00",
+      "physical": 6.917092221578378,
+      "da": 103.22255816575738,
+      "expected_native_net": 12,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 20:00:00+00:00",
+      "physical": 5.813409786900147,
+      "da": 106.2794728005498,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 21:00:00+00:00",
+      "physical": 1.4045938152054287,
+      "da": 98.69956720749883,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 22:00:00+00:00",
+      "physical": 3.3941642228370696,
+      "da": 92.75742477665513,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    },
+    {
+      "t": "2026-03-25 23:00:00+00:00",
+      "physical": 1.2924486680102736,
+      "da": 82.4005329689257,
+      "expected_native_net": 0,
+      "short": false,
+      "long": false,
+      "short_shift": 0.0,
+      "long_shift": 0.0
+    }
+  ],
+  "native_source": "accepted native",
+  "native_sha": "7169c4384f307103eb46671cf9aeb32347739417f740f9b86dfa3df1e978e48a",
+  "v5_receipt_sha": "7ef0fa7c24a2d8882f011204dd4baa608043a000b447ec735e83ba6e9b730056",
+  "forecast_sha": "8049f02cf418eda4dd720e0099db0760165d35ee02625bd28884ab06a5bec5bc",
+  "full_v5_sha": "48f758f846b847f247b2b439d2eac826a6f74e3cbe37e541a492faed0505feb3"
+}

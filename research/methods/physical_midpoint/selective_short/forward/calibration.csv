@@ -1,0 +1,23 @@
+side,subset,days,hours,sign_hit,realised_spread,mean_native_gate_mw
+short,all signed V5 forecasts,12,235,0.32340425531914896,25.875227895323356,-18.357446808510637
+short,"V5 extreme, native already positioned",10,92,0.2826086956521739,31.454114333654662,-28.23913043478261
+short,"V5 extreme, native weak",7,9,0.4444444444444444,-2.1797946627664735,-2.6666666666666665
+short,fitted public median extreme,11,39,0.3076923076923077,47.31446515225595,-24.0
+short,V5 and fitted public median both extreme,8,25,0.24,57.25794909100701,-29.04
+short,overlap V5 directional,0,0,,,
+short,overlap V3 directional,0,0,,,
+short,overlap V5 extreme,0,0,,,
+short,overlap V3 extreme,0,0,,,
+short,"overlap V5 extreme, V3 sign opposes",0,0,,,
+short,"overlap V5 extreme, V3 sign agrees",0,0,,,
+long,all signed V5 forecasts,9,53,0.41509433962264153,3.9248832867492776,0.11320754716981132
+long,"V5 extreme, native already positioned",3,3,0.6666666666666666,6.664169198190308,20.0
+long,"V5 extreme, native weak",0,0,,,
+long,fitted public median extreme,12,86,0.5348837209302325,11.953133375054632,-8.093023255813954
+long,V5 and fitted public median both extreme,3,3,0.6666666666666666,6.664169198190308,20.0
+long,overlap V5 directional,0,0,,,
+long,overlap V3 directional,0,0,,,
+long,overlap V5 extreme,0,0,,,
+long,overlap V3 extreme,0,0,,,
+long,"overlap V5 extreme, V3 sign opposes",0,0,,,
+long,"overlap V5 extreme, V3 sign agrees",0,0,,,
