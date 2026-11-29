@@ -4,8 +4,8 @@ Build:  python harness2.py build          (writes dataset2.pkl; does not touch d
 Grade:  python harness2.py grade [FIRST_DAY]   (native vs live rule vs variants on days from FIRST_DAY)
 
 For books accepted under a ladder profile, the V3 center is recovered as best buy + smallest buy offset
-- center_shift - tilt shift, with the tilt recomputed from that hour's gate outlook and the profile in
-force at acceptance (ladder-history.jsonl). `hours.cap` is the per-side MW cap of each hour's round.
+- center_shift - tilt shift (and the shape shrink inverted), with the tilt recomputed from that hour's
+gate outlook and the profile in force at acceptance (ladder-history.jsonl). `hours.cap` is the per-side MW cap of each hour's round.
 """
 import importlib.util
 import json
@@ -56,9 +56,16 @@ def build(first="2025-07-31"):
         profile = profile_at(accepted_at, cap)
         shift = np.zeros(24)
         hrs = pd.DatetimeIndex(sorted(orders.delivery_utc.unique()))
+        shape_b, centers = 0.0, {}
         if profile:
             out_day = outlook.reindex(hrs)
             shift = cand.spread_tilt(out_day, profile.get("tilt")) + profile.get("center_shift", 0.0)
+            shape_b = float(profile.get("shape_b", 0.0))
+            if shape_b:
+                # center = fair + shift - b * (fair - mean fair): invert it with the day's mean of (center - shift).
+                best = orders[orders.side == "buy"].groupby("delivery_utc").price_eur_mwh.max().reindex(hrs).to_numpy()
+                plain = best + min(profile["buy_offsets"]) - shift
+                centers = dict(zip(hrs, (plain - shape_b * np.nanmean(plain)) / (1.0 - shape_b)))
         for j, (delivery, g) in enumerate(orders.groupby("delivery_utc", sort=True)):
             b, s = g[g.side == "buy"], g[g.side == "sell"]
             c = curves[curves.delivery_utc == delivery].sort_values("price")
@@ -76,7 +83,9 @@ def build(first="2025-07-31"):
                 ok = abs(price - da) < 2e-4 and abs(fb - b.filled_mw.sum()) < 0.01 and abs(fs - s.filled_mw.sum()) < 0.01
             except ValueError:
                 ok = False
-            if profile:
+            if profile and shape_b:
+                fair = centers[delivery]
+            elif profile:
                 fair = bid.max() + min(profile["buy_offsets"]) - shift[j]
             else:
                 fair = (bid.max() + ask.min()) / 2
