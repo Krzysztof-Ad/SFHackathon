@@ -41,18 +41,19 @@ def bootstrap():
 
 def wait_for_writer(python, timeout=20):
     """Wait until launchd's new process owns the trading lock and runs the selected interpreter."""
+    release_dir = str(python.parents[2])
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        service = subprocess.run(["launchctl", "print", f"{DOMAIN}/{LABEL}"], capture_output=True, text=True)
-        pid = next((line.split()[-1] for line in service.stdout.splitlines()
-                    if line.strip().startswith("pid = ")), None)
-        if pid:
+        # Homebrew framework Python rewrites argv[0] to the framework binary, so match either argv or cwd.
+        lock = subprocess.run(["/usr/sbin/lsof", "-t", str(STATE / "writer.lock")], capture_output=True, text=True)
+        for pid in lock.stdout.split():
             cmd = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True)
             if cmd.stdout.strip().startswith(str(python) + " "):
-                lock = subprocess.run(["/usr/sbin/lsof", "-a", "-p", pid, "-F", "f",
-                                       str(STATE / "writer.lock")], capture_output=True)
-                if lock.returncode == 0:
-                    return
+                return
+            cwd = subprocess.run(["/usr/sbin/lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"],
+                                 capture_output=True, text=True)
+            if f"\nn{release_dir}\n" in f"\n{cwd.stdout}\n":
+                return
         time.sleep(0.5)
     raise RuntimeError("The release did not acquire the writer lock before the startup timeout")
 
