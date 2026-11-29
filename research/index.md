@@ -4,6 +4,8 @@
 
 ## At the trading desk
 
+- [[methods/strong-v3/README|Strong V3 signals, cap utilization and high-day returns]]
+
 - [[application/v3-profits-during-highs|Actual exposure and rival profits on high-spread days]]
 - [[application/v5-market-phase|Switching between full V5 and native V3]]
 - [[application/v3-buffer-forward|Fresh tests of narrower 60 MW quotes]]
