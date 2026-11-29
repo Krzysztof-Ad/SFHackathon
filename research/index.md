@@ -4,6 +4,10 @@
 
 ## At the trading desk
 
+- [[application/v3-profits-during-highs|Actual exposure and rival profits on high-spread days]]
+- [[application/v5-market-phase|Switching between full V5 and native V3]]
+- [[application/v3-buffer-forward|Fresh tests of narrower 60 MW quotes]]
+
 | Decision | Where to look |
 |---|---|
 | How do the leading teams earn their advantage? | [Public return attribution and execution tests](application/top-three-public-returns.md) |
