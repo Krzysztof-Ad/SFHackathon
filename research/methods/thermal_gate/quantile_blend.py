@@ -115,8 +115,16 @@ def watch(output, seconds):
 
 def audit_rows(r, paper, computed, proof):
     """Require the replay price matrix to exactly recover the earlier frozen book."""
+    native_sha = paper.get("native_sha", proof)
+    if native_sha != proof:
+        # The first capture can have the same accepted book from the ledger while
+        # the auxiliary native JSON is still being written.
+        with db() as con:
+            row = con.execute("select payload,evidence from rounds where round_id=? and state='accepted'",
+                              (r["round_id"],)).fetchone()
+        if row is None or hashlib.sha256("".join(row).encode()).hexdigest() != native_sha:
+            raise ValueError("Frozen native proof differs from both verified sources")
     if (paper["round_id"] != r["round_id"] or paper["v5_sha"] != r["no_trail_sha256"]
-            or paper.get("native_sha",proof) != proof
             or pd.Timestamp(paper["captured"]) >= pd.Timestamp(r["deadline"])
             or len(paper["rows"]) != 24):
         raise ValueError("Frozen book identity or deadline differs")
