@@ -27,6 +27,12 @@ Across all 41 consecutive noon releases ending October 1–November 10, the larg
 
 gex also made money across the strongly negative intervals. A fixed morning long can explain part of the rising-market gap, but this second source of P&L is a reason to test forecast-dependent entries and limit prices.
 
+### Were we flat or actively short when prices rose?
+
+Our official fills separate these two explanations. In the 16 high-premium windows above, 78 morning products (06–11 UTC) settled above clearing. We finished **long in 29, flat in 21 and short in 28**. The buys earned €26,982 and the sells lost €24,859 in those 78 products, leaving €2,123. In the 74 positive evening products (18–23 UTC), buys earned €17,452 and sells lost €18,777. Afternoon buys, by comparison, earned €37,746 across 62 positive afternoon products. These are realized positions and cash. Identifying the high-premium windows or the profitable hours requires settlement data. [Attribution from official fills](../methods/attribute_spread_upside.py)
+
+Repeating the count on the next 11 noon releases (November 11–21) found only two high-premium windows. Across their ten positive morning products, five finished short, three flat and two long. Their buys earned €2,102 and their sells lost €2,985. Across eleven positive afternoon products, our buys earned €17,604 and we filled no sells. A morning-buy adjustment tests only one source of our missed upside. Postponing a marginal sell needs its own gate-time signal and must recover the profits lost when a sale would have been right.
+
 ## What we tested in our book
 
 - **Morning buys and afternoon sales.** Move one 6 MW outer rung to a marketable limit in each selected hour and leave all other orders native. Relative to V3, this lost €3,315 in July 31–August 25 and €712 in August 26–September 9. September 10–October 15 gained €7,992, falling to −€4,565 with a €5 charge per additional MWh. The winning leg switched from mornings in September to afternoons in October. The October 23–November 3 comparison was registered before those gates.
