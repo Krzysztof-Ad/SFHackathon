@@ -543,7 +543,8 @@ def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
     The JSON file maps a cap such as "180" (or "default") to an entry with buy_offsets, sell_offsets
     (EUR/MWh from the center, positive), buy_weights, sell_weights (relative MW shares of the side cap),
     and optionally center_shift (EUR/MWh), hour_overrides (a list of {"hours": [UTC hours], plus either
-    side's offsets and weights}), shape_b and shape_clip (center moves by clip(-shape_b * (fair - the day's
+    side's offsets and weights}), net_lean_c (EUR/MWh added to every center per unit of yesterday's mean
+    net position as a fraction of the cap), shape_b and shape_clip (center moves by clip(-shape_b * (fair - the day's
     mean fair), +-shape_clip)) and tilt ({"k", "clip", "intercept", "features": {name: [mu, sd, beta]}},
     a linear spread forecast added to the center, see spread_tilt). A missing, unreadable or malformed
     file returns None, so the writer falls back to the native ladder.
@@ -589,9 +590,11 @@ def load_ladder_profile(caps: dict, path: Path | None = None) -> dict | None:
                     or any(len(row) != 3 or row[1] <= 0.0 for row in rows)):
                 return None
         shape_b, shape_clip = float(entry.get("shape_b", 0.0)), float(entry.get("shape_clip", 10.0))
-        if not (0.0 <= shape_b <= 0.5 and 0.0 <= shape_clip <= 30.0):
+        net_lean_c = float(entry.get("net_lean_c", 0.0))
+        if not (0.0 <= shape_b <= 0.5 and 0.0 <= shape_clip <= 30.0 and 0.0 <= net_lean_c <= 15.0):
             return None
-        return {"center_shift": shift, "by_hour": by_hour, "tilt": tilt, "shape_b": shape_b, "shape_clip": shape_clip}
+        return {"center_shift": shift, "by_hour": by_hour, "tilt": tilt, "shape_b": shape_b, "shape_clip": shape_clip,
+                "net_lean_c": net_lean_c}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 
@@ -741,8 +744,13 @@ def plan_orders(
     history_context: pd.DataFrame | None = None,
     revisions: pd.DataFrame | None = None,
     cap_fraction: float = 1.0,
+    prev_net_mw: float | None = None,
 ) -> list[Order]:
-    """Build the complete validated book from a fitted FairValueModel, brief, commodities, context and revisions."""
+    """Build the complete validated book from a fitted FairValueModel, brief, commodities, context and revisions.
+
+    prev_net_mw is our mean net filled MW per hour on the previous delivery day (buys positive), or None
+    when unknown; only a ladder profile with net_lean_c uses it.
+    """
     outlook = indexed(pd.DataFrame(brief["outlook"])).reindex(brief["products"])
     outlook = attach_commodities(outlook, commodities)
     outlook = attach_revisions(outlook, revisions)
@@ -758,6 +766,10 @@ def plan_orders(
                 # V3 overstates the intraday price profile: pull each hour's center toward the day's mean fair.
                 tilt_shift = tilt_shift + np.clip(-profile["shape_b"] * (fair - np.nanmean(fair)),
                                                   -profile["shape_clip"], profile["shape_clip"])
+            if profile["net_lean_c"] > 0.0 and prev_net_mw is not None and np.isfinite(prev_net_mw):
+                # Yesterday's position tends to pay again today: lean the whole day's centers the same way.
+                cap = max(1e-9, float(brief["order_constraints"]["max_buy_mw_per_product"]))
+                tilt_shift = tilt_shift + profile["net_lean_c"] * float(np.clip(prev_net_mw / cap, -1.0, 1.0))
             orders = build_ladder_orders(brief, fair, cap_fraction=cap_fraction, profile=profile, tilt_shift=tilt_shift)
             if orders:
                 return list(orders)

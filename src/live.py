@@ -501,6 +501,23 @@ def _soft_fetch_revisions(client, delivery_day: date | None) -> pd.DataFrame | N
         return None
 
 
+def _soft_fetch_prev_net(client, delivery_day: date | None) -> float | None:
+    """Best-effort mean net MWh per hour of our own fills on the day before delivery_day (buys positive).
+
+    Returns None when the day is unknown, fewer than 12 hours are released or the read fails.
+    """
+    if delivery_day is None:
+        return None
+    try:
+        previous = delivery_day - timedelta(days=1)
+        values = [float(row["net_energy_mwh"]) for row in client.get_round_data().get("own_results") or []
+                  if row.get("net_energy_mwh") is not None
+                  and row["delivery_start"].astimezone(timezone.utc).date() == previous]
+        return sum(values) / len(values) if len(values) >= 12 else None
+    except Exception:
+        return None
+
+
 def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_day: date | None,
          store: LiveMarketStore, deadline_mono: float, executor: ThreadPoolExecutor) -> None:
     """Prepare at most one complete book for this round and retry only its persisted request."""
@@ -519,8 +536,20 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
             executor.submit(_soft_fetch_revisions, client, delivery_day)
             if (deadline_mono - time.monotonic()) > 6.0 else None
         )
+        fut_net = (
+            executor.submit(_soft_fetch_prev_net, client, delivery_day)
+            if (deadline_mono - time.monotonic()) > 6.0 else None
+        )
         brief = fut_brief.result()
         book = fut_book.result()
+        prev_net = None
+        if fut_net is not None:
+            try:
+                prev_net = fut_net.result(timeout=max(0.2, min(1.5, deadline_mono - time.monotonic() - 3.0)))
+            except Exception:
+                prev_net = None
+            if prev_net is None:
+                log(f"Round {round_id} previous-day net unavailable")
         live_rev = None
         if fut_rev is not None:
             try:
@@ -544,7 +573,8 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         try:
             orders = validate_orders(
                 brief,
-                plan_orders(model, brief, commodities, history_context=context, revisions=live_rev),
+                plan_orders(model, brief, commodities, history_context=context, revisions=live_rev,
+                            prev_net_mw=prev_net),
             )
         except (KeyError, TypeError, ValueError) as error:
             record(db, round_id, "invalid_plan", evidence={"reason": str(error)})
@@ -610,7 +640,7 @@ def run(client, db: sqlite3.Connection) -> None:
     store = LiveMarketStore(db, history, commodities, revisions)
     log(f"Loaded V3 ({len(history)} archive + {store._fitted_live_count} live hrs, {len(revisions)} rev hrs) for game {game_id}")
 
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    with ThreadPoolExecutor(max_workers=4) as executor:
         while True:
             delay = POLL_IDLE
             try:
