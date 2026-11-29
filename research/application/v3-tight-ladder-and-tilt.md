@@ -64,10 +64,28 @@ Shifting the center toward recent clearing or recent settlement (EWMA half-lives
 
 A day-level forecast built from morning, midday and evening averages of the same features raised the daily out-of-sample correlation from 0.15 to 0.19 and added €153k at 60 MW over the live forecast (t = 1.4). It lost €12k over the last 60 days and needs new writer code, so it stays on paper. A small gradient-boosted model, recency weighting and a two-stage residual-load-error target were all worse than the live ridge. [Predictor search](../methods/live-highs/pred2_search.py)
 
+## What happened at 180 MW
+
+The 180 MW phase began at 03:00 UTC (delivery day 2026-11-23). The book ran at full size with tilt k = 1, clip €20, span 18, shape shrink and lean. Local grading uses each round's official clearing and settlement prices and reproduces actual P&L within €2k; it ignores our own price impact. [Local grader](../methods/live-highs/local180.py)
+
+| Settled 180 MW days | Actual P&L | Native V3 at the same prices |
+|---:|---:|---:|
+| 10 | −€289k | −€164k |
+| 26 | +€12k | −€251k |
+| 38 | −€298k | −€430k |
+| 53 | −€725k | not rerun |
+
+- Clearing minus V3 fair averaged −€3 (it was +€8 to +€15 for months), and its correlation with the spread turned positive (+0.12 to +0.15, also within days). In the 37 hours where clearing was more than €25 below fair the spread averaged −€62 while the book was 180 MW long.
+- The forecast's correlation with the spread was −0.07 hourly and −0.08 by day. Hours with a tilt above +€15 had a mean spread of −€10. In simulated January the raw forecast averaged +26 while realised spreads averaged about −€20 over the last 31 days.
+- The fitted relation between the spread and realised errors kept its slope (€0.0179/MWh per MW) and gained an intercept of −€14 in the first 38 days: settlement sat that far below clearing beyond what physics explains, most of all at 09–14 UTC (−€23 to −€32). After day 45 that residual turned positive (+€7), so the hour pattern is not stable enough to trade. [Slope and intercept](../methods/live-highs/resid_fit.py) · [Hour pattern by period](../methods/live-highs/resid_hours2.py)
+- Monthly means of the physical part persist (negative March–August, positive September–December in both years), but the non-physical residual moves against them and trailing means of either component do not predict the next day's spread. [Monthly table](../methods/live-highs/monthly_phys.py) · [Level predictor](../methods/live-highs/level_pred.py)
+
+Profile changes during the phase: 03:18 UTC half tilt, 120 MW active, span 12 and a crowd hour profile; 03:21 UTC no tilt, no lean, no hour profile, 36 MW active, span 18. The 180 MW replay proxy (our MW tripled against 60 MW-era rival books) did not anticipate the change in rival behaviour.
+
 ## Caveats
 
 - Ladder constants were chosen in-sample from a neighbourhood that is positive in every quarter at 60 MW. The third quarter (December–February) is the weakest for every variant and is slightly negative at 180 MW with the tilt.
-- No 180 MW rival book has been observed. Re-grade after the first settled 180 MW rounds with `shadow.py`.
+- The 349-day 180 MW figures use 60 MW-era rival books. Actual phase-four comparisons follow below.
 - The worst replayed day for the live rule is −€86k at 60 MW and −€247k on the 180 MW proxy.
 
 ## Operating it
@@ -76,3 +94,16 @@ A day-level forecast built from morning, midday and evening averages of the same
 - Return to the native V3 book at the next round: delete `~/.local/state/sfhackathon/live/ladder.json`.
 - Return to the pinned release: `python3 src/deploy_live.py f0b3bba`.
 - Compare accepted books with the native ladder on released curves: `cd research/methods/live-highs && uv run python shadow.py 2026-07-01`.
+
+## Actual 180 MW rounds
+
+On November 29 at 04:00 Prague time, the first 180 MW book was accepted with 11.5 seconds left. The first five settled books lost €422,845. One almost entirely long book gained €246,155 and the next lost €348,195. A replay at one third of the rung volumes lost an estimated €129,623 on the same 120 hours. The operating desk chose the full 180 MW cap.
+
+These figures come from the team's accepted payloads, official per-order results in its local ledger, and released auction curves. Each comparison removes our accepted rungs, verifies that restoring them reproduces official clearing and fills, and re-clears the alternative while holding rival orders fixed. The assumed settlement move is €0.01843/MWh against each MW of changed net position. Reconcile duplicate price levels using final cumulative supply and first cumulative demand. [Auction harness](../methods/live-highs/harness.py)
+
+| Actual trial | Official cash | Estimated change over the original book |
+|---|---:|---:|
+| December 20–21, physical tilt multiplier 1.5 at the €20 clip | +€163,958 | +€48,879 for December 21 alone. December 20 would add €5,570 if the writer read the new profile before the first acceptance. |
+| December 25–27, all quote levels €5 higher | −€129,339 | +€2,528, or +€384 with twice the assumed feedback. |
+
+The organizer's public graph reports daily team cash. Reconciliation to our ledger matched to cents on all 33 complete comparable books through December 28. A Gaians exposure estimate fitted through December 10 implied roughly 65 MW long from 06 to 17 UTC with little overnight exposure. Prices, identities of limit orders and exact intraday fills are unavailable from team cash. The first 33 eligible books favored moving one 18 MW daytime buy to €0.01 below our center by €23,344. The following 11 eligible books through January 8 favored the incumbent by €40,754 on all 264 hours. At 04:15:28 Prague time the desk began a full-size comparison of the one-rung change. [Official per-team cash](https://hackathon.ana.secfo.dev/screen/data)

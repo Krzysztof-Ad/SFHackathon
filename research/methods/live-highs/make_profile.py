@@ -24,7 +24,7 @@ NATIVE = 4.5 + 30.5 * L
 # 180 MW (EUR/MWh): the crowd became long around midday. Demeaned before use, so the day's level is untouched.
 CROWD_SHIFT_180 = np.array([-8, -12, -10, -7, -10, -12, -1, 2, -1, -17, -20, -23, -27, -22, -17, -8,
                             -7, -2, 0, -6, -14, -13, -13, -8], float)
-PARK_OFFSET = 150.0  # EUR/MWh from the center; MW parked there practically never fills
+PARK_OFFSET = 400.0  # EUR/MWh from the center; MW parked there practically never fills
 
 
 def entry(k, clip, buy=(4.5, 14.0), sell=(4.5, 14.0), midday=range(10, 16), mid_min=18.0, day=0.0, shape=0.0, lean=0.0,
