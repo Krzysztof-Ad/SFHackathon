@@ -1,0 +1,14 @@
+{
+  "day": "2026-01-09",
+  "round_id": "0ac186b2-fd4e-4ad5-9ede-d2aab8128c14",
+  "before": "2026-11-29 00:21:13.988397+00:00",
+  "after": "2026-11-29 00:21:14.052895+00:00",
+  "deadline": "2026-11-29 00:21:30+00:00",
+  "source_hashes": {
+    "native": "9d4e0c901e76126003fe26ca433aa9664f9503cc52bf14078a5ee31caaf6a1a0",
+    "physical_receipt": "982c8cf4a594e8f1512b7bf59c50b09d97318f63873fd42956d942a5bce10e54",
+    "physical_orders": "dc106b788bb5228d632f0dcc2719baaf7facb3a79d16c78660a68d34c1e226ff"
+  },
+  "orders_sha256": "37026ca2bcecca75a31a5e3a586c09fb5571f37736d42f6c188039416a0a82f7",
+  "registration_sha256": "b3d46b548076cd027a7f5f53db6c06feda81d85bc822f022709c0c1b1e933636"
+}
