@@ -45,8 +45,8 @@ def main():
             "hookSpecificOutput": {
                 "hookEventName": "PostToolUse",
                 "additionalContext": (
-                    "Strategy or live execution code changed. Read the repository-root "
-                    "current.md and update it if this edit changes the current strategy, "
+                    "Strategy or live execution code changed. Read "
+                    "docs/operations.md and update it if this edit changes the strategy, "
                     "its evidence, caveats, or next steps."
                 ),
             },

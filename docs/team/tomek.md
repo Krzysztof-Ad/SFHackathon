@@ -18,7 +18,7 @@
 
 ### Gdzie V11 nadal hamuje nasz prawy ogon w ostatnich 75 rundach (i traci darmowe EV):
 1. **Zbyt ciasny `LIMIT_GUARD_EUR = 45.0` (linia 165):**
-   - Audyt [research/Krzysztof_v9.md](research/Krzysztof_v9.md) udowodnił, że **100% (`46/46`!) godzin zablokowanych przez guard `±€45` to były ekstremalne szpilki scarcity BUY (`da = €200–290/MWh`, `spread = +€53..+€66/MWh`, np. `Oct 6–7` 4/4 wygrane!)**.
+   - [Audyt V9–V10.5](../../research/application/Krzysztof_v9.md) udowodnił, że **100% (`46/46`!) godzin zablokowanych przez guard `±€45` to były ekstremalne szpilki scarcity BUY (`da = €200–290/MWh`, `spread = +€53..+€66/MWh`, np. `Oct 6–7` 4/4 wygrane!)**.
    - **Teraz wjeżdżamy dokładnie w jesienne `Sep–Nov 2028`!** Blokowanie `180 MW` BUY na szpilce wartej `+€60/MWh` (`+€10.8k/godz.`) to dosłowne wyrzucanie losów na #1 do kosza!
 2. **Sizing `c = 24.0` przy `dz = 3.0` wciąż zostawia ~80 MW na stole w dobrych godzinach `|S| = 6.5–9 EUR`:**
    - W V11: `|S| = 5 EUR → 48 MW`, `|S| = 7 EUR → 96 MW`, pełne `180 MW` dopiero przy `|S| = 10.5 EUR` (`9.25 EUR` na solarze).

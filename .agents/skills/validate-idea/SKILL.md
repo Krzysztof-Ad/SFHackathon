@@ -5,7 +5,7 @@ description: Use whenever an agent checks, reviews, or validates an idea in the 
 
 # Validate a team idea
 
-Find the requested idea in [ideas.md](../../../ideas.md). Check [current.md](../../../current.md) and relevant evidence in the [research vault](../../../research/index.md) or the code. Use [task-alignment](../task-alignment/SKILL.md) when competition rules affect the assessment.
+Find the requested idea in [team ideas](../../../docs/ideas/index.md). Check [operations](../../../docs/operations.md) and relevant evidence in the [research vault](../../../research/index.md) or the code. Use [task-alignment](../task-alignment/SKILL.md) when competition rules affect the assessment.
 
 Preserve the idea and its attribution. Add or update one nested bullet directly beneath it with a verdict, a brief reason, and a source link when available.
 

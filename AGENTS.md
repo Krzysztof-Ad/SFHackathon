@@ -13,13 +13,13 @@ Second Foundation Hackathon, Prague, 28–29 November 2026. Use the [task-alignm
 
 Put team Python code directly in `src/`. This directory is the `sfhackathon` package. Keep the organizer's client in the extracted kit under `task/`.
 
-Use the normal checkout for model development. The live writer runs from a separate pinned release. Promote a specific commit only when a live deployment is requested, using the command in [current.md](current.md#running-the-pilot).
+Use the normal checkout for model development. The live writer runs from a separate pinned release. Promote a specific commit only when a live deployment is requested, using the command in [operations](docs/operations.md#live-writer).
 
 Open `research/` as an Obsidian vault. Browse the [research index](research/index.md) to find notes by subject.
 
-When choosing the next paper experiment, check [ideas.md](ideas.md) for teammate proposals added since the last review. Load [add-idea](.agents/skills/add-idea/SKILL.md) when asked to capture an idea and [validate-idea](.agents/skills/validate-idea/SKILL.md) whenever you assess a listed idea, including during self-directed research.
+When choosing the next paper experiment, check [team ideas](docs/ideas/index.md) for teammate proposals added since the last review. Load [add-idea](.agents/skills/add-idea/SKILL.md) when asked to capture an idea and [validate-idea](.agents/skills/validate-idea/SKILL.md) whenever you assess a listed idea, including during self-directed research.
 
-Read [current.md](current.md) before changing strategy or live execution code. Update it in the same change when the strategy, its evidence, caveats, or next steps change. The shared [Codex hooks](.codex/hooks.json) remind you after a tool changes `src/strategy*.py` or `src/live*.py`. Review and trust the hook definitions in Codex with `/hooks` to activate the reminder in your local sessions. When moving or adding strategy or live execution code outside those patterns, extend the paths in the [hook script](.agents/hooks/strategy-reminder.py).
+Read [operations](docs/operations.md) before changing strategy or live execution code. Update it in the same change when the strategy, its evidence, caveats, or next steps change. The shared [Codex hooks](.codex/hooks.json) remind you after a tool changes `src/strategy*.py` or `src/live*.py`. Review and trust the hook definitions in Codex with `/hooks` to activate the reminder in your local sessions. When moving or adding strategy or live execution code outside those patterns, extend the paths in the [hook script](.agents/hooks/strategy-reminder.py).
 
 ## Python setup
 

@@ -3,7 +3,7 @@
 Cel: rozbić czynniki wpływające na cenę Day-Ahead (DA) oraz cenę zrealizowaną (Settlement) na **3 rozłączne obszary badawcze**, z których każdy dostarczy:
 1. Zrozumienie mechanizmu rynkowego (na danych z 2-letniej historii).
 2. Zestaw sprawdzonych cech (*features*) zgodnych z zasadą **point-in-time** (stan na gate `12:00 UTC` w D−1).
-3. Rekomendację modelu / komponentu do wpięcia w [src/strategy.py](src/strategy.py) i [current.md](current.md).
+3. Rekomendację modelu / komponentu do wpięcia w [src/strategy.py](../../src/strategy.py) i [notatki operacyjne](operations-log.md).
 
 ---
 
@@ -26,7 +26,7 @@ Cel: rozbić czynniki wpływające na cenę Day-Ahead (DA) oraz cenę zrealizowa
 ### Materiały na start
 - **Next Kraftwerke — Knowledge Base** (`next-kraftwerke.com/knowledge`): artykuły o *Merit Order Effect*, cenach ujemnych i błędach prognoz OZE.
 - **Lago, Marcjasz, De Schutter, Weron (2021)** — *Forecasting day-ahead electricity prices: A review of state-of-the-art algorithms, best practices and an open-access benchmark* (`arxiv.org/abs/2008.08004`) — rozdziały o doborze cech egzogenicznych i sezonowości.
-- **Lokalne pliki:** [05_data-reference.md](task/sf-hackathon-competition-0.4.9/05_data-reference.md) (sekcja *Forecast rows*), [price-drivers-and-spreads.md](research/energy/price-drivers-and-spreads.md).
+- **Lokalne pliki:** [05_data-reference.md](../../task/sf-hackathon-competition-0.4.9/05_data-reference.md) (sekcja *Forecast rows*), [price-drivers-and-spreads.md](../../research/energy/price-drivers-and-spreads.md).
 
 ### Modele warte rozważenia
 - **Ridge / ElasticNet (per technologia i godzina):** idealne do wyznaczenia optymalnych wag dostawców prognoz (osobno na `base_truth` i na `day_ahead_price`) bez przeuczenia.
@@ -59,7 +59,7 @@ Cel: rozbić czynniki wpływające na cenę Day-Ahead (DA) oraz cenę zrealizowa
 - **Clean Energy Wire** (`cleanenergywire.org`): poradniki o *Merit Order*, wpływie gazu/węgla/CO₂ na ceny hurtowe.
 - **FlexPower / Montel Energy** (`flex-power.energy`, `montel.energy`): artykuły o *Clean Spark Spread*, *Clean Dark Spread* i *Coal-to-Gas Fuel Switching*.
 - **EPEX SPOT** (`epexspot.com`): podstawy aukcji jednolitej (*uniform clearing price*) i agregowanych krzywych popytu/podaży.
-- **Lokalne pliki:** [auction-bidding-and-evaluation.md](research/application/auction-bidding-and-evaluation.md), [call-auctions.md](research/finance/call-auctions.md).
+- **Lokalne pliki:** [auction-bidding-and-evaluation.md](../../research/application/auction-bidding-and-evaluation.md), [call-auctions.md](../../research/finance/call-auctions.md).
 
 ### Modele warte rozważenia
 - **Model krzywych / GAM (Generalized Additive Models, np. `pygam` lub splajny):** bardzo dobrze odwzorowują gładką, rosnącą, wypukłą krzywą merit order w funkcji `residual_load` i `thermal_margin`.
@@ -77,7 +77,7 @@ Cel: rozbić czynniki wpływające na cenę Day-Ahead (DA) oraz cenę zrealizowa
   - **Asymetria kar:** czy system *short* (niedobór) podbija cenę mocniej niż system *long* (nadwyżka) ją obniża?
   - Rola zmienności wewnątrzgodzinowej (4 kwadranse w `prices_15m` i `base_truth_15m`).
 - **Polityka składania zleceń (Order Policy & Laddering):**
-  - Porównanie obecnego podejścia z [current.md](current.md) (dwustronne kwotowanie ±5 EUR/MWh wokół prognozy ceny zrealizowanej) z podejściem kierunkowym (*directional spread*) oraz **schodkowaniem** (wykorzystanie do 10 zleceń na stronę w fazach 3–4).
+  - Porównanie obecnego podejścia z [notatki operacyjne](operations-log.md) (dwustronne kwotowanie ±5 EUR/MWh wokół prognozy ceny zrealizowanej) z podejściem kierunkowym (*directional spread*) oraz **schodkowaniem** (wykorzystanie do 10 zleceń na stronę w fazach 3–4).
   - Optymalny **sizing** (od 1 MW do 60 MW i 180 MW): balans między oczekiwanym zyskiem, wariancją a własnym price impactem.
 - **Dynamika Live (Virtual Bidding / efekt innych drużyn):**
   - Historia to *zero-team baseline*, natomiast na live zlecenia zespołów przesuwają cenę DA i — jako pozycje bez fizycznej dostawy — wpływają na bilansowanie.
@@ -92,7 +92,7 @@ Cel: rozbić czynniki wpływające na cenę Day-Ahead (DA) oraz cenę zrealizowa
 - **Montel Energy / Modo Energy** (`montel.energy`, `modoenergy.com`): przewodniki po *Day-Ahead vs Intraday vs Imbalance prices* i wpływie błędów prognoz na bilansowanie.
 - **Literatura o *Virtual Bidding / Convergence Bidding* (rynki PJM, CAISO):** dokładny odpowiednik mechaniki naszych zawodów (zlecenia finansowe w DA rozliczane po cenie RT bez fizycznej dostawy) — świetne źródło o optymalnym doborze cen limitu i sizingu.
 - **Weron (2014)** — *Electricity price forecasting: A review of the state-of-the-art* (HSC/14/07) oraz nowsze przeglądy wielorynkowe (*Energies* 2025 / `arxiv.org/abs/2602.10071`).
-- **Lokalne pliki:** [current.md](current.md), [simulator-strategy.md](research/application/simulator-strategy.md), [live-simulation.md](research/hackathon/live-simulation.md).
+- **Lokalne pliki:** [notatki operacyjne](operations-log.md), [simulator-strategy.md](../../research/application/simulator-strategy.md), [live-simulation.md](../../research/hackathon/live-simulation.md).
 
 ### Modele warte rozważenia
 - **Modele probabilistyczne / rozkładu warunkowego:** Quantile GBDT, **NGBoost** lub **Conformal Prediction** — dają nie tylko punktową prognozę ceny zrealizowanej, ale cały rozkład (niezbędny do wyliczenia optymalnego buforu i schodkowania 10 zleceń).
@@ -109,7 +109,7 @@ Cel: rozbić czynniki wpływające na cenę Day-Ahead (DA) oraz cenę zrealizowa
 3. **Czas wykonania na live:** w ostatnich 4 godzinach rundy trwają **20 sekund** (przy limicie 180 MW!). Wszystkie cechy i modele muszą liczyć inferencję w **ułamku sekundy** (ciężkie przeliczenia historii robimy offline, na live tylko lekki inference).
 4. **Wspólny interfejs wyjściowy:** każda osoba powinna dostarczyć:
    - krótką notatkę z wynikami i wykresami w `research/`,
-   - czystą funkcję budującą cechy indeksowane po `delivery_utc` (gotową do wpięcia w `plan_orders(model, brief)` w [src/strategy.py](src/strategy.py)).
+   - czystą funkcję budującą cechy indeksowane po `delivery_utc` (gotową do wpięcia w `plan_orders(model, brief)` w [src/strategy.py](../../src/strategy.py)).
 
 ### Docelowy schemat połączenia 3 obszarów
 ```text
