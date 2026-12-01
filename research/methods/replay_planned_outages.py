@@ -1,4 +1,7 @@
-"""Compare 2024 V3 conditional quotes with and without a planned-outage extension feature."""
+"""Compare 2024 V3 conditional quotes with and without a planned-outage extension feature.
+
+Run with the V3 strategy in commit be5b80e.
+"""
 
 import argparse
 from pathlib import Path

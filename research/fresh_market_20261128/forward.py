@@ -30,12 +30,11 @@ def record():
                 continue
             brief = client.get_round_brief(rnd["id"])
             limits = brief["order_constraints"]
-            capture("forecasts", str(day), str(day + timedelta(days=1)))
-            capture("quotes", str(day), str(day + timedelta(days=1)))
+            capture("forecasts", day, day + timedelta(days=1))
+            capture("quotes", day, day + timedelta(days=1))
             past = live_panel()
             rows = pd.DataFrame(brief["outlook"])
             rows.index = pd.to_datetime(rows["delivery_utc"],utc=True)
-            # The only current-day model inputs are the organizer's open brief and dated feeds.
             raw = pd.concat([past[past.index.normalize() < rows.index[0].normalize()], rows[OUTLOOK]])
             x, y = panels("forward", data=raw)
             books = order_books(x,y,rows.index,str(day))
@@ -85,7 +84,7 @@ def grade():
                 raise ValueError("Prospective book hash changed")
             books={name:b.droplevel(0) for name,b in pd.read_parquet(path).groupby(level="model")}
             labels=m.rename(columns={"settlement_price_eur_mwh":"realised_price_eur_mwh"})
-            capture("curves",str(day),str(day+timedelta(days=1)))
+            capture("curves", day, day + timedelta(days=1))
             own=pd.DataFrame(client.get_team_results(r["round_id"])["orders"])
             own["delivery_utc"]=pd.to_datetime(own.delivery_utc,utc=True)
             own=own[["delivery_utc","side","price_eur_mwh","volume_mw","filled_mw","pnl_eur"]]

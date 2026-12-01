@@ -36,7 +36,7 @@ uv run --locked python -m sfhackathon.strategy replay
 uv run --locked python -m sfhackathon.strategy preview
 ```
 
-The team runs the settlement pilot with the single-writer loop documented in the [current strategy](../../current.md). The preview refits from the historical archive each invocation. The live process reuses its fitted model across rounds. Keep the spread rule as a paper challenger for the same delivery hours. [Order operations and recovery](../../task/order-operations.md)
+The team runs the settlement pilot with the single-writer loop documented in the [current strategy](../../docs/operations.md). The preview refits from the historical archive each invocation. The live process reuses its fitted model across rounds. Keep the spread rule as a paper challenger for the same delivery hours. [Order operations and recovery](../../task/order-operations.md)
 
 ## First live delivery day
 
@@ -83,7 +83,7 @@ On the 2024 organizer archive, we froze the model coefficients before the openin
 
 The combined candidate scored €14,062 / €27,927 / €26,302 / €27,366 by quarter, with 12 positive months and minimum month +€469. On the 2025 replay through February 12 at 11:00 UTC it earned €17,511 against €9,298 for V3. January 25–28 contributed only €394 of the candidate total, against €75 for V3. These figures were selection inputs. They provide no realised 20 MW cash estimate.
 
-The conditional formula assumes expected settlement changes by β times the difference between actual and forecast clearing. This yields the two limits in [current.md](../../current.md). The measured covariance slope on V3’s frozen 2024 forecast errors was 0.894. The sample through February 12 gave 0.246 in the 2025 replay. We selected the proposed shrunk β = 0.50 on score; the coefficient and profitability can change by period. An independent shock to clearing at fixed settlement imposes favorable or adverse fills by construction. It cannot establish that competitors create a profitable source of noise.
+The conditional formula assumes expected settlement changes by β times the difference between actual and forecast clearing. This yields the two limits in [Strategy notes](../../docs/team/operations-log.md). The measured covariance slope on V3’s frozen 2024 forecast errors was 0.894. The sample through February 12 gave 0.246 in the 2025 replay. We selected the proposed shrunk β = 0.50 on score; the coefficient and profitability can change by period. An independent shock to clearing at fixed settlement imposes favorable or adverse fills by construction. It cannot establish that competitors create a profitable source of noise.
 
 Freshness also matters. Reconstructing the two first V3 books matched submitted quote midpoints to €0.00005/MWh using the available prior-day clearing prices and the previous gate’s settled outcomes. Substituting fresh released outcomes changed fair values by €5.15 and €6.38/MWh on average. The new pre-bid data read returned 48 prior-day market rows and 36 eligible realised hours in a read-only live check. Forecast fundamentals and forecast revisions on the current brief remain available separately. [Gate rules](../../task/data-and-timing.md)
 

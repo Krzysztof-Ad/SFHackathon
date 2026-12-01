@@ -40,7 +40,7 @@ def vol_book(scale, r, scale_buffer=False):
     return bid, bv, ask, sv
 
 
-# Sanity: with r = 1 and no buffer scaling the rebuilt ladder must equal the live book.
+# Unscaled rungs reproduce the live book.
 for _sc in (1.0, 3.0):
     _mine = vol_book(_sc, np.ones(len(_hours)))
     _live = live_book(_sc)

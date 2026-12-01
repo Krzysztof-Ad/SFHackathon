@@ -1,6 +1,6 @@
 # Analiza V7 (`origin/tomek`, `a05f4ff`) i konkretne kierunki optymalizacji (tylko sugestie)
 
-**Opracowano 29 listopada 2026 (~06:12 CET)** na podstawie przeglądu kodu `V7 Aggressive Recency-Physical + V3 Meta-Turbo Switcher` (`git show a05f4ff:src/strategy.py`, branch `origin/tomek`) w zestawieniu z wynikami audytu danych [[update_v6]], [[application/forecast-accuracy-audit-and-regularization]] oraz live 180 MW [[application/v3-tight-ladder-and-tilt]]. Ten plik zawiera wyłącznie analizę i sugestie — bez modyfikacji kodu strategii.
+**Opracowano 29 listopada 2026 (~06:12 CET)** na podstawie przeglądu kodu `V7 Aggressive Recency-Physical + V3 Meta-Turbo Switcher` (`git show a05f4ff:src/strategy.py`, branch `origin/tomek`) w zestawieniu z wynikami audytu danych [[application/update_v6]], [[application/forecast-accuracy-audit-and-regularization]] oraz live 180 MW [[application/v3-tight-ladder-and-tilt]]. Ten plik zawiera wyłącznie analizę i sugestie — bez modyfikacji kodu strategii.
 
 ---
 
@@ -43,7 +43,7 @@ V7 rozwiązuje **6 konkretnych problemów**, które wcześniej zabijały pinned 
 
 ### Kierunek 2: Domknięcie 4 luk feature'owych w `build_feature_matrices()` (bez nowych kosztów lub z już pobieranych feedów)
 
-1. **Nieliniowe krzywe biasu dostawców w `%` mocy zainstalowanej (z [[update_v6]] §1):**
+1. **Nieliniowe krzywe biasu dostawców w `%` mocy zainstalowanej (z [[application/update_v6]] §1):**
    - V7 podaje liniowe `wind_cf`, `solar_cf` i `*_diff_da` do Ridge oraz płytkiego HGB (`max_leaf_nodes=12`).
    - **Sugestia:** Dodać jawne cechy nieliniowe skalowane mocą zainstalowaną (kluczowe w 2026–2027 po wzroście solaru `+40%+`):
      - `w_cf_parabola = (wind_cf - 0.27)**2` oraz `w_cf_high40 = max(0, wind_cf - 0.40)` (łapie odwróconą parabolę `W_err`: `+47 → +1,034 → +196 MW`),

@@ -82,7 +82,7 @@ def main():
     historical_runs = [("2024-01-01", "2024-07-01"), ("2024-07-01", "2025-01-01")]
     runs = [(history, notices, historical_runs)]
     if args.ledger:
-        live = with_live(history, commodities, args.ledger)
+        live = with_live(history, commodities, args.ledger, v4)
         live_versions = pd.concat([notices, live_notices(args.live_end)]).drop_duplicates(["event_id", "version"])
         runs.append((live, live_versions, [("2025-01-01", args.live_end.isoformat())]))
     for context, versions, windows in runs:

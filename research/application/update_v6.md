@@ -1,10 +1,10 @@
 # Forensic breakthrough audit (V6): what the top 2–3 teams found in the data
 
-**Analyzed 29 November 2026 (~05:45 CET)** on the full organizer archive v0.4.9 (`2023-01-01` to `2024-12-31`, 17,544 hourly rows / 70,128 quarter-hours, all 9 tables) and the live-period leader attribution files on disk ([top-three-2026-04-11.csv](methods/v3-highs/top-three-2026-04-11.csv), [full-physical-cash.csv](methods/public-pattern-forward/full-physical-cash.csv), [february-noon.csv](methods/v3-highs/february-noon.csv), [late-february-and-march.csv](methods/v3-highs/late-february-and-march.csv), [exact-period.parquet](methods/strong-v3/exact-period.parquet)). Related notes: [[application/v3-tight-ladder-and-tilt]] · [[application/top-three-public-returns]] · [[application/v3-profits-during-highs]] · [[application/forecast-providers-and-renewables]] · [[application/curves-balancing-and-thermal-notices]].
+**Analyzed 29 November 2026 (~05:45 CET)** on the full organizer archive v0.4.9 (`2023-01-01` to `2024-12-31`, 17,544 hourly rows / 70,128 quarter-hours, all 9 tables) and the live-period leader attribution files on disk ([top-three-2026-04-11.csv](../methods/v3-highs/top-three-2026-04-11.csv), [full-physical-cash.csv](../methods/public-pattern-forward/full-physical-cash.csv), [february-noon.csv](../methods/v3-highs/february-noon.csv), [late-february-and-march.csv](../methods/v3-highs/late-february-and-march.csv), [exact-period.parquet](../methods/strong-v3/exact-period.parquet)). Related notes: [[application/v3-tight-ladder-and-tilt]] · [[application/top-three-public-returns]] · [[application/v3-profits-during-highs]] · [[application/forecast-providers-and-renewables]] · [[application/curves-balancing-and-thermal-notices]].
 
 ## Who broke away (April 2026 → March 2027)
 
-Comparing the official April 11, 2026 standings ([top-three-2026-04-11.csv](methods/v3-highs/top-three-2026-04-11.csv)) with Round 815 on simulated March 25, 2027 ([ideas.md](../ideas.md#L63)):
+Comparing the official April 11, 2026 standings ([top-three-2026-04-11.csv](../methods/v3-highs/top-three-2026-04-11.csv)) with Round 815 on simulated March 25, 2027 ([Team ideas](../../docs/ideas/index.md#L63)):
 
 | Team | Apr 11, 2026 | Mar 25, 2027 | Gain over interval |
 |---|---:|---:|---:|
@@ -19,7 +19,7 @@ Meanwhile `gex` and `aLLMighty aLLMonds` — who had traded heavily correlated s
 
 ## 1. Hidden nonlinear provider bias curves (invisible to linear `s_hat_coef.csv`)
 
-Our live linear tilt ([s_hat_coef.csv](methods/live-highs/s_hat_coef.csv)) puts linear weights on `dW0..3`, `dS0..3`, `dL0..3`, `wlev`, `slev`, `util`, and `h0..h23` — with **no nonlinearity and no seasonality**. The archive reveals three massive, repeatable structural patterns that linear models completely miss:
+Our live linear tilt ([s_hat_coef.csv](../methods/live-highs/s_hat_coef.csv)) puts linear weights on `dW0..3`, `dS0..3`, `dL0..3`, `wlev`, `slev`, `util`, and `h0..h23` — with **no nonlinearity and no seasonality**. The archive reveals three massive, repeatable structural patterns that linear models completely miss:
 
 ### A. Wind error is an inverted parabola in capacity factor (`w_cf`), and `wind_f1` vs `wind_f4` flip sign by 1,900 MW
 
@@ -70,7 +70,7 @@ Verified on all 8,772 settled hours of 2024 (zero-team archive):
 **Hypothesis on why only 2–3 teams crushed Phase 4 (`180 MW`):**
 - In live play, every settled round releases `day_ahead_curves` containing **all 21 teams' virtual orders**. Subtracting the deterministic physical stack from yesterday's released live curves directly exposes the **aggregate rival virtual order book (volumes and price levels)** in every hour.
 - Simultaneously, subtracting `S_phys` from realized `spread` strips out **93.4% of weather noise**, yielding a high-SNR measurement of pure rival virtual-flow impact (`R_rivals = spread − 0.01963 × net_imb + γ × Q_us`) that detects regime shifts within **5–7 rounds** instead of 50+ rounds.
-- In Mar–Apr 2026 ([exact-period.parquet](methods/strong-v3/exact-period.parquet)), midday `11–17 UTC` spreads averaged **`+€11 to +€25/MWh`**, training most teams to buy midday. When 21 teams hit `180 MW` in Nov 2026–Mar 2027, midday flipped to **`−€15 to −€32/MWh`**. Teams using the curve/residual X-ray could flip within days instead of absorbing a `−€725k` drawdown.
+- In Mar–Apr 2026 ([exact-period.parquet](../methods/strong-v3/exact-period.parquet)), midday `11–17 UTC` spreads averaged **`+€11 to +€25/MWh`**, training most teams to buy midday. When 21 teams hit `180 MW` in Nov 2026–Mar 2027, midday flipped to **`−€15 to −€32/MWh`**. Teams using the curve/residual X-ray could flip within days instead of absorbing a `−€725k` drawdown.
 
 ---
 
@@ -90,8 +90,8 @@ Verified on all 8,772 settled hours of 2024 (zero-team archive):
 
 ## 4. Direct scoreboard evidence on leader execution
 
-- **Oct–Dec 2025 (74 releases, [full-physical-cash.csv](methods/public-pattern-forward/full-physical-cash.csv)):** `Els`'s daily return correlated **`+0.722`** with untrailed `Full V5` (`Full V5: +€513.8k`, `gex: +€553.1k`, `Els: +€353.1k` vs our passive V3 `+€148.4k` on `2.6×` lower MWh turnover).
-- **March 2–3, 2026 ([late-february-and-march.csv](methods/v3-highs/late-february-and-march.csv)):** `Els`, `gex`, and `aLLMighty` **all earned `+€150,253.35` and `+€43,075.20` to the cent** — proving 100% full-cap marketable shorts (`−60 MW` every hour), while passive V3 averaged `−29 MW` and missed €85k on March 2 alone.
+- **Oct–Dec 2025 (74 releases, [full-physical-cash.csv](../methods/public-pattern-forward/full-physical-cash.csv)):** `Els`'s daily return correlated **`+0.722`** with untrailed `Full V5` (`Full V5: +€513.8k`, `gex: +€553.1k`, `Els: +€353.1k` vs our passive V3 `+€148.4k` on `2.6×` lower MWh turnover).
+- **March 2–3, 2026 ([late-february-and-march.csv](../methods/v3-highs/late-february-and-march.csv)):** `Els`, `gex`, and `aLLMighty` **all earned `+€150,253.35` and `+€43,075.20` to the cent** — proving 100% full-cap marketable shorts (`−60 MW` every hour), while passive V3 averaged `−29 MW` and missed €85k on March 2 alone.
 - **Extreme tail days in 2023–2024:** 9 of the 12 worst crash days (`−€83` to `−€120/MWh`) fell in Feb–May (`8/12` already had deeply negative `D−1` morning spread `−€11` to `−€54`), while 11 of the 12 biggest surge days (`+€65` to `+€129/MWh`) fell in Sep–Feb (`10/12` already had `D−1` morning spread `+€15` to `+€79` plus large positive `rev_res` and thermal extensions).
 
 ---

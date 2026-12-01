@@ -45,7 +45,7 @@ base = evaluate(hours, residual, native_book(hours))
 base3 = evaluate(hours, residual, native_book(hours, 3.0), native_scale=3.0)
 summarize(hours, base, None, "native")
 lag = D.x0_lag.reindex(day).fillna(0).to_numpy()
-# walk-forward-ish robustness: report neighbourhood of k
+# Sensitivity to nearby values of k.
 for k in (0.25, 0.5, 0.75, 1.0):
     shift = k * np.clip(lag, -30, 30)
     for scale, b, lab in ((1, base, ""), (3, base3, " x3")):

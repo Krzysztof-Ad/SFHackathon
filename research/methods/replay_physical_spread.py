@@ -1,4 +1,7 @@
-"""Offline 1 MW price-taking comparison of V3 and physical-only spread challengers."""
+"""Offline 1 MW price-taking comparison of V3 and physical-only spread challengers.
+
+Run the standalone comparison with the V3 strategy in commit be5b80e.
+"""
 
 import argparse
 from contextlib import closing
@@ -80,8 +83,8 @@ def compare(train, future, context):
     return output
 
 
-def with_live(archive, commodities, ledger):
-    """Read the ledger in one transaction and overlay released outcomes and cached input vintages."""
+def with_live(archive, commodities, ledger, strategy):
+    """Overlay released ledger outcomes and cached inputs using the replay's strategy module."""
     with closing(sqlite3.connect(f"{ledger.resolve().as_uri()}?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
         markets = db.execute("""
@@ -95,16 +98,16 @@ def with_live(archive, commodities, ledger):
         revisions = db.execute("SELECT delivery_utc, rev_json FROM live_revisions").fetchall()
     if not markets:
         return archive
-    live = s.indexed(pd.DataFrame([
-        {**json.loads(outlook), "delivery_utc": ts, s.CLEAR: da, s.SETTLE: settle, "demand_mw": load,
+    live = strategy.indexed(pd.DataFrame([
+        {**json.loads(outlook), "delivery_utc": ts, strategy.CLEAR: da, strategy.SETTLE: settle, "demand_mw": load,
          "wind_mw": wind, "solar_mw": solar, "thermal_available_mw": thermal}
         for ts, da, settle, outlook, load, wind, solar, thermal in markets
     ]))
     if not quotes.empty:
         quotes["delivery_date"] = pd.to_datetime(quotes.delivery_date, utc=True)
         commodities = quotes.pivot(index="delivery_date", columns="commodity", values="price").combine_first(commodities)
-    rev = s.indexed(pd.DataFrame([{**json.loads(row), "delivery_utc": ts} for ts, row in revisions])) if revisions else None
-    merged = pd.concat([archive, s.attach_revisions(s.attach_commodities(live, commodities), rev)])
+    rev = strategy.indexed(pd.DataFrame([{**json.loads(row), "delivery_utc": ts} for ts, row in revisions])) if revisions else None
+    merged = pd.concat([archive, strategy.attach_revisions(strategy.attach_commodities(live, commodities), rev)])
     return merged.loc[~merged.index.duplicated(keep="last")].sort_index()
 
 
@@ -160,7 +163,7 @@ def main():
     cached = args.archive / "revisions_hourly_v3.parquet"
     revisions = pd.read_parquet(cached) if cached.exists() else s.compute_revisions_from_rows(pd.read_parquet(args.archive / "forecasts"))
     archive = s.attach_revisions(s.attach_commodities(archive, commodities), revisions)
-    combined = with_live(archive, commodities, args.ledger) if args.ledger else archive
+    combined = with_live(archive, commodities, args.ledger, s) if args.ledger else archive
     folds = [("2024-01-01", "2025-01-01", archive)]
     if args.july_refit:
         folds = [("2024-01-01", "2024-07-01", archive), ("2024-07-01", "2025-01-01", archive)]

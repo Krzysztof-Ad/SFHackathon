@@ -2,13 +2,13 @@
 
 **Opracowano 29 listopada 2026 (~07:30 CET — zostało ~30 minut / ~90 rund: końcówka Lata–Jesieni 2028).**  
 **Baza produkcyjna:** `V10.5` (`6230c76`, `555d`: `+€6,986k`, `t = +3.64`, zerowy skan `live.py`, brak opuszczonych rund).  
-**Zakres:** Wyłącznie stabilne, przemyślane podkręcenie ryzyka i wypukłości EV (parametry i 4-linijkowy agreement boost w [strategy.py](../src/strategy.py), **zero zmian w `live.py`, zero nowych niesprawdzonych cech**).
+**Zakres:** Wyłącznie stabilne, przemyślane podkręcenie ryzyka i wypukłości EV (parametry i 4-linijkowy agreement boost w [strategy.py](../../src/strategy.py), **zero zmian w `live.py`, zero nowych niesprawdzonych cech**).
 
 ---
 
 ## 1. Matematyka turniejowa: dlaczego „4. miejsce = ostatnie” zmienia optymalny rozmiar pozycji
 
-Na zamrożonym rankingu (`Round 1230 / 2028-05-14`, [tomek.md](../tomek.md#L77)):
+Na zamrożonym rankingu (`Round 1230 / 2028-05-14`, [V11 audit](../../docs/team/tomek.md)):
 - `#1 Els`: **`+€7.37M`** | `#2 bahnaci.cz`: **`+€6.80M`** | `#3 Meow`: **`+€6.53M`** | **`#4 2Good2BeTrue`: `+€4.77M`** (`−€1.77M` do podium przed rajdem `V10/V10.5` z `May 15..Jun 19`).
 - Gdy cel jest binarny (`P(W_us > W_#3)` zamiast maksymalizacji Sharpe'a), przy stracie `G > 0` na ~90 rund przed końcem **defensywny `0.75×` Kelly zostawia za dużo gotówki na stole**:
   - Przy zmierzonym `λ_tot = 0.02513 EUR/MWh/MW`, parabola oczekiwanego zysku $\Pi(q) = q(S - \lambda_{\text{tot}} q)$ ma **szczyt EV dokładnie w `q* = 19.9 · S`** (a na płynnej podłodze solarnej `λ_tot ≈ 0.0194` aż w **`25.8 · S`**!).

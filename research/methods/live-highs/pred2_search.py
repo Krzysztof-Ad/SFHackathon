@@ -11,7 +11,7 @@ hours, residual, m = combo.hours, combo.residual, P.m
 day_h = hours.index.normalize()
 base_s = pd.read_parquet("s_hat.parquet").s_hat.reindex(hours.index).fillna(0.0).to_numpy()
 
-# ---- day-level features (all gate-visible: forecasts for D only)
+# Day-level features use forecasts available for delivery day D at the gate.
 cols = [c for c in P.X if c.startswith(("dL", "dW", "dS", "wlev", "slev", "util"))]
 X = P.X[cols].copy()
 dayi = m.index.normalize()
@@ -54,7 +54,7 @@ def wf_daily(Fm, target, alpha=100.0, hl=None, model="ridge"):
     return pred
 
 
-# ---- book grading vs the baseline S_hat
+# Compare auction results against the S_hat book.
 cache = {}
 def daily_d(s, scale, fb):
     combo.s_hat = s

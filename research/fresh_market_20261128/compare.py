@@ -122,7 +122,7 @@ def replay(books, labels, stage, curve_files=None, own=None):
     rows = []
     live = stage == "live"
     if live:
-        # Use strict price improvement for mark-only fills. Equality has unknown queue priority.
+        # Queue priority is unknown at the marked price.
         da, settle = labels.loc[dates, LABELS[0]], labels.loc[dates, LABELS[1]]
         for name, book in books.items():
             q = 20 * (book.buy_fraction * (da < book.buy_limit) - book.sell_fraction * (da > book.sell_limit))
@@ -142,8 +142,7 @@ def replay(books, labels, stage, curve_files=None, own=None):
     arrays = {name: book[COLS].to_numpy() for name, book in books.items()}
     for ts, (prices,supply,demand) in curves_for(dates, live, curve_files):
         if live and np.any(np.diff(prices) == 0):
-            # The API rounds prices to four decimals after sorting the precise levels.
-            # At a rounded tie include all offers at that price and all bids still eligible.
+            # The API sorts exact prices before rounding. Take the last supply and first demand at a tie.
             unique, first, count = np.unique(prices, return_index=True, return_counts=True)
             prices, supply, demand = unique, supply[first + count - 1], demand[first]
         i = index[ts]
@@ -164,7 +163,6 @@ def replay(books, labels, stage, curve_files=None, own=None):
                     supply = supply - order.volume_mw * (prices >= price)
             if min(supply.min(), demand.min()) < -0.002 or min(np.diff(supply).min(), -np.diff(demand).max()) < -0.002:
                 raise ValueError(f"Incumbent subtraction violates monotonicity {ts}")
-            # Remove price rows that existed solely because of incumbent orders.
             changed = (np.diff(supply, prepend=0) > 0.0005) | (-np.diff(demand, append=0) > 0.0005)
             prices, supply, demand = prices[changed], supply[changed], demand[changed]
             book = inc[ts].set_index("side")

@@ -43,4 +43,4 @@ Exact step-curve auction clearing (`C0`) and empirical virtual settlement feedba
 3. **Commodity forward-curve term slope (`gas/coal/co2` prompt `D − D+30`):** Looked attractive on frozen H1/H2, but on 12-month rolling monthly OOS it **worsened `DA_MAE` (`€6.20 → €6.27`)** and degraded spread correlation (`+0.2200 → +0.2151`) and `S5` (`€45.6k → €44.6k`) because its mean flipped sign between H1 (`+€1.84`) and H2 (`−€0.60`).
 
 ## Open validation step
-Verify `D_syn_rev+phase+prof(9)` on the 101+ settled live 2025 days alongside `DA_v2` and the 15-minute features in [ideas.md](../../ideas.md) to confirm additive lift under multi-team live clearing.
+Verify `D_syn_rev+phase+prof(9)` on the 101+ settled live 2025 days alongside `DA_v2` and the 15-minute features in [Team ideas](../../docs/ideas/index.md) to confirm additive lift under multi-team live clearing.

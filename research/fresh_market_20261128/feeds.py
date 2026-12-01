@@ -13,8 +13,8 @@ from sfhackathon.fresh_market_data import forecast_revisions
 FOLDER = Path(__file__).resolve().parent / "snapshots"
 
 
-def capture(kind, start, end):
-    """Cache one sanitized brief, or dated forecast, commodity or released curve rows."""
+def capture(kind, start=None, end=None):
+    """Cache a sanitized brief or published feed rows for UTC dates in [start, end)."""
     FOLDER.mkdir(exist_ok=True)
     with connect(timeout=15, max_retries=0) as client:
         if kind == "brief":
@@ -28,8 +28,8 @@ def capture(kind, start, end):
             (FOLDER / f"brief-{safe['delivery_day']}.json").write_text(json.dumps(safe, default=str))
             print(safe["delivery_day"], safe["order_constraints"])
             return
-        day = date.fromisoformat(start)
-        while day < date.fromisoformat(end):
+        day = start
+        while day < end:
             dest = FOLDER / f"{kind}-{day}.parquet"
             if not dest.exists():
                 kw = dict(delivery_from=day, delivery_to=day + timedelta(days=1))
@@ -60,6 +60,14 @@ def capture(kind, start, end):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kind", choices=["brief", "forecasts", "quotes", "curves"])
-    parser.add_argument("dates", nargs="*")
+    parser.add_argument("dates", nargs="*", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="inclusive start and exclusive end for dated feeds")
     args = parser.parse_args()
-    capture(args.kind, *(args.dates or [None, None]))
+    if args.kind == "brief":
+        if args.dates:
+            parser.error("brief uses the open round and takes no dates")
+        capture(args.kind)
+    else:
+        if len(args.dates) != 2 or args.dates[0] >= args.dates[1]:
+            parser.error("provide start and end dates, with the end after the start")
+        capture(args.kind, *args.dates)

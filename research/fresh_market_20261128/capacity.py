@@ -154,7 +154,7 @@ def contrasts(panel, scores):
         else:
             low, high = 0, 1
             validation["bucket"] = np.where(validation[name], "high", "low")
-        # Outcome-derived DA strata are strictly diagnostic and may induce selection.
+        # Realised clearing stratifies the diagnostic only.
         diagnostic = validation.assign(price_bin=pd.cut(
             validation[DAY_AHEAD], [-np.inf, 10, 40, 80, 120, np.inf]
         ))

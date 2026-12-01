@@ -182,7 +182,7 @@ def main():
     model = v4.fit_settlement(train)
     challenger = fit_outage_spread(v4, model, train, outage_features(archived_notices, train))
     ledger = args.ledger.resolve()
-    context = with_live(history, archive_commodities, ledger)
+    context = with_live(history, archive_commodities, ledger, v4)
     with closing(sqlite3.connect(f"{ledger.as_uri()}?mode=ro", uri=True)) as db:
         quotes = pd.read_sql_query("""
             SELECT delivery_date, commodity, price FROM live_commodities

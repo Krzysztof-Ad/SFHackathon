@@ -61,7 +61,7 @@ Separating hourly (`HR6`, `alpha = 900`, `scale = 0.85`) and daily-average (`DAY
 
 ## V7.5 Upgrade: Pre-Gate Revisions + Planned Thermal Outage Overhang (from `update_v6.md`)
 
-Auditing [update_v6.md](../update_v6.md) across all 345 real 180 MW days (`8,256` hours) showed that nonlinear `w_cf` / `s_cf` / 12-month load waves were completely crowded out (`corr(w_cf_quad, spread) = +0.003`, `corr(l2_m_l1, spread − V7) = −0.002`), whereas **pre-gate forecast revisions (`/api/game/forecasts`) remained massively uncrowded** on the 44 live 180 MW days with saved revisions (`2027-06-14..2027-10-21`):
+Auditing [update_v6.md](update_v6.md) across all 345 real 180 MW days (`8,256` hours) showed that nonlinear `w_cf` / `s_cf` / 12-month load waves were completely crowded out (`corr(w_cf_quad, spread) = +0.003`, `corr(l2_m_l1, spread − V7) = −0.002`), whereas **pre-gate forecast revisions (`/api/game/forecasts`) remained massively uncrowded** on the 44 live 180 MW days with saved revisions (`2027-06-14..2027-10-21`):
 - `rev_da_res_1_17`: `corr(spread − V7) = +0.185` (`H1 +0.232 / H2 +0.154`, slope `+0.0099 EUR/MWh/MW`).
 - `rev_solar_1_17`: `corr(spread − V7) = −0.270` (`H1 −0.211 / H2 −0.325`, slope `−0.0211 EUR/MWh/MW`).
 - Adding Engine 4 (**50% physics prior + 50% adaptive live 180 MW Ridge**, clip `±€18`) lifted 44-day walk-forward P&L from `+€278k` (`+€6.3k/d`, `r = +0.115`, `FB45 +€103k`) to **`+€1,392k` (`+€31.6k/d`, `r = +0.208`, `t = +2.05`, `FB45 +€1,120k`)**.

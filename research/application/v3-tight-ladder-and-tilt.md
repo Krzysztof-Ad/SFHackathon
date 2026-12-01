@@ -1,6 +1,6 @@
 # A tighter V3 ladder, midday sell pull-back and a physical tilt
 
-**Live since 01:47 UTC on 29 November 2026** (first book: delivery day 2026-07-01, 60 MW). The writer runs release `c96eee0` from branch `live/v3-highs`. It is pinned V3 plus an optional ladder profile, `~/.local/state/sfhackathon/live/ladder.json`, read at every round. With no profile the book is byte-identical to `f0b3bba`. [Writer change](https://github.com/Krzysztof-Ad/SFHackathon/tree/live/v3-highs) · [Profile generator](../methods/live-highs/make_profile.py)
+**Live since 01:47 UTC on 29 November 2026** (first book: delivery day 2026-07-01, 60 MW). The writer runs release `c96eee0` from branch `live/v3-highs`. It is pinned V3 plus an optional ladder profile, `~/.local/state/sfhackathon/live/ladder.json`, read at every round. With no profile the book is byte-identical to `f0b3bba`. [Writer change](https://github.com/Krzysztof-Ad/SFHackathon/tree/c96eee0694fdcb4020a0d3da7c045e153d58dd22) · [Profile generator](../methods/live-highs/make_profile.py)
 
 ## Why V3 loses on high-spread days
 

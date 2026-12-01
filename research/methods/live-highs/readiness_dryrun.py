@@ -1,4 +1,4 @@
-"""Offline dry run of pinned release build_ladder_orders at 180 MW and odd caps. No API."""
+"""Dry run the c96eee0 release's ladder at 180 MW and fractional caps."""
 import numpy as np, pandas as pd, math, time
 from collections import defaultdict
 from sfhackathon import strategy as S

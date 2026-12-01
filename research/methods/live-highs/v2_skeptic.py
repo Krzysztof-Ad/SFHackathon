@@ -11,7 +11,7 @@ hours, residual = load2()
 day = hours.index.normalize()
 REC = pd.Timestamp("2026-05-26", tz="UTC")
 
-# ---- features from gate forecasts only (rebuilt independently)
+# Rebuild features from gate forecasts independently of the original fit.
 WW = np.array([0.665, 0.212, 0.053, 0.070]); SW = np.array([0.368, 0.070, 0.374, 0.188])
 lf = m[[f"load_forecaster_{i}" for i in range(1, 5)]].to_numpy()
 wf = m[[f"wind_forecaster_{i}" for i in range(1, 5)]].to_numpy()
