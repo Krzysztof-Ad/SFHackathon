@@ -7,42 +7,47 @@ STATE="$HOME/.local/state/sfhackathon/live"
 PLIST="$STATE/$LABEL.plist"
 LOG="$STATE/writer.log"
 
-is_running() {
+if ! command -v launchctl >/dev/null 2>&1; then
+    echo "The trading service requires macOS launchd." >&2
+    exit 1
+fi
+
+is_loaded() {
     launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1
 }
 
 case "${1:-status}" in
     on|ON|start)
         if [ ! -f "$PLIST" ]; then
-            echo "Brak pliku $PLIST — najpierw skonfiguruj serwis."
+            echo "Set up the launch agent at $PLIST before starting the service." >&2
             exit 1
         fi
-        if is_running; then
-            echo "TRADING: ON (już działa)"
+        if is_loaded; then
+            echo "Service already loaded."
         else
             launchctl bootstrap "$DOMAIN" "$PLIST"
-            sleep 1
-            echo "TRADING: ON (uruchomiono $LABEL)"
+            echo "Loaded $LABEL."
         fi
         ;;
     off|OFF|stop)
-        if is_running; then
+        if is_loaded; then
             launchctl bootout "$DOMAIN/$LABEL"
-            echo "TRADING: OFF (zatrzymano $LABEL)"
+            echo "Unloaded $LABEL."
         else
-            echo "TRADING: OFF (już wyłączony)"
+            echo "Service already unloaded."
         fi
         ;;
     status)
-        if is_running; then
-            PID=$(launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk '/pid = / {print $3; exit}')
-            REL=$(/usr/libexec/PlistBuddy -c 'Print :WorkingDirectory' "$PLIST" 2>/dev/null | xargs basename 2>/dev/null || echo "?")
-            echo "TRADING: ON  | PID=${PID:-?} | release=${REL:0:7}"
+        if JOB=$(launchctl print "$DOMAIN/$LABEL" 2>/dev/null); then
+            PID=$(awk '/^[[:blank:]]*pid = / {print $3; exit}' <<< "$JOB")
+            RELEASE_DIR=$(/usr/libexec/PlistBuddy -c 'Print :WorkingDirectory' "$PLIST" 2>/dev/null || echo "?")
+            REL=${RELEASE_DIR##*/}
+            echo "Service loaded | PID=${PID:-none} | release=${REL:0:7}"
         else
-            echo "TRADING: OFF"
+            echo "Service unloaded."
         fi
         if [ -f "$LOG" ]; then
-            echo "--- Ostatnie wpisy ($LOG) ---"
+            echo "Recent log entries ($LOG)"
             tail -n 6 "$LOG"
         fi
         ;;
@@ -50,7 +55,7 @@ case "${1:-status}" in
         tail -f "$LOG"
         ;;
     *)
-        echo "Użycie: ./trade {on|off|status|log}"
+        echo "Usage: ./trade {on|off|status|log}" >&2
         exit 1
         ;;
 esac

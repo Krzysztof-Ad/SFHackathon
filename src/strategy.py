@@ -1,17 +1,4 @@
-"""V9 Final-Hour 180 MW strategy: Self-Debiased Crowd + Diurnal Phys Bias + Seasonal-Analog HR7/DAY4 + Coalesced Revisions + Outage Overhang + Linear Kelly.
-
-Engineered specifically to dominate the final blind hour (07:00-08:00 CET, May-Nov 2028) while beating V8 across all 433 180 MW days:
-1. Self-Debiased Crowd Footprint + Diurnal Physical Bias Recovery (`EWM_fast(resid + 0.0251*own_mw) + 0.75 * EWM_30d(diurnal phys_dev)`),
-   recovering the +12 EUR summer midday solar bias and -8 EUR summer night wind bias (`+570k` August swing, `+543k` May-Nov lift),
-   scaled by strictly lag-2 `crowd_health` with blind-hour floor `0.50`.
-2. Seasonal-Analog Weighted `HR7` (`wind_std`, `res_gap`, `load_ramp_1h`, `wind_front_6h`, `m_erl_pm`, `util_hi45`, `eve_solar_drop`)
-   and `DAY4` (`day_mean_res_gap`, `day_mean_dW4`, `dm2_eth`, `day_min_util`) with cosine day-of-year kernel (`floor=0.25, hl=240d`),
-   automatically learning Summer-Autumn 2028 from Summer-Autumn 2027 + fresh 2028 instead of Winter 2028.
-3. Coalesced All-History Seasonal Revision Engine (`f1+f2` coalesced with legacy cols so `rev_model` trains on all 150-300+ live rev days
-   including Summer 2027 solar revisions, 60% provider-clean physics prior + 40% seasonal live Ridge).
-4. Calibrated PIT All-Outage Extension Overhang (`all_end_24h` at +0.006 EUR/MWh/MW, cap +14 EUR).
-5. Exact-Impact Linear Kelly Sizing (`15 * |S|` for `|S| >= 1.5 EUR`) on favored side only with `da_hat +- 45 EUR` guard.
-"""
+"""Forecast hourly settlement spreads and build V11 limit orders."""
 
 import argparse
 from collections import defaultdict
@@ -24,7 +11,7 @@ import sqlite3
 import numpy as np
 import pandas as pd
 
-from sf_hackathon_client import Order, download_history
+from sf_hackathon_client import Order
 from sfhackathon import connect
 
 CLEAR = "day_ahead_price_eur_mwh"
@@ -32,9 +19,8 @@ SETTLE = "realised_price_eur_mwh"
 CACHE = Path.home() / ".cache" / "sfhackathon" / "history"
 COMMODITIES = ("gas", "coal", "co2")
 MIN_ORDER_MW = 0.001  # 1 kW API volume resolution.
-MAX_LADDER_RUNGS = 10
 
-# Empirically identified day-ahead auction forecaster weights (R^2 = 0.99999 across 2023-2024).
+# Provider weights inferred from the 2023–2024 day-ahead auction.
 DA_WEIGHTS: dict[str, dict[str, float]] = {
     "wind": {
         "wind_forecaster_1": 0.665,
@@ -73,10 +59,10 @@ REVISION_COLS = LEGACY_REVISION_COLS + V8_EXTRA_REVISION_COLS
 START_180_UTC = pd.Timestamp("2026-11-23", tz="UTC")
 B_R = 0.0178
 B_T = -0.0095
-# Exact total self-impact measured on live 180 MW curves (lambda_DA 0.00670 + settle 0.01843).
+# Estimated auction and settlement impact per MW of our own net position.
 OWN_DEBIAS_EUR_PER_MW = 0.0251
 
-# Multi-horizon smoothed crowd-footprint tracker parameters (pure lag=2 days, zero D-1 leakage).
+# Estimate the crowd component from fully released days through D−2.
 RESID_CLIP = 80.0
 RESID_LAG_DAYS = 2
 RESID_SPECS: tuple[tuple[float, float, float], ...] = (
@@ -84,18 +70,17 @@ RESID_SPECS: tuple[tuple[float, float, float], ...] = (
     (12.0, 0.35, 0.35),
     (25.0, 0.20, 0.25),
 )
-LAM_DAY = 0.90  # Weight on day-level crowd bias relative to within-day intraday crowd shape.
-# Anti-crowd scale on Engine 1 (strongest uncrowded signal in Summer-Autumn 2028).
+LAM_DAY = 0.90  # Daily mean weight relative to the hourly deviations.
 CROWD_SCALE = 1.25
-# Slow lag-2 diurnal physical bias E[phys | hour] recovery (captures summer +12 EUR midday / -8 EUR night bias).
+# Smooth the hour-of-day bias in realised physical errors over a longer window.
 DIURNAL_PHYS_HALFLIFE = 30.0
 DIURNAL_PHYS_SMOOTH = 0.35
 DIURNAL_PHYS_WEIGHT = 0.75
 
-# Seasonal-analog cosine kernel floor: keeps same-season 180 MW days (Summer 2027) at 1.0x vs opposite season 0.25x.
+# The cosine weight ranges from 1 in the same season to this floor six months away.
 SEASON_WEIGHT_FLOOR = 0.25
 
-# Hourly uncrowded physical edge model (zero-intercept seasonal-weighted Ridge on spread_pure - crowd_eff).
+# Hourly ridge fitted to the spread after subtracting the crowd component.
 ORTH_COLS: tuple[str, ...] = (
     "wind_std", "res_gap", "load_ramp_1h", "wind_front_6h", "m_erl_pm", "util_hi45", "eve_solar_drop",
 )
@@ -105,7 +90,7 @@ ORTH_TARGET_CLIP = 140.0
 ORTH_PRED_CLIP = 25.0
 ORTH_SCALE = 0.47
 
-# Capped daily synoptic edge model (fitted on daily means, zero-intercept seasonal-weighted Ridge).
+# Daily ridge fitted on averages so each delivery day is one observation.
 DAY_ORTH_COLS: tuple[str, ...] = ("day_mean_res_gap", "day_mean_dW4", "dm2_eth", "day_min_util")
 DAY_ORTH_HALFLIFE_DAYS = 240.0
 DAY_ORTH_ALPHA = 250.0
@@ -113,7 +98,7 @@ DAY_ORTH_TARGET_CLIP = 100.0
 DAY_ORTH_PRED_CLIP = 6.0
 DAY_ORTH_SCALE = 0.42
 
-# Pre-gate forecast revision engine (disabled for final 30m: inverted in live May-Aug 2028, r=-0.16).
+# V11 disabled revisions after the signal turned negative in live play.
 REV_ORTH_COLS: tuple[str, ...] = (
     "rev_load_1_17", "rev_wind_1_17", "rev_solar_1_17", "rev_da_res_1_9",
     "day_rev_da_res_1_9", "day_rev_da_res_1_17",
@@ -134,19 +119,19 @@ REV_PRIOR_SOLAR = -0.009
 REV_PRIOR_DAY17 = 0.003
 REV_PRIOR_DAY9 = 0.003
 
-# Calibrated PIT thermal outage extension overhang (variance-balanced for summer maintenance season).
+# Price allowance for a thermal outage that continues past its scheduled end.
 OUTAGE_OVERHANG_H = 36.0
 OUTAGE_DECAY_TAU_H = 24.0
 OUTAGE_SLOPE_EUR_PER_MW = 0.007
 OUTAGE_NUC_MULT = 1.25
 OUTAGE_CLIP_EUR = 10.0
 
-# Strictly PIT self-calibrating crowd-health dampener (higher 0.50 floor for blind-leaderboard persistence).
+# Scale the crowd forecast by its recent relationship with the observed spread.
 HEALTH_HALFLIFE_DAYS = 10.0
 HEALTH_FLOOR = 0.50
 HEALTH_DENOM_RIDGE = 36.0
 
-# Lightweight DA clearing model for limit-guard anchoring (EUR/MWh).
+# Day-ahead price model used to set limit prices.
 DA_BASE_COLS: tuple[str, ...] = (
     "da_res", "da_load", "da_wind", "da_solar", "util", "util_hi50",
     "solar_cf", "wind_cf", "res_ramp_1h", "is_wknd", "doy_sin", "doy_cos",
@@ -156,7 +141,7 @@ DA_COLS: tuple[str, ...] = DA_BASE_COLS + tuple(f"h{h}" for h in range(24))
 DA_HALFLIFE_DAYS = 90.0
 DA_ALPHA = 30.0
 
-# V11 High-Conviction Sniper Sizing: skips <3 EUR noise (-409k live bleed), hammers full 180 MW on A+ setups.
+# On strong signals, size grows with the spread beyond the dead zone up to the side cap.
 SIZE_C_AT_180 = 24.0
 SIZE_SOLAR_FLOOR_MULT = 1.20
 SIZE_SOLAR_FLOOR_UTIL = 0.25
@@ -168,7 +153,7 @@ MIN_TRADE_MW_LARGE_CAP = 1.0
 
 @dataclass(frozen=True)
 class WeightedRidge:
-    """Standardized weighted Ridge linear model for fast zero-overhead inference."""
+    """Weighted ridge regression with stored feature means and scales."""
 
     mu: np.ndarray
     sd: np.ndarray
@@ -183,7 +168,7 @@ class WeightedRidge:
 
 @dataclass(frozen=True)
 class FairValueModel:
-    """V8 model holding DA guard, HR7 hourly edge, DAY3 synoptic edge, revision Ridge and fallback DA."""
+    """Day-ahead price model and optional hourly, daily and revision spread models."""
 
     da_model: WeightedRidge
     orth_model: WeightedRidge | None
@@ -203,7 +188,7 @@ def indexed(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_commodities(archive_dir: Path) -> pd.DataFrame:
-    """Build daily point-in-time prompt commodity prices (gas, coal, co2) known by each day's noon UTC gate."""
+    """Load the latest gas, coal and carbon quotes available by each delivery day's gate."""
     path = archive_dir / "commodity_quotes"
     if not path.exists():
         return pd.DataFrame(columns=list(COMMODITIES))
@@ -243,7 +228,7 @@ def attach_commodities(frame: pd.DataFrame, daily_commodities: pd.DataFrame | No
 
 
 def compute_revisions_from_rows(rows: list[dict] | pd.DataFrame) -> pd.DataFrame:
-    """Compute hourly forecast revisions (legacy equal-mean + provider-clean f1+f2 + 24h day means) from forecast rows."""
+    """Aggregate MW changes between provider forecast runs to hourly and daily revisions."""
     df = rows if isinstance(rows, pd.DataFrame) else pd.DataFrame(rows)
     if df.empty:
         return pd.DataFrame(columns=list(REVISION_COLS))
@@ -267,7 +252,7 @@ def compute_revisions_from_rows(rows: list[dict] | pd.DataFrame) -> pd.DataFrame
     hr["d9"] = hr["1h"] - hr["9h"] if "9h" in hr.columns else np.nan
     hr["d17"] = hr["1h"] - hr["17h"] if "17h" in hr.columns else np.nan
 
-    # Legacy equal-weighted means across all 4 providers (kept for backward compatibility).
+    # Older archive rows use the simple mean across providers.
     agg = hr[["d9", "d17"]].groupby(level=["hour", "tech"]).mean().unstack("tech")
     out = pd.DataFrame(index=agg.index.sort_values())
     for tech in ("load", "wind", "solar"):
@@ -276,7 +261,6 @@ def compute_revisions_from_rows(rows: list[dict] | pd.DataFrame) -> pd.DataFrame
     out["rev_da_res_1_9"] = out["rev_load_1_9"] - out["rev_wind_1_9"] - out["rev_solar_1_9"]
     out["rev_da_res_1_17"] = out["rev_load_1_17"] - out["rev_wind_1_17"] - out["rev_solar_1_17"]
 
-    # Provider-clean V8 revisions: drops heavily crowded f3/f4 on load/wind and preserves f1+f2 solar physics.
     p17 = hr["d17"].unstack(["tech", "provider"]).reindex(out.index)
     p9 = hr["d9"].unstack(["tech", "provider"]).reindex(out.index)
 
@@ -335,7 +319,7 @@ def attach_revisions(frame: pd.DataFrame, revisions: pd.DataFrame | None) -> pd.
         for col in REVISION_COLS:
             if col not in out.columns:
                 out[col] = np.nan
-    # Always compute daily synoptic means from legacy columns so pre-V8 rows carry day_rev_da_res_1_9/1_17.
+    # Derive daily means for older rows that store only hourly revisions.
     days = out.index.normalize()
     for base_col, day_col in (("rev_da_res_1_9", "day_rev_da_res_1_9"), ("rev_da_res_1_17", "day_rev_da_res_1_17")):
         out[day_col] = out.groupby(days)[base_col].transform("mean") if base_col in out.columns else np.nan
@@ -365,7 +349,7 @@ def _weighted_ridge(
 
 
 def _extract_gate_features(frame: pd.DataFrame) -> pd.DataFrame:
-    """Compute strictly gate-available physical and calendar features for any hourly outlook DataFrame."""
+    """Build physical and calendar features from UTC-indexed gate outlooks."""
     idx = pd.DatetimeIndex(pd.to_datetime(frame.index, utc=True))
     out = pd.DataFrame(index=idx)
 
@@ -380,7 +364,7 @@ def _extract_gate_features(frame: pd.DataFrame) -> pd.DataFrame:
     w_wind = np.array([DA_WEIGHTS["wind"][f"wind_forecaster_{i}"] for i in range(1, 5)])
     w_solar = np.array([DA_WEIGHTS["solar"][f"solar_forecaster_{i}"] for i in range(1, 5)])
 
-    # Fill isolated missing provider columns with cross-provider row mean before weighted aggregation.
+    # Use the available providers' mean before applying the auction weights.
     for arr in (lf, wf, sf):
         row_mean = np.nanmean(arr, axis=1, keepdims=True)
         row_mean = np.where(np.isfinite(row_mean), row_mean, 0.0)
@@ -415,7 +399,6 @@ def _extract_gate_features(frame: pd.DataFrame) -> pd.DataFrame:
     out["res_ramp_1h"] = gday["da_res"].diff().fillna(0.0)
     out["load_ramp_1h"] = gday["da_load"].diff().fillna(0.0)
     solar_ramp_1h = gday["da_solar"].diff().fillna(0.0)
-    # Evening solar sunset ramp drop (14..23 UTC); zero crowding and consistent across Summer-Autumn.
     out["eve_solar_drop"] = np.maximum(0.0, -solar_ramp_1h) * (out["hour"] >= 14).astype(float)
     out["wind_front_6h"] = gday["da_wind"].shift(-3).fillna(out["da_wind"]) - gday["da_wind"].shift(3).fillna(out["da_wind"])
     out["day_mean_res_gap"] = gday["res_gap"].transform("mean")
@@ -427,7 +410,7 @@ def _extract_gate_features(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def _compute_realised_errors(frame: pd.DataFrame, gate_feats: pd.DataFrame) -> pd.DataFrame:
-    """Compute realised physical residual-load error (e_rl), thermal gap (e_th), spread and self-debiased crowd resid."""
+    """Return realised load and thermal errors in MW and settlement residuals in EUR/MWh."""
     out = pd.DataFrame(index=gate_feats.index)
     da = pd.to_numeric(frame[CLEAR], errors="coerce") if CLEAR in frame.columns else pd.Series(np.nan, index=gate_feats.index)
     st = pd.to_numeric(frame[SETTLE], errors="coerce") if SETTLE in frame.columns else pd.Series(np.nan, index=gate_feats.index)
@@ -435,7 +418,7 @@ def _compute_realised_errors(frame: pd.DataFrame, gate_feats: pd.DataFrame) -> p
     out["spread"] = (st - da).to_numpy(dtype=float)
     own_mw = (pd.to_numeric(frame["own_net_mw"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
               if "own_net_mw" in frame.columns else np.zeros(len(gate_feats), dtype=float))
-    # Pre-self-impact counterfactual spread removes our own 0.0251 EUR/MWh/MW push so crowd tracking does not self-erode.
+    # Add back the estimated price effect of our fills before estimating the crowd component.
     out["spread_pure"] = out["spread"] + OWN_DEBIAS_EUR_PER_MW * own_mw
 
     need = ("demand_mw", "wind_mw", "solar_mw", "thermal_available_mw", "thermal_announced_mw")
@@ -460,7 +443,7 @@ def _compute_realised_errors(frame: pd.DataFrame, gate_feats: pd.DataFrame) -> p
 
 
 def _smooth_circular_hours(wide: pd.DataFrame, smooth: float) -> pd.DataFrame:
-    """Apply circular 3-point hour smoothing (h-1, h, h+1) while preserving missing entries gracefully."""
+    """Smooth adjacent hours, wrapping 23 UTC to 00 UTC and preserving wholly missing days."""
     if smooth <= 0.0 or wide.empty:
         return wide
     arr = wide.reindex(columns=range(24)).to_numpy(dtype=float)
@@ -481,7 +464,7 @@ def _seasonal_recency_weights(
     halflife_days: float,
     season_floor: float = SEASON_WEIGHT_FLOOR,
 ) -> np.ndarray:
-    """Compute recency weights multiplied by a cosine day-of-year seasonal-analog kernel around ref_ts."""
+    """Multiply recency weights by a seasonal cosine centered on the reference timestamp."""
     age_days = np.maximum(0.0, (ref_ts - timestamps).total_seconds().to_numpy(dtype=float) / 86400.0)
     w_rec = 0.5 ** (age_days / halflife_days)
     if season_floor >= 1.0:
@@ -492,10 +475,7 @@ def _seasonal_recency_weights(
 
 
 def _coalesce_rev_frame(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-    """Build canonical 6-column revision matrix coalescing V8 f1+f2 columns with legacy columns row-by-row.
-
-    Returns (matrix_float_n_by_6, has_any_rev_bool_mask).
-    """
+    """Return six revision features per hour and a mask of rows with any measured revision."""
     pairs = (
         ("rev_load_f12_1_17", "rev_load_1_17"),
         ("rev_wind_f12_1_17", "rev_wind_1_17"),
@@ -518,11 +498,7 @@ def _coalesce_rev_frame(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _build_lagged_crowd_table(realised: pd.DataFrame, target_days: pd.DatetimeIndex) -> pd.DataFrame:
-    """Build daily x 24h strictly lag-2 crowd-footprint + diurnal physical-bias table for target_days.
-
-    For any delivery day D in target_days, uses strictly realised rows with delivery day <= D - 2.
-    Adds 0.75x slow 30d intraday physical bias E[phys | hour] so summer midday/night biases are never subtracted out.
-    """
+    """Return an hourly spread component for each target day using realised rows through D−2."""
     valid = realised["resid"].dropna()
     if valid.empty:
         return pd.DataFrame(0.0, index=target_days, columns=range(24))
@@ -546,7 +522,7 @@ def _build_lagged_crowd_table(realised: pd.DataFrame, target_days: pd.DatetimeIn
 
     total = dev_blend.add(LAM_DAY * day_blend, axis=0)
 
-    # Recover slow seasonal diurnal physical bias (intraday shape only, strictly lag-2).
+    # Add the hour-of-day physical bias after removing its daily mean.
     if DIURNAL_PHYS_WEIGHT > 0.0 and "phys" in realised.columns:
         valid_p = realised["phys"].dropna()
         if not valid_p.empty:
@@ -565,11 +541,10 @@ def _attach_pit_context(
     source_realised: pd.DataFrame,
     da_fallback: float,
 ) -> pd.DataFrame:
-    """Attach strictly point-in-time crowd base, crowd_health dampener, D-1 morning m_erl_pm/m_da, and sh_ewm7_da."""
+    """Attach crowd, previous-morning and same-hour price features available by the gate."""
     out = gate_feats.copy()
     target_days = pd.DatetimeIndex(out["day"].unique()).sort_values()
 
-    # 1. Strictly lag-2 multi-horizon crowd footprint (days <= D-2) + PIT 10d crowd-health multiplier.
     src_days = pd.DatetimeIndex(source_realised.index.normalize().unique()).sort_values() if not source_realised.empty else target_days
     all_days = target_days.union(src_days).sort_values()
     crowd_tbl_all = _build_lagged_crowd_table(source_realised, all_days)
@@ -579,7 +554,7 @@ def _attach_pit_context(
     mi = pd.MultiIndex.from_frame(out[["day", "hour"]])
     out["crowd_base"] = pd.Series(mi.map(s_crowd_all).to_numpy(dtype=float), index=out.index).fillna(0.0)
 
-    # Compute strictly lag-2 realized slope of crowd_base vs self-debiased spread on source_realised days.
+    # Estimate recent crowd signal strength using days through D−2.
     sp_col = "spread_pure" if "spread_pure" in source_realised.columns else "spread"
     valid_sp = source_realised[sp_col].dropna()
     if not valid_sp.empty:
@@ -597,7 +572,7 @@ def _attach_pit_context(
     else:
         out["crowd_health"] = 1.0
 
-    # 2. Strictly pre-gate D-1 morning (hours 00..10 UTC -> finished by 11:00 UTC < 12:00 UTC gate).
+    # Use D−1 products ending by 11:00 UTC, an hour before the gate.
     morn_mask = source_realised.index.hour <= 10
     morn_src = source_realised.loc[morn_mask]
     if not morn_src.empty:
@@ -612,11 +587,10 @@ def _attach_pit_context(
     else:
         out["m_erl"] = 0.0
         out["m_da"] = np.nan
-    # Monday dampener (0.5x): Sunday morning load errors differ structurally from Monday weekday afternoon.
+    # Sunday load errors were less predictive of Monday afternoon.
     mon_scale = np.where(out["day"].dt.dayofweek == 0, 0.5, 1.0)
     out["m_erl_pm"] = out["m_erl"] * (out["hour"] >= 11).astype(float) * mon_scale
 
-    # 3. Lag-2 daily mean thermal outage gap (dm2_eth, 100% uncrowded across all 4 quarters).
     eth_valid = source_realised["e_th"].dropna() if "e_th" in source_realised.columns else pd.Series(dtype=float)
     if not eth_valid.empty:
         d_eth = eth_valid.groupby(eth_valid.index.normalize()).mean()
@@ -626,7 +600,7 @@ def _attach_pit_context(
     else:
         out["dm2_eth"] = 0.0
 
-    # 4. Lag-2 same-hour 7d EWMA of DA price for limit-guard anchoring.
+    # Anchor limits with a same-hour day-ahead average using days through D−2.
     da_valid = source_realised["da"].dropna()
     if not da_valid.empty:
         w_da = da_valid.groupby([da_valid.index.normalize(), da_valid.index.hour]).mean().unstack().reindex(columns=range(24))
@@ -643,14 +617,7 @@ def _attach_pit_context(
 
 
 def fit_settlement(history: pd.DataFrame) -> FairValueModel:
-    """Fit V6 DA limit-guard regressor and 180 MW Orth4 orthogonal edge regressor in <0.2s.
-
-    Args:
-        history: UTC delivery-indexed DataFrame combining historical archive and released live rows.
-
-    Returns:
-        Fitted FairValueModel ready for zero-latency live inference.
-    """
+    """Fit the day-ahead price and settlement spread models to UTC-indexed released hours."""
     hist = history.sort_index()
     hist = hist[~hist.index.duplicated(keep="last")]
     gate_feats = _extract_gate_features(hist)
@@ -660,7 +627,6 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
     da_fallback = float(da_valid.median()) if not da_valid.empty else 60.0
     full = _attach_pit_context(gate_feats, realised, da_fallback)
 
-    # 1. Fit recency-weighted DA clearing model for limit-guard anchoring.
     da_mask = realised["da"].notna()
     da_df = full.loc[da_mask]
     y_da = realised.loc[da_mask, "da"].clip(-150.0, 500.0).to_numpy(dtype=float)
@@ -670,7 +636,6 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
     x_da = da_df[list(DA_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
     da_model = _weighted_ridge(x_da, y_da, w_da, alpha=DA_ALPHA, fit_intercept=True)
 
-    # 2. Fit hourly HR7 and daily synoptic DAY4 zero-intercept seasonal-weighted Ridges on 180 MW era against (spread - crowd_base).
     elig = realised["spread"].notna() & realised["resid"].notna()
     elig_180 = elig & (full.index >= START_180_UTC)
     n_180_days = int(full.loc[elig_180, "day"].nunique())
@@ -681,11 +646,10 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
     day_orth_model: WeightedRidge | None = None
     if n_180_days >= 14:
         tr = full.loc[elig_180]
-        # Skip the first 7 warmup days of 180 MW so lagged crowd_base has stabilized.
+        # Exclude the first week while the crowd estimate warms up if enough days remain.
         warm_cut = START_180_UTC + pd.Timedelta(days=7)
         if tr.loc[tr.index >= warm_cut, "day"].nunique() >= 10:
             tr = tr.loc[tr.index >= warm_cut]
-        # Train all 3 residual Ridges on self-debiased spread_pure so own 150-180 MW impact never erodes betas.
         sp_pure_tr = realised.loc[tr.index, "spread_pure"]
         crowd_eff_tr = tr["crowd_base"] * tr["crowd_health"]
         y_orth = (sp_pure_tr - crowd_eff_tr).clip(-ORTH_TARGET_CLIP, ORTH_TARGET_CLIP).to_numpy(dtype=float)
@@ -693,7 +657,6 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
         w_o = _seasonal_recency_weights(tr.index, ref_ts, ORTH_HALFLIFE_DAYS)
         orth_model = _weighted_ridge(x_orth, y_orth, w_o, alpha=ORTH_ALPHA, fit_intercept=False)
 
-        # Fit DAY4 on daily averages (1 row per day -> proper effective sample size).
         tr_with_sp = tr.assign(_sp=sp_pure_tr, _cb=crowd_eff_tr)
         g_day = tr_with_sp.groupby("day")
         y_day = (g_day["_sp"].mean() - g_day["_cb"].mean()).clip(-DAY_ORTH_TARGET_CLIP, DAY_ORTH_TARGET_CLIP)
@@ -702,7 +665,7 @@ def fit_settlement(history: pd.DataFrame) -> FairValueModel:
             w_d = _seasonal_recency_weights(pd.DatetimeIndex(y_day.index), ref_ts, DAY_ORTH_HALFLIFE_DAYS)
             day_orth_model = _weighted_ridge(x_day, y_day.to_numpy(dtype=float), w_d, alpha=DAY_ORTH_ALPHA, fit_intercept=False)
 
-    # 3. Fit coalesced seasonal 180 MW revision Ridge across ALL live revision days (never drops Summer 2027 rows).
+    # Include older rows with legacy revision columns in the revision fit.
     rev_model: WeightedRidge | None = None
     n_rev_days = 0
     x_rev_all, has_rev_all = _coalesce_rev_frame(hist)
@@ -741,10 +704,7 @@ def compute_outage_overhang(
     products: pd.DatetimeIndex,
     gate_utc: pd.Timestamp | None = None,
 ) -> np.ndarray:
-    """Compute strictly PIT bullish overhang (EUR/MWh) using exp(-dt_h / 24h) decay over (0, 36h] after end_utc.
-
-    Filters published_utc <= gate_utc, selects highest version per event_id, and applies 1.25x weight on NUC units.
-    """
+    """Estimate the EUR/MWh effect of possible outage extensions from notices published by the gate."""
     out = np.zeros(len(products), dtype=float)
     if not notices or len(products) == 0:
         return out
@@ -791,7 +751,7 @@ def predict_components(
     outage_notices: list[dict] | None = None,
     gate_utc: pd.Timestamp | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Predict hourly (da_hat, spread_hat, util) for outlook strictly using pre-gate context, revisions and notices."""
+    """Return hourly clearing and spread forecasts in EUR/MWh and forecast thermal utilization."""
     gate_feats = _extract_gate_features(outlook)
     if history_context is not None and not history_context.empty:
         ctx = history_context.sort_index()
@@ -801,7 +761,10 @@ def predict_components(
         ctx_gate = _extract_gate_features(ctx)
         ctx_realised = _compute_realised_errors(ctx, ctx_gate)
     else:
-        ctx_realised = pd.DataFrame(columns=["da", "spread", "spread_pure", "e_rl", "e_th", "phys", "resid"])
+        ctx_realised = pd.DataFrame(
+            index=pd.DatetimeIndex([], tz="UTC"),
+            columns=["da", "spread", "spread_pure", "e_rl", "e_th", "phys", "resid"],
+        )
 
     full = _attach_pit_context(gate_feats, ctx_realised, model.da_fallback)
     x_da = full[list(DA_COLS)].replace([np.inf, -np.inf], np.nan).fillna(0.0).to_numpy(dtype=float)
@@ -817,7 +780,6 @@ def predict_components(
         day_hat = np.clip(model.day_orth_model.predict(x_day), -DAY_ORTH_PRED_CLIP, DAY_ORTH_PRED_CLIP)
         pred_sp = pred_sp + DAY_ORTH_SCALE * day_hat
 
-    # Engine 4: Coalesced seasonal pre-gate forecast revisions (skipped when REV_SCALE == 0.0).
     if REV_SCALE > 0.0:
         rev_df = attach_revisions(pd.DataFrame(index=full.index), revisions) if revisions is not None else attach_revisions(outlook, None)
         rev_sub = rev_df.reindex(full.index)
@@ -837,7 +799,6 @@ def predict_components(
             rev_scaled = np.clip(REV_SCALE * rev_hat, -REV_OUT_CLIP, REV_OUT_CLIP)
             pred_sp = pred_sp + np.where(has_rev, rev_scaled, 0.0)
 
-    # Engine 5: Calibrated thermal outage extension overhang (strictly PIT <= gate_utc).
     if outage_notices:
         pred_sp = pred_sp + compute_outage_overhang(outage_notices, full.index, gate_utc=gate_utc)
 
@@ -899,10 +860,7 @@ def build_convex_orders(
     deadzone: float = DEADZONE_EUR,
     limit_guard: float = LIMIT_GUARD_EUR,
 ) -> tuple[Order, ...]:
-    """Build one limit-guarded smooth linear Kelly order per active hour on the favored side only.
-
-    Uses smooth excess edge `max(0, |s_hat| - deadzone)` with a 1.2x solar-floor liquidity boost when `util < 0.25`.
-    """
+    """Size one order per active hour from the spread beyond the dead zone and the side MW cap."""
     caps = brief["order_constraints"]
     max_rows = int(caps["max_orders_per_side_per_product"])
     if max_rows <= 0:
@@ -949,7 +907,7 @@ def plan_orders(
     outage_notices: list[dict] | None = None,
     cap_fraction: float = 1.0,
 ) -> list[Order]:
-    """Build the complete validated V9.5 order book from fitted model, brief, context, revisions and notices."""
+    """Build and validate a full book for the brief's UTC products from gate-time inputs."""
     outlook = indexed(pd.DataFrame(brief["outlook"])).reindex(brief["products"])
     pred_da, pred_sp, util = predict_components(
         model,
@@ -963,7 +921,10 @@ def plan_orders(
 
 
 def _load_live_ledger(ledger_path: Path) -> pd.DataFrame:
-    """Load released live market + outlook + own settled fills from a local WAL SQLite ledger."""
+    """Read released market marks, gate outlooks and signed fills from a local writer ledger."""
+    ledger_path = ledger_path.expanduser().resolve()
+    if not ledger_path.is_file():
+        raise SystemExit(f"Writer ledger not found: {ledger_path}")
     db = sqlite3.connect(f"{ledger_path.as_uri()}?mode=ro", uri=True)
     rows = db.execute("""
         SELECT delivery_utc, day_ahead, settlement, realised_available, outlook_json,
@@ -972,6 +933,9 @@ def _load_live_ledger(ledger_path: Path) -> pd.DataFrame:
         WHERE voided_by IS NULL AND realised_available = 1 AND day_ahead IS NOT NULL
         ORDER BY delivery_utc
     """).fetchall()
+    if not rows:
+        db.close()
+        raise SystemExit(f"No released market rows in {ledger_path}")
     own_fills: dict[pd.Timestamp, float] = {}
     try:
         res_rows = db.execute("SELECT data FROM results WHERE data IS NOT NULL").fetchall()
@@ -1006,7 +970,7 @@ def _load_live_ledger(ledger_path: Path) -> pd.DataFrame:
 
 
 def replay_live_180(ledger_path: Path, *, cap_mw: float = 180.0, fb_real: float = 0.0265, fb_stress: float = 0.0450) -> None:
-    """Strict walk-forward replay of production V6 plan_orders() on settled 180 MW days in ledger_path."""
+    """Replay the current order policy on settled 180 MW days from a local writer ledger."""
     live = _load_live_ledger(ledger_path)
     days_180 = sorted(live.loc[live.index >= START_180_UTC].index.normalize().unique())
     if len(days_180) <= 20:
@@ -1030,7 +994,7 @@ def replay_live_180(ledger_path: Path, *, cap_mw: float = 180.0, fb_real: float 
             model = fit_settlement(live.loc[live.index < cut])
             last_fit = d
         day_rows = live.loc[live.index.normalize() == d]
-        # Context strictly ends at D-1 10:00 UTC (ended by 11:00 UTC < 12:00 UTC gate).
+        # Match the live cutoff at the product ending at 11:00 UTC on D−1.
         ctx_end = d - pd.Timedelta(hours=13)
         ctx = live.loc[(live.index >= d - pd.Timedelta(days=90)) & (live.index <= ctx_end)]
         outlook_rows = []
@@ -1061,7 +1025,7 @@ def replay_live_180(ledger_path: Path, *, cap_mw: float = 180.0, fb_real: float 
     p_stress = pd.Series(net_arr * (sp_arr - fb_stress * net_arr), index=idx).groupby(idx.normalize()).sum()
     t_real = p_real.mean() / (p_real.std(ddof=1) / np.sqrt(len(p_real)))
     t_stress = p_stress.mean() / (p_stress.std(ddof=1) / np.sqrt(len(p_stress)))
-    print(f"V9 Production Walk-Forward ({len(eval_days)} days, {eval_days[0].date()}..{eval_days[-1].date()}):")
+    print(f"V11 walk-forward replay ({len(eval_days)} days, {eval_days[0].date()} to {eval_days[-1].date()})")
     print(f"  FB={fb_real:.4f}: {p_real.sum()/1e3:+,.1f}k EUR ({p_real.mean()/1e3:+.1f}k/d, t={t_real:+.2f}, "
           f"worst={p_real.min()/1e3:+.0f}k, pos={100*(p_real>0).mean():.0f}%, |MW|={np.abs(net_arr).mean():.1f})")
     print(f"  FB={fb_stress:.4f}: {p_stress.sum()/1e3:+,.1f}k EUR ({p_stress.mean()/1e3:+.1f}k/d, t={t_stress:+.2f})")
@@ -1070,7 +1034,7 @@ def replay_live_180(ledger_path: Path, *, cap_mw: float = 180.0, fb_real: float 
 
 
 def main():
-    """Replay V6 walk-forward on the local live ledger or preview the open round's book."""
+    """Replay from a local writer ledger or preview a book for the open round."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["replay", "preview"])
     parser.add_argument("--ledger", type=Path, default=Path.home() / ".local/state/sfhackathon/live/ledger.sqlite3")
@@ -1087,7 +1051,7 @@ def main():
     live = _load_live_ledger(args.ledger)
     model = fit_settlement(live)
     orders = plan_orders(model, brief, history_context=live.tail(90 * 24))
-    print(f"Preview V7, round {current['id']}, day {brief['delivery_day']}, {len(orders)} orders, "
+    print(f"V11 preview, round {current['id']}, day {brief['delivery_day']}, {len(orders)} orders, "
           f"buy={sum(o.volume_mw for o in orders if o.side == 'buy'):.1f} MW, "
           f"sell={sum(o.volume_mw for o in orders if o.side == 'sell'):.1f} MW")
     for order in orders:

@@ -7,6 +7,7 @@ import sys
 from sf_hackathon_client import GameClient
 
 BASE_URL = "https://hackathon.ana.secfo.dev"
+TEAM_NAME = os.environ.get("SF_HACKATHON_TEAM", "2Good2BeTrue")
 
 
 def connect(*, timeout: float = 10.0, max_retries: int = 2) -> GameClient:
@@ -15,7 +16,7 @@ def connect(*, timeout: float = 10.0, max_retries: int = 2) -> GameClient:
     if not key and sys.platform == "darwin":
         entry = subprocess.run(
             ["/usr/bin/security", "find-generic-password", "-s", "SFHackathon.GameAPI",
-             "-a", "2Good2BeTrue", "-w"],
+             "-a", TEAM_NAME, "-w"],
             capture_output=True, text=True,
         )
         if entry.returncode == 0:

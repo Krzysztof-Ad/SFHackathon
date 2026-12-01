@@ -41,9 +41,9 @@ def print_round(result):
     complete = "complete" if score["pnl_complete"] else "partial release"
     print(f"Round released P&L {amount(score['released_pnl_eur'])} EUR ({complete}) · "
           f"{score['traded_mwh']:g} MWh traded")
-    fills = [order for order in result["orders"] if order["filled_mw"] != 0]
+    fills = [order for order in result["orders"] if order["filled_mw"]]
     if not fills:
-        print("No fills.")
+        print("No fills reported.")
         return
 
     print(f"{'Delivery UTC':16} {'Side':4} {'Fill MW':>9} {'Cleared EUR/MWh':>16} "

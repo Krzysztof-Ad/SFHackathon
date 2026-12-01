@@ -11,7 +11,7 @@ uv sync --locked
 uv run --locked python -m sfhackathon.strategy replay --ledger /path/to/ledger.sqlite3
 ```
 
-The default ledger is `~/.local/state/sfhackathon/live/ledger.sqlite3`. The replay estimates outcomes from stored results and models settlement feedback. Experiment-specific inputs and commands are documented in the [research index](../research/index.md). Historical archive access came from the organizer’s game API. [Data and release timing](../task/data-and-timing.md)
+The default ledger is `~/.local/state/sfhackathon/live/ledger.sqlite3`. The replay scores the 180 MW phase after a 20-day warm-up, uses the observed clearing price to estimate fills, and applies two settlement-feedback assumptions. Experiment-specific inputs and commands are documented in the [research index](../research/index.md). Historical archive access came from the organizer’s game API. [Data and release timing](../task/data-and-timing.md)
 
 ## Read-only API commands
 
@@ -27,7 +27,7 @@ uv run --locked python -m sfhackathon.strategy preview
 
 ## Live writer
 
-The macOS `launchd` service `dev.sfhackathon.live` ran a pinned Git checkout. On its configured host, `./trade status` inspects the service, `./trade log` tails its log, and `./trade on` or `./trade off` starts or stops it. `python3 src/deploy_live.py COMMIT_SHA` installs or restarts the writer at the specified commit.
+The macOS `launchd` service `dev.sfhackathon.live` ran a pinned Git checkout. On its configured host, `./trade status` inspects the service, `./trade log` tails its log, and `./trade on` or `./trade off` starts or stops it. `python3 src/deploy_live.py COMMIT_SHA` promotes a commit for an existing, loaded launch agent.
 
 The writer, the organizer’s first-session `run` command, and the sample bot can all submit live orders. Each accepted submission replaces the whole book. Use a single writer and read the current round’s deadlines and limits. [Order operations](../task/order-operations.md)
 

@@ -1,4 +1,4 @@
-"""Run the V6 live trader with incremental pre-gate D-1 ingestion, WAL storage and sub-second refitting."""
+"""Submit round books and record receipts and released results in a local SQLite ledger."""
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -14,7 +14,7 @@ from uuid import UUID
 import pandas as pd
 from sf_hackathon_client import APIError, Order, SubmissionRequest, download_history
 
-from sfhackathon import connect
+from sfhackathon import TEAM_NAME, connect
 from sfhackathon.strategy import (
     CACHE,
     CLEAR,
@@ -34,8 +34,8 @@ from sfhackathon.strategy import (
 STATE = Path.home() / ".local" / "state" / "sfhackathon" / "live"
 ENTRY_MARGIN = 1.5  # Seconds required to begin preparing a round.
 SUBMIT_MARGIN = 0.7  # Seconds required to send a prepared PUT.
-POLL_IDLE = 0.5  # Fast polling between rounds for 60s -> 30s -> 20s cadence.
-CONTEXT_DAYS = 90  # Keep 90 days in hot-path context for multi-horizon (5/12/25d) crowd EWMA.
+POLL_IDLE = 0.5  # Seconds between status reads when idle.
+CONTEXT_DAYS = 90  # History for the 5-, 12- and 25-day crowd averages.
 REGISTRATION_ID = "5b000001-7c41-43bb-a38e-89ad9581b881"
 
 
@@ -45,7 +45,7 @@ def log(message: str) -> None:
 
 
 def _open_db(path: Path) -> sqlite3.Connection:
-    """Open SQLite in WAL mode and migrate live_market schema smoothly if upgrading."""
+    """Open the ledger in WAL mode and add missing columns from older releases."""
     db = sqlite3.connect(path)
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA busy_timeout=5000")
@@ -159,7 +159,7 @@ def eligible(status: dict, game_id: str, round_id: str, deadline_mono: float | N
 
 
 class LiveMarketStore:
-    """Maintain live released hourly market/fundamentals, commodities, revisions and async refitting."""
+    """Cache released hourly data and refit the active model in the background."""
 
     def __init__(
         self,
@@ -186,12 +186,12 @@ class LiveMarketStore:
         self._last_history_revision: int | None = None
 
     def snapshot(self):
-        """Return (model, commodities, recent_context) for zero-latency hot-path inference."""
+        """Return the active model, daily commodity prices and recent hourly context."""
         with self._lock:
             return self._active_model, self._commodities, self._context_frame
 
     def _rows_from_payload(self, payload: dict) -> pd.DataFrame:
-        """Convert a single get_round_data() payload into an indexed hourly DataFrame without full DB reload."""
+        """Convert one round-data response into a UTC-indexed hourly frame."""
         days_voided = {str(d["delivery_day"]): d.get("voided_by") for d in payload.get("days", [])}
         outlook_by_ts = {}
         for row in payload.get("outlook", []):
@@ -244,7 +244,7 @@ class LiveMarketStore:
         return df.drop_duplicates(subset=["delivery_utc"], keep="last").set_index("delivery_utc").sort_index()
 
     def ingest_hot_round_data(self, payload: dict | None) -> None:
-        """Incrementally fold fresh D-1 released market, fundamentals & own_results into hot-path context in <5ms."""
+        """Merge released market data, fundamentals and team positions into the bidding context."""
         if not payload:
             return
         if self._upsert_round_data(payload) > 0:
@@ -269,7 +269,7 @@ class LiveMarketStore:
             self._schedule_refit()
 
     def record_own_result(self, result: dict | None) -> None:
-        """Incrementally fold one newly settled round's signed fills into memory without scanning SQLite."""
+        """Update cached net MWh per UTC hour from one round's team results."""
         if not isinstance(result, dict):
             return
         updates: dict[pd.Timestamp, float] = {}
@@ -395,7 +395,7 @@ class LiveMarketStore:
         return df
 
     def _build_context(self, live_frame: pd.DataFrame) -> pd.DataFrame:
-        """Keep the latest 45 days of archive + live rows for instant 30-day physical lag lookups."""
+        """Keep recent hourly context, preferring live rows when the archive overlaps."""
         n_rows = CONTEXT_DAYS * 24
         tail_hist = self._history.tail(n_rows)
         if live_frame is not None and not live_frame.empty:
@@ -479,7 +479,6 @@ class LiveMarketStore:
             comm_copy = self._commodities.copy()
             rev_copy = self._live_revisions.copy()
             completed_count = int(live_copy[SETTLE].notna().sum()) if not live_copy.empty else 0
-            # V6 refits in <0.2s, so refreshing every 24 newly completed hours keeps Orth4 sharp with zero GIL lag.
             if completed_count < self._fitted_live_count + 24:
                 return
             self._refit_running = True
@@ -491,7 +490,7 @@ class LiveMarketStore:
                 with self._lock:
                     self._active_model = model
                     self._fitted_live_count = completed_count
-                log(f"Refitted V11 Sniper model ({len(self._history)} archive + {completed_count} live hrs, "
+                log(f"Refitted V11 ({len(self._history)} archive + {completed_count} live hours, "
                     f"{model.train_180_days}d 180MW, {model.train_rev_days}d rev) in {time.monotonic() - t0:.2f}s")
             except Exception as error:
                 log(f"Background refit failed: {error}")
@@ -502,7 +501,7 @@ class LiveMarketStore:
         threading.Thread(target=worker, daemon=True, name="model-refit").start()
 
     def sync_cold_path(self, client, game: dict, delivery_day: date | None, deadline_mono: float | None) -> None:
-        """Backfill missing days and refresh gas/coal/CO2 curves only when idle with >=5s left; reload only if dirty."""
+        """Backfill missing hourly data and refresh fuel and carbon curves when time permits."""
         if deadline_mono is None or (deadline_mono - time.monotonic()) < 5.0:
             return
 
@@ -522,7 +521,6 @@ class LiveMarketStore:
         live_dirty = False
         comm_dirty = False
 
-        # 1. Paced backfill of any missing completed days or missing realised_fundamentals in 3-day chunks.
         if not self._backfilled and delivery_day is not None and has_budget():
             start_day = (self._history.index.max().normalize()).date()
             d = start_day
@@ -550,7 +548,6 @@ class LiveMarketStore:
                 d = d_to
             self._backfilled = finished
 
-        # 2. Refresh gas, coal, CO2 curves once per new simulated delivery day (paced).
         if delivery_day is not None and self._last_comm_day != delivery_day and has_budget():
             updated_all = True
             for comm in COMMODITIES:
@@ -639,7 +636,7 @@ def collect_result(
 
 
 def _soft_fetch_revisions(client, delivery_day: date | None) -> pd.DataFrame | None:
-    """Best-effort fetch of 1h/9h/17h forecast revisions for the open delivery day."""
+    """Return 1-, 9- and 17-hour forecast revisions for the delivery day, or None on failure."""
     if delivery_day is None:
         return None
     try:
@@ -651,7 +648,7 @@ def _soft_fetch_revisions(client, delivery_day: date | None) -> pd.DataFrame | N
 
 
 def _soft_fetch_round_data(client) -> dict | None:
-    """Best-effort fetch of latest 3 released days (D-1 DA + D-1 morning realised fundamentals)."""
+    """Return up to three released days of hourly data, or None on failure."""
     try:
         return client.get_round_data()
     except Exception:
@@ -659,7 +656,7 @@ def _soft_fetch_round_data(client) -> dict | None:
 
 
 def _soft_fetch_outage_notices(client, delivery_day: date | None) -> list[dict] | None:
-    """Best-effort fetch of thermal outage notices covering [D-2, D+1) for planned extension overhang."""
+    """Return outage notices for D−2 through delivery day D, or None on failure."""
     if delivery_day is None:
         return None
     try:
@@ -674,7 +671,7 @@ def _soft_fetch_outage_notices(client, delivery_day: date | None) -> list[dict] 
 
 def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_day: date | None,
          store: LiveMarketStore, deadline_mono: float, executor: ThreadPoolExecutor) -> None:
-    """Prepare at most one complete book for this round using fresh pre-gate D-1 data, revisions and notices."""
+    """Prepare and submit one round book, or retry its original pending request."""
     row = db.execute("SELECT state, payload FROM rounds WHERE round_id=?", (round_id,)).fetchone()
     if row:
         if row[0] != "pending":
@@ -683,7 +680,7 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         if not reconcile(db, client, round_id, request, closed=False):
             return
     else:
-        # Step 1: Fetch brief, book, fresh D-1 data AND forecast revisions concurrently (4 in flight, exact cap).
+        # The API allows four requests in flight. Fetch notices after the brief and book return.
         fut_brief = executor.submit(_call_with_deadline, lambda: client.get_round_brief(round_id), deadline_mono, retry_not_ready=True)
         fut_book = executor.submit(_call_with_deadline, lambda: client.get_orders(round_id), deadline_mono, retry_not_ready=False)
         fut_data = (
@@ -697,7 +694,6 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
         brief = fut_brief.result()
         book = fut_book.result()
 
-        # Step 2: Launch fast outage-notices fetch (~0.07s) while ingesting D-1 data and revisions.
         fut_notices = (
             executor.submit(_soft_fetch_outage_notices, client, delivery_day)
             if (deadline_mono - time.monotonic()) > 3.5 else None
@@ -798,8 +794,8 @@ def play(client, db: sqlite3.Connection, game_id: str, round_id: str, delivery_d
 def run(client, db: sqlite3.Connection) -> None:
     """Trade each open round until the game ends or the process receives a stop signal."""
     team = client.get_team()
-    if team["name"] != "2Good2BeTrue" or team["read_only"]:
-        raise SystemExit("The pilot requires the write-enabled 2Good2BeTrue key.")
+    if team["name"] != TEAM_NAME or team["read_only"]:
+        raise SystemExit(f"The trader requires a write-enabled key for {TEAM_NAME}.")
     summary = download_history(client, CACHE)
     game_id = str(summary.game_id)
     if os.environ.get("SF_HACKATHON_GAME_ID", game_id) != game_id:
@@ -810,7 +806,7 @@ def run(client, db: sqlite3.Connection) -> None:
     commodities = load_commodities(summary.destination)
     revisions = load_revisions(summary.destination)
     store = LiveMarketStore(db, history, commodities, revisions)
-    log(f"Loaded V11 Sniper ({len(history)} archive + {store._fitted_live_count} live hrs, "
+    log(f"Loaded V11 ({len(history)} archive + {store._fitted_live_count} live hours, "
         f"{store._active_model.train_180_days}d 180MW, {store._active_model.train_rev_days}d rev) for game {game_id}")
 
     with ThreadPoolExecutor(max_workers=4) as executor:
@@ -882,7 +878,7 @@ def main() -> None:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise SystemExit("A local pilot writer already holds the lock.") from None
+            raise SystemExit("A local writer already holds the lock.") from None
         with _open_db(STATE / "ledger.sqlite3") as db, connect(timeout=2.5, max_retries=0) as client:
             run(client, db)
 

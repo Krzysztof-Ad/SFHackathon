@@ -1,4 +1,4 @@
-"""Promote one committed release to the trading Mac's existing launchd service."""
+"""Promote one Git commit to the existing macOS trading service."""
 
 import argparse
 import fcntl
@@ -20,7 +20,7 @@ def run(*args, **kwargs):
 
 
 def save_plist(data):
-    """Atomically replace the service definition, including the original game pin and log paths."""
+    """Atomically replace the launch agent plist with the supplied bytes."""
     temporary = PLIST.with_suffix(".next")
     temporary.write_bytes(data)
     temporary.replace(PLIST)
